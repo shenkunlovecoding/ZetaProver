@@ -1,0 +1,39 @@
+# ZetaProver: (succ 0) + 0 = succ 0
+#
+# Same proof shape as plus_0_0.zp, preceded by a proof that succ 0 is a
+# natural number.  This exercises quantified axioms, B, C, Φ and MP together.
+
+term G = (+ 0 C)
+term A = (= $G I Φ)
+term P = (→ natp $A Φ)
+term Q = (→ natp (natp succ B) Φ)
+term one = (0 succ)
+
+plus0 = ax_plus_0()
+natp0 = ax_natp_0()
+
+# natp (succ 0)
+succ_ax = ax_natp_succ()
+succ_inst = ax_forall_inst($Q, 0)
+succ_step0 = mp(@succ_ax, @succ_inst)
+succ_phi = ax_Phi(→, natp, (natp succ B), 0)
+succ_step1 = rewrite(@succ_phi, @succ_step0)
+succ_b = ax_B(natp, succ, 0)
+succ_step2 = rewrite(@succ_b, @succ_step1)
+natp_one = mp(@natp0, @succ_step2)
+
+# (succ 0) + 0 = succ 0
+plus_inst = ax_forall_inst($P, $one)
+plus_step0 = mp(@plus0, @plus_inst)
+plus_phi = ax_Phi(→, natp, $A, $one)
+plus_step1 = rewrite(@plus_phi, @plus_step0)
+plus_a = ax_Phi(=, $G, I, $one)
+plus_step2 = rewrite(@plus_a, @plus_step1)
+plus_c = ax_C(+, 0, $one)
+plus_step3 = rewrite(@plus_c, @plus_step2)
+plus_i = ax_I($one)
+plus_step4 = rewrite(@plus_i, @plus_step3)
+
+goal = mp(@natp_one, @plus_step4)
+
+check (((0 succ) 0 +) (0 succ) =)

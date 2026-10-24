@@ -1,0 +1,245 @@
+//! End-to-end CLI tests.  These invoke the real binary, so they cover argument
+//! parsing, file IO, the parser, the kernel and the report format together.
+
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
+fn exe() -> &'static str {
+    env!("CARGO_BIN_EXE_zetaprover")
+}
+
+fn example(name: &str) -> String {
+    format!("{}/../../examples/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn run(args: &[&str]) -> std::process::Output {
+    Command::new(exe())
+        .args(args)
+        .output()
+        .expect("failed to run zetaprover")
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-scratch");
+    fs::create_dir_all(&dir).expect("create scratch dir");
+    dir.join(format!("{}-{name}", std::process::id()))
+}
+
+#[test]
+fn checks_the_zero_plus_zero_example() {
+    let output = run(&["check", &example("plus_0_0.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("13 steps"), "{stdout}");
+    assert!(stdout.contains("((0 + 0) = 0)"), "{stdout}");
+    assert!(stdout.contains("((0 0 +) 0 =)"), "{stdout}");
+}
+
+#[test]
+fn json_output_reports_success_and_steps() {
+    let output = run(&["check", &example("plus_0_0.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"ok\": true"), "{stdout}");
+    assert!(stdout.contains("\"step_count\": 13"), "{stdout}");
+    assert!(stdout.contains("\"conclusion\""), "{stdout}");
+    assert!(stdout.contains("\"prop\""), "{stdout}");
+}
+
+#[test]
+fn failing_proof_exits_nonzero_and_explains() {
+    let path = scratch("bad.zp");
+    fs::write(
+        &path,
+        "term zero = 0\np = ax_eq_refl($zero)\ncheck ((0 0 +) 0 =)\n",
+    )
+    .unwrap();
+
+    let output = run(&["check", path.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("check failed"), "{stderr}");
+    assert!(stderr.contains("expected"), "{stderr}");
+
+    let output = run(&["check", path.to_str().unwrap(), "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"ok\": false"), "{stdout}");
+    assert!(stdout.contains("\"kind\": \"execute\""), "{stdout}");
+    assert!(stdout.contains("\"checked_steps\": 1"), "{stdout}");
+
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn missing_file_is_a_usage_error() {
+    let output = run(&["check", "/definitely/not/a/proof.zp"]);
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("cannot read"), "{stderr}");
+}
+
+#[test]
+fn rules_lists_the_action_space() {
+    let output = run(&["rules"]);
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for name in [
+        "mp",
+        "rewrite",
+        "rewrite_at",
+        "forall_intro",
+        "assume",
+        "deduct",
+        "instantiate_mp",
+        "unfold_phi",
+        "unfold_i",
+        "rewrite_then_mp",
+        "nat_ind",
+        "ax_plus_0",
+        "ax_plus_succ",
+        "ax_Phi",
+        "ax_nat_ind",
+        "Sort discipline",
+    ] {
+        assert!(stdout.contains(name), "missing {name} in:\n{stdout}");
+    }
+}
+
+#[test]
+fn checks_the_universal_identity() {
+    let output = run(&["check", &example("universal_identity.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("8 steps"), "{stdout}");
+    assert!(stdout.contains("∀n. (natp(n) → natp(n))"), "{stdout}");
+    assert!(stdout.contains("((→ natp natp Φ) ∀)"), "{stdout}");
+}
+
+#[test]
+fn checks_the_universal_plus_zero() {
+    let output = run(&["check", &example("plus_zero_universal.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("21 steps"), "{stdout}");
+    assert!(stdout.contains("∀n. (natp(n) → ((n + 0) = n))"), "{stdout}");
+    assert!(
+        stdout.contains("((→ natp (= (+ 0 C) I Φ) Φ) ∀)"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn checks_the_universal_zero_plus_induction() {
+    let output = run(&["check", &example("zero_plus_universal.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("52 steps"), "{stdout}");
+    assert!(stdout.contains("∀n. (natp(n) → ((0 + n) = n))"), "{stdout}");
+    assert!(stdout.contains("((→ natp (= (0 +) I Φ) Φ) ∀)"), "{stdout}");
+}
+
+#[test]
+fn json_trace_marks_open_derivation_steps() {
+    let output = run(&["check", &example("zero_plus_universal.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"step_count\": 52"), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"assume\""), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"deduct\""), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"ax_plus_succ\""), "{stdout}");
+    // An `assume` step carries its hypothesis; a discharged step does not.
+    assert!(
+        stdout.contains("\"hypotheses\": [\"(x natp)\"]"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("\"hypotheses\": []"), "{stdout}");
+    assert!(
+        stdout.contains("\"prop\": \"((→ natp (= (0 +) I Φ) Φ) ∀)\""),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn the_nonzero_instance_still_checks() {
+    let output = run(&["check", &example("one_plus_0.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(((0 succ) 0 +) (0 succ) =)"), "{stdout}");
+}
+
+#[test]
+fn json_trace_reports_intermediate_and_final_props() {
+    let output = run(&["check", &example("universal_identity.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"ok\": true"), "{stdout}");
+    assert!(stdout.contains("\"step_count\": 8"), "{stdout}");
+    // The unfolded instance and the point-free fold are both in the trace.
+    assert!(stdout.contains("((x natp) (x natp) →)"), "{stdout}");
+    assert!(stdout.contains("(→ natp natp x Φ)"), "{stdout}");
+    assert!(
+        stdout.contains("\"prop\": \"((→ natp natp Φ) ∀)\""),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn json_trace_shows_expanded_macro_steps() {
+    let output = run(&["check", &example("plus_zero_universal.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"step_count\": 21"), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"ax_forall_inst\""), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"ax_Phi\""), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"forall_intro\""), "{stdout}");
+    assert!(
+        stdout.contains("\"prop\": \"((→ natp (= (+ 0 C) I Φ) Φ) ∀)\""),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn ill_sorted_instantiations_are_reported_and_exit_nonzero() {
+    let path = scratch("ill-sorted.zp");
+    fs::write(&path, "bad = ax_eq_refl(((0 natp) natp))\n").unwrap();
+
+    let output = run(&["check", path.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("ill-sorted"), "{stderr}");
+
+    let output = run(&["check", path.to_str().unwrap(), "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"ok\": false"), "{stdout}");
+    assert!(stdout.contains("ill-sorted"), "{stdout}");
+
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn reads_a_script_from_stdin() {
+    let script = fs::read_to_string(example("plus_0_0.zp")).unwrap();
+    let mut child = Command::new(exe())
+        .args(["check", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    {
+        use std::io::Write;
+        child
+            .stdin
+            .as_mut()
+            .expect("stdin")
+            .write_all(script.as_bytes())
+            .unwrap();
+    }
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("13 steps"), "{stdout}");
+}

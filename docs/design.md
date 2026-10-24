@@ -1,0 +1,354 @@
+# Calculus extension design: parameters, generalization, deduction
+
+This document records the design decisions behind the three quantified milestone
+proofs.  It states what is implemented now, what is deliberately not, and the
+exact side conditions that keep the trusted core sound.
+
+Status at **v0.3.0**:
+
+| item | status | where |
+|------|--------|-------|
+| M1 `∀n. natp n → natp n` | checked | `examples/universal_identity.zp` |
+| M2 `∀n. natp n → n + 0 = n` | checked | `examples/plus_zero_universal.zp` (+ primitive twin) |
+| M3 `∀n. natp n → 0 + n = n` | checked | `examples/zero_plus_universal.zp` |
+| sort gate (`Signature validation`) | implemented, with rollback on failure | `crates/zeta-core/src/sort.rs` |
+| universal generalization | implemented | `Kernel::forall_intro` |
+| assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
+| successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
+| derived-rule macros | implemented, including `nat_ind` | `crates/zeta-syntax/src/macros.rs` |
+
+The next extension points are listed at the end of this document.
+
+## 1. What the milestones need
+
+The targets are
+
+```text
+M1   ∀n. natp n → natp n
+M2   ∀n. natp n → n + 0 = n
+M3   ∀n. natp n → 0 + n = n
+```
+
+Neither proof may introduce a Gentzen context, a goal stack or a tactic state,
+and the proof artifact must stay a flat SSA-style dependency DAG.  The kernel
+already had:
+
+* axiom schemas (so an axiom can be instantiated at any term),
+* modus ponens,
+* equational rewriting,
+* universal *instantiation* (`ax_forall_inst`).
+
+M1 and M2 needed one new logical rule: a way to *package* a proof about an
+admissible arbitrary argument into a universal theorem.  That is
+`forall_intro`.
+
+M3 needs two further ingredients:
+
+1. the successor recursion equation of addition,
+   `natp x → natp y → x + succ y = succ (x + y)`, so the induction step has a
+   rule linking `0 + succ n` to `0 + n`;
+2. a way to prove an implication such as `natp n → (p n → p (succ n))` from a
+   derivation that uses `natp n` and `p n` as temporary hypotheses.  That is
+   the deduction layer of §6.
+
+Both remain compatible with the flat artifact: hypotheses are explicit,
+immutable data on each derivation node.
+
+## 2. Parameters: admissible arbitrary arguments without binders
+
+There is no bound-variable syntax and no substitution in the kernel.  Instead:
+
+* The reserved atoms `0`, `succ`, `+`, `=`, `→`, `∀`, `natp`, `I`, `K`, `B`,
+  `C`, `Φ` are *constants* with fixed signatures.
+* Every other atom is a **parameter**.  It is a schematic placeholder for one
+  admissible, arbitrary value.  A parameter gets exactly one persistent sort per
+  kernel instance (see §5), so `x` cannot silently be a `Nat` in one step and a
+  proposition in the next.
+
+Because axiom schemas may be instantiated at any term, instantiating at a
+parameter is exactly the usual Hilbert-schema use of a metavariable.  Proving a
+statement for such a parameter is proving it for an arbitrary value, subject to
+the freshness condition in §3.  No binder, scope or substitution machinery is
+introduced.
+
+## 3. Universal generalization: `forall_intro`
+
+```text
+forall_intro(p, x, @p_x)     Γ ⊢ p x   ⟹   Γ ⊢ ∀p
+```
+
+Implemented in `zeta_core::Kernel::forall_intro`.  The side conditions are
+checked on the finished derivation:
+
+1. `x` is an atom;
+2. `x` is not one of the reserved constants (so `natp 0` can never be
+   generalized over `0` into `∀natp`, which would be false);
+3. the premise's proposition is *syntactically* `p x` (curried application of
+   `p` to `x`);
+4. `x` does not occur in `p` — the **predicate eigenparameter condition**;
+5. `x` does not occur in any hypothesis in `Γ` — the **open-derivation
+   eigenparameter condition**;
+6. the resulting `∀p` passes the sort gate, which forces `p : Nat → Prop` and
+   hence `x : Nat`.
+
+Why condition 4 is required: if `p` mentions `x`, then `p` is not a fixed
+predicate but a family, e.g. `p = λy. y = x`.  Then `p x` is `x = x`, which is
+provable, while `∀p` is `∀y. y = x`, which is false for an arbitrary `x`.
+Condition 4 excludes exactly this capture of the parameter by the predicate.
+
+Why condition 5 is required: a derivation may be conditional on `natp x` or
+any other formula mentioning `x`.  Generalizing over `x` while such a
+hypothesis is open would package a fact about one arbitrary placeholder as a
+fact about all values.  The check scans every term in `Γ`.
+
+Why condition 2 is required: a reserved constant is not a schema placeholder.
+The theorem `natp 0` must not be turned into `∀n. natp n`.
+
+Soundness argument: in the intended simply typed model, if a derivation of
+`p(x)` from `Γ` is valid for the schematic parameter `x`, and neither `p` nor
+any hypothesis in `Γ` depends on `x`, then the derivation works for every value
+of `x`; this is precisely `∀x. p(x)`.
+
+The rule consumes one derivation and returns one with the same hypothesis set.
+It reads no global state, so the trace stays a flat DAG.  In particular there
+is no rule that looks at a "current context".
+
+## 4. Canonical M1 target (notation note)
+
+An earlier draft of `GOAL.md` and `SPEC.md` wrote the M1 predicate as
+
+```text
+(→ natp natp I Φ)
+```
+
+Read as the authoritative RPN tree, `(t1 … tn head)` is `head(t1, …, tn)`, so
+this is `Φ(→, natp, natp, I)`, i.e. the *instance* `P_id I` of
+
+```text
+P_id = Φ(→, natp, natp) = (→ natp natp Φ)
+```
+
+`Φ(→, natp, natp, I)` unfolds to `natp I → natp I`.  That is ill-sorted:
+`natp : Nat → Prop` but `I` is a function.  It also cannot be the target of `∀`,
+whose declared signature is `(Nat → Prop) → Prop`.
+
+The canonical, well-sorted tree for the prose target `∀n. natp n → natp n` is
+
+```text
+((→ natp natp Φ) ∀)
+```
+
+and that is what `examples/universal_identity.zp` checks.  The trace also
+contains the instance at the parameter, `P_id x = (→ natp natp x Φ)`.
+`GOAL.md` and `SPEC.md` now both use the corrected predicate.
+
+## 5. Sort checking (`Signature validation` in `GOAL.md`)
+
+The AST remains untagged.  Instead, every proposition stored in a `Thm` is
+reconstructed against the intended signature environment before the theorem
+value is created (`zeta-core/src/sort.rs`):
+
+```text
+0 : Nat                         succ : Nat -> Nat
++ : Nat -> Nat -> Nat           natp : Nat -> Prop
+= : A -> A -> Prop              → : Prop -> Prop -> Prop
+∀ : (Nat -> Prop) -> Prop
+I : A -> A                      K : A -> B -> A
+B : (B -> C) -> (A -> B) -> A -> C
+C : (A -> B -> C) -> B -> A -> C
+Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
+```
+
+The checker is first-order unification with an occurs check.  Polymorphic
+constants are instantiated freshly per occurrence; parameters keep one
+persistent sort per kernel.  A **failed** check rolls its bindings back, so a
+rejected theorem cannot pin a parameter (or refine an existing variable) and
+make a later, unrelated check fail.  Consequently
+
+```text
+natp (natp 0)      rejected   (natp expects Nat, got Prop)
+succ (natp 0)      rejected   (succ expects Nat, got Prop)
+ax_Phi(x,x,x,x)    rejected   (x cannot be four incompatible sorts)
+```
+
+are rejected without adding `term` / `unop` / `binop` tags.  This is the
+"checker whose result is required before a theorem-producing rule runs" from
+the goal, implemented inside the trusted core rather than in the parser.
+
+Limitations: the checker validates the *declared* signatures; it is not a
+dependent type theory, has no polymorphism beyond the fixed combinator
+schemas, and does not attempt principal types.  It can only reject, never
+rewrite.
+
+## 6. Assumptions and deduction (implemented)
+
+M3 needs assumptions.  The induction step is proved at an arbitrary parameter
+`x` under two hypotheses, `natp x` and `p x`, and is then discharged into
+
+```text
+natp x → (p x → p (succ x)).
+```
+
+The implementation keeps the artifact flat by putting `Γ` on every node as
+immutable data, exactly as designed in v0.2.0.  There is no mutable context.
+
+### Representation
+
+A derivation is `Γ ⊢ P`, where `Γ` is an immutable, sorted, deduplicated set of
+proposition terms carried by the node.  A `Thm` is
+
+```rust
+pub struct Thm {
+    kernel: u64,
+    prop: TermId,
+    hyps: u32,       // index into Kernel::hyp_sets; index 0 is ∅
+}
+```
+
+The kernel owns a table `hyp_sets: Vec<Box<[TermId]>>` and a hash index from
+canonical set to id.  Index `0` is the empty set.  `Thm` stays `Copy`, and the
+hypothesis set cannot be detached from the conclusion.  `Thm::is_closed()`
+reports `hyps == 0`.
+
+### Rules
+
+```text
+assume(P)                  {P} ⊢ P
+axiom instance               ∅ ⊢ A
+mp(d1, d2)                 Γ1 ∪ Γ2 ⊢ Q          from Γ1 ⊢ P, Γ2 ⊢ P → Q
+rewrite(d1, d2)            Γ1 ∪ Γ2 ⊢ φ[b]       from Γ1 ⊢ a = b, Γ2 ⊢ φ[a]
+rewrite_at(d1, d2, path)   Γ1 ∪ Γ2 ⊢ φ[b]       at the explicit occurrence
+forall_intro(p, x, d)      Γ ⊢ ∀p               from Γ ⊢ p x, x ∉ p, x ∉ Γ
+deduct(d, H)               Γ \ {H} ⊢ H → P      from Γ ⊢ P with H ∈ Γ
+close(d)                   Thm                  from ∅ ⊢ P
+```
+
+`rewrite` under a hypothesis is the same substitution principle; every rule
+unions the sets of its premises, so an open derivation stays open until all of
+its assumptions are discharged.
+
+### Discharge
+
+`deduct` is the deduction theorem.  Semantically, `Γ ∪ {H} ⊨ P` implies
+`Γ ⊨ H → P`.  It requires `H` to be present in the node's hypothesis set and
+removes exactly that one occurrence (sets are deduplicated, so one `deduct`
+discharges the hypothesis completely).
+
+The implementation keeps `deduct` as a primitive kernel rule rather than
+expanding every use into
+
+```text
+ax_imp_1(p, q)      p → (q → p)
+ax_imp_2(p, q, r)   (p → (q → r)) → ((p → q) → (p → r))
+```
+
+plus a syntactic induction over the derivation.  Both presentations are
+equivalent for closed theorems; the hypothesis-set presentation is the one that
+keeps the proof trace flat and makes the dependency on assumptions explicit.
+The two Hilbert schemas are therefore not in the current kernel.
+
+### Eigenvariable / freshness
+
+For `forall_intro` on an open derivation, the parameter `x` must not occur in
+the predicate **and** must not occur in any hypothesis in `Γ`.  Both checks are
+implemented; the second is exercised by the M3 step before the hypotheses are
+discharged.  This is the standard ∀-introduction side condition, and it is the
+only place where a freshness obligation appears.
+
+### Why this is not Gentzen
+
+There is no judgement `Γ ⊢ P` with `Γ` supplied implicitly by a mutable
+context, no goal stack, no sequent calculus introduction/elimination symmetry.
+Each node's hypothesis set is explicit immutable data, and the proof remains a
+flat, sequentially checkable DAG.  A script can be checked in any order that
+respects dependencies.
+
+### Closing condition
+
+Only a node with `Γ = ∅` may be reported as a theorem.  `Kernel::close` rejects
+a non-empty set with `OpenDerivation`; the script executor applies the same gate
+to the final step, so `check` can never succeed on an open derivation.  A
+temporary assumption is therefore impossible to leak by construction.
+
+## 6.1 M3: the induction proof
+
+The target is
+
+```text
+∀n. natp n → 0 + n = n.
+```
+
+The induction predicate is `p = λn. 0 + n = n`, encoded as
+`(= (0 +) I Φ)`.  `ax_nat_ind(p)` gives
+
+```text
+p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x).
+```
+
+* **Base.** `0 + 0 = 0` is derived from `ax_plus_0` at `0` and `natp 0`, then
+  folded into `p 0` through the `Φ` and `I` equations.
+* **Step.** At an arbitrary `x`, `assume(natp x)` and `assume(p x)` open the
+  derivation.  Unfolding `p x` gives `0 + x = x`.  `ax_plus_succ(0, x)` gives
+  `natp x → 0 + succ x = succ (0 + x)`; two `mp`s and one `rewrite` yield
+  `0 + succ x = succ x`, which folds back into `p (succ x)`.  Two `deduct`s
+  discharge `p x` and `natp x`.
+* **Generalization.** The point-free `Φ`/`B` equations fold the readable step
+  into `step_pred x`; `forall_intro` then packages it as the quantified step.
+* **Induction.** Two `mp`s with `ax_nat_ind(p)` close the proof.
+
+The executable form is `examples/zero_plus_universal.zp` (52 expanded steps);
+the trusted-kernel reference is `crates/zeta-core/tests/induction.rs`.
+
+## 6.2 Successor recursion for addition
+
+M2 exposed right-zero as an axiom.  M3 adds the missing recursion equation
+
+```text
+ax_plus_succ(x, y) : natp x → natp y → x + succ y = succ (x + y).
+```
+
+With `ax_plus_0` this is the usual recursive definition of `+` on its second
+argument.  The left-zero rules quoted in the milestone description are derived
+instances, not extra axioms:
+
+```text
+0 + 0 = 0              from ax_plus_0 at 0 and natp 0
+0 + succ y = succ (0 + y)
+                       from ax_plus_succ(0, y), natp 0 and natp y
+```
+
+## 7. Derived-rule macros (`Derived-rule layer` in `GOAL.md`)
+
+The macros are untrusted elaboration and live in `zeta-syntax/src/macros.rs`.
+Each expands to primitive kernel calls in order:
+
+```text
+instantiate_mp(@∀p, p, x)            =  ax_forall_inst(p, x); mp(@∀p, @inst)
+unfold_phi(@t, f, g, h, x)           =  ax_Phi(f, g, h, x); rewrite(@eq, @t)
+unfold_i(@t, x)                      =  ax_I(x); rewrite(@eq, @t)
+rewrite_then_mp(@eq, @premise, @imp) =  rewrite(@eq, @premise); mp(@rewritten, @imp)
+nat_ind(p, @base, @step)             =  ax_nat_ind(p); mp(@base, @ind); mp(@step, @ind2)
+```
+
+The script executor records the expanded primitive steps
+(`name#1`, `name#2`, …) in the trace, and binds the source-level name to the
+last one.  `examples/plus_zero_universal.zp` (macro form) and
+`examples/plus_zero_universal_primitive.zp` (primitive form) are the same
+proof; a test asserts that their checked traces are identical.  The M3 example
+is replayed with `nat_ind` and compared step-for-step with the primitive
+induction, including the expanded rule names and propositions.
+
+## 8. Explicit next extension points
+
+These are separate tasks, not hidden shortcuts in the milestone proofs:
+
+1. **Negation and primitive falsity**, needed before consistency can even be
+   stated.
+2. **Bracket abstraction** from named-variable surface syntax into `B`, `C`,
+   `Φ`, so goal terms can be written with binders and elaborated away.
+3. **Quantified Peano lemmas** (associativity, commutativity, distributivity,
+   …) and a larger induction library, now that deduction and
+   `ax_plus_succ` exist.
+4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
+   core.
+5. **Parallel checking** of the explicit dependency DAG.

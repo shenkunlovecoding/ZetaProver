@@ -1,0 +1,129 @@
+# ZetaProver — 仓库状态与协作约定
+
+## 项目定位
+
+本仓库开发一种面向 AI 生成的全新 Native 形式化证明器。核心取向是抛弃
+Lean / Gentzen 风格：
+
+- Hilbert-style：证明是公理与推理规则的显式应用；
+- 没有 tactic state、goal stack 或可变 context；
+- 证明是扁平的 SSA 风格依赖 DAG；
+- 命题是 RPN 应用树，最终以 RPN 为权威表示；
+- kernel 中没有 binder 语法，全称量化用 point-free combinator 表达；
+- 小可信内核；parser、display、script executor、CLI 全部不可信。
+
+## 当前版本与状态
+
+- 版本：`v0.3.0`（Cargo workspace version）。
+- 当前分支：`main`。
+- 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
+- 已完成的里程碑：
+
+  | 里程碑 | 结论 | 产物 |
+  |--------|------|------|
+  | baseline | `0 + 0 = 0`、`succ 0 + 0 = succ 0` | `examples/plus_0_0.zp`、`examples/one_plus_0.zp` |
+  | M1 | `∀n. natp n → natp n` | `examples/universal_identity.zp`，8 步 |
+  | M2 | `∀n. natp n → n + 0 = n` | `examples/plus_zero_universal.zp` + primitive twin，21 步 |
+  | M3 | `∀n. natp n → 0 + n = n` | `examples/zero_plus_universal.zp`，52 步 |
+
+- v0.3.0 新增能力：
+  - 加法后继递归公理
+    `ax_plus_succ(x,y) : natp x → natp y → x + succ y = succ (x + y)`；
+  - Hilbert deduction：`assume(P)` / `deduct(@d,H)` / `close(d)`；
+  - 每个 `Thm` 带显式、不可变的 hypothesis set `Γ`（kernel 内 intern 成 id）；
+  - `mp` / `rewrite` / `rewrite_at` 合并前提的 `Γ`；
+  - `forall_intro` 的 eigenvariable 条件扩展为 `x ∉ p` 且 `x ∉ Γ`；
+  - 脚本结尾强制 closed（`Γ = ∅`），否则 fail-stop；
+  - `--verbose` 和 `--json` 输出每步的 hypotheses；
+  - derived macro `nat_ind(p, @base, @step)`。
+- 当前验证状态（v0.3.0）：`cargo test` 97 passed，0 failed；
+  `cargo clippy --all-targets` clean。
+
+## 架构
+
+```text
+crates/zeta-core/     可信内核：term arena、sort gate、Thm、hypothesis sets、
+                      推理规则、公理 schema
+crates/zeta-syntax/   不可信：term/script parser、display、macros、executor
+crates/zeta-cli/      不可信：zetaprover 命令行与 JSON 输出
+examples/             已检查的 .zp 证明脚本
+docs/                 trust / design 文档
+```
+
+关键文件：
+
+- `crates/zeta-core/src/kernel.rs` — `Thm`、`assume`/`deduct`/`close`、
+  `mp`/`rewrite`/`rewrite_at`/`forall_intro`、全部公理构造器。
+- `crates/zeta-core/src/sort.rs` — 固定签名环境的 sort 重建；失败回滚。
+- `crates/zeta-core/tests/induction.rs` — M3 的内核级参考证明。
+- `crates/zeta-syntax/src/script.rs` — flat script 的解析、执行与 closed gate。
+- `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏。
+- `crates/zeta-syntax/src/rules.rs` — 公开 rule/arity 表（parser 与 CLI 共用）。
+- `docs/design.md` — 参数、泛化、deduction、M3 归纳证明设计。
+- `docs/trust.md` — trust model、逐条 soundness 论证、限制。
+
+## 不可破坏的设计不变量
+
+1. `Thm` 字段私有，只有 `zeta-core` 能构造；`zeta-core` 禁止 `unsafe`。
+2. 每个进入 `Thm` 的命题都必须通过 `sort.rs` 的 sort gate。
+3. 允许 open derivation（`assume`），但最终报告为定理前必须 `close`；
+   `Thm::is_closed()` 为真才表示 `Γ = ∅`。
+4. `mp` / `rewrite*` 只能 union 假设集，不能丢弃；`deduct` 才能移除一个
+   指定假设；`forall_intro` 必须同时检查 predicate 与 `Γ` 的 freshness。
+5. 不允许引入 mutable context、goal stack、tactic state 或 Gentzen sequent。
+6. 宏是不可信 elaboration：必须展开为 primitive kernel 调用，不能直接构造
+   `Thm`；新增宏必须有与 primitive 展开逐 trace 对比的测试。
+7. RPN 是权威表示；display 只用于阅读，不能反馈进 kernel。
+8. kernel 中不引入 `term` / `unop` / `binop` 标签，也不引入 binder 语法。
+9. `zeta-core` 保持无外部依赖、无 I/O、无线程。
+
+## 常用命令
+
+```console
+cargo fmt --all
+cargo test
+cargo clippy --all-targets
+cargo run -q -- check examples/zero_plus_universal.zp
+cargo run -q -- check examples/zero_plus_universal.zp -v
+cargo run -q -- check examples/zero_plus_universal.zp --json
+cargo run -q -- rules
+```
+
+当前 M3 的预期输出：
+
+```text
+✓ examples/zero_plus_universal.zp: 52 steps
+  ⊢ ∀n. (natp(n) → ((0 + n) = n))
+  rpn: ((→ natp (= (0 +) I Φ) Φ) ∀)
+```
+
+## 新增规则 / 公理时的检查清单
+
+1. 在 `zeta-core` 实现并做 sort check；失败必须回滚 sort bindings。
+2. 若是公理，加入 `Consts`（如需新常量）与 `sort.rs` 的 `atom_type`。
+3. 更新 `crates/zeta-syntax/src/rules.rs` 的 `AXIOMS` /
+   `INFERENCE_RULES` / `MACROS` 及 arity。
+4. 在 `script.rs` 增加 `Call` 变体、parser 分支、executor 分派。
+5. 增加 kernel 级测试、script 级测试、CLI/rules 测试。
+6. 若改变 `Thm` / trust boundary / 证明格式，同步更新
+   `docs/trust.md`、`docs/design.md`、`SPEC.md`、`GOAL.md`、`README.md`。
+7. 里程碑完成时更新 `Cargo.toml` 版本与本文件的状态段。
+
+## 当前限制与下一步
+
+已知限制：
+
+- 没有 negation / primitive falsity，无法陈述一致性或做反证；
+- 没有 binder 输入语法，point-free 项仍需手写 `B`、`C`、`Φ`；
+- 算术库很小，只有 M3 一个归纳定理；
+- `rewrite` 只替换第一个 root-first、left-to-right occurrence；
+- 顺序检查，没有并行；没有 proof compression / GVN。
+
+建议下一步（按优先级）：
+
+1. negation / `False` / 矛盾规则；
+2. bracket abstraction 与可读的 binder 输入层；
+3. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用；
+4. proof compression / GVN；
+5. 依赖 DAG 的并行检查；
+6. 稳定 JSON schema（含 v0.3.0 的 `hypotheses` 字段）。

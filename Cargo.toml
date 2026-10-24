@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/zeta-core",
+    "crates/zeta-syntax",
+    "crates/zeta-cli",
+]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.80"
+
+[workspace.dependencies]
+zeta-core = { path = "crates/zeta-core" }
+zeta-syntax = { path = "crates/zeta-syntax" }
+
+[profile.release]
+lto = "thin"

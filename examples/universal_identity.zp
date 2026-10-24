@@ -1,0 +1,40 @@
+# ZetaProver — Milestone 1:  ∀n. natp n → natp n
+#
+# Canonical AST (the RPN tree is authoritative):
+#
+#   P_id = (→ natp natp Φ)      = Φ(→, natp, natp) = λn. natp n → natp n
+#   goal = ((→ natp natp Φ) ∀)
+#
+# `x` is an ordinary, non-reserved atom: an admissible arbitrary natural.  The
+# proof establishes `natp x → natp x` at that parameter and `forall_intro`
+# packages it as the universal theorem.  No context, goal stack or tactic state
+# is involved: every line is one flat kernel step referring to earlier steps.
+#
+# Note on an earlier draft of GOAL.md / SPEC.md: the string
+# `(→ natp natp I Φ)` in RPN is Φ applied to four arguments including I, i.e.
+# the *instance* `P_id I`, and it is ill-sorted (`natp` expects a Nat, `I` is a
+# function).  The canonical, well-sorted target of "∀n. natp n → natp n" is the
+# one checked below.
+
+term P_id   = (→ natp natp Φ)        # λn. natp n → natp n
+term natp_x = (x natp)               # natp x
+term id_imp = ($natp_x $natp_x →)    # natp x → natp x
+term p_x    = (→ natp natp x Φ)      # P_id applied to x
+
+# natp x = natp x, then equivalence elimination gives the implication.
+refl = ax_eq_refl($natp_x)
+iff  = ax_iff_left($natp_x, $natp_x)
+id_prop = mp(@refl, @iff)            # ⊢ natp x → natp x
+
+# Unfold Φ at the explicit argument x:
+#   Φ(→, natp, natp, x) = (natp x → natp x)
+# and use the symmetric equation to fold the implication back into P_id x.
+phi  = ax_Phi(→, natp, natp, x)
+sym  = ax_eq_sym($p_x, $id_imp)
+fold = mp(@phi, @sym)                # ⊢ (natp x → natp x) = P_id x
+px   = rewrite(@fold, @id_prop)      # ⊢ P_id x
+
+# Generalize over the arbitrary parameter x.
+goal = forall_intro($P_id, x, @px)   # ⊢ ∀ P_id
+
+check ((→ natp natp Φ) ∀)

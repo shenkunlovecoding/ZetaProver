@@ -1,0 +1,463 @@
+//! End-to-end tests for the bundled example proof scripts.
+
+use zeta_core::Kernel;
+use zeta_syntax::{execute, parse_script, Execution};
+
+const PLUS_0_0: &str = include_str!("../../../examples/plus_0_0.zp");
+const ONE_PLUS_0: &str = include_str!("../../../examples/one_plus_0.zp");
+const UNIVERSAL_IDENTITY: &str = include_str!("../../../examples/universal_identity.zp");
+const PLUS_ZERO_UNIVERSAL: &str = include_str!("../../../examples/plus_zero_universal.zp");
+const PLUS_ZERO_UNIVERSAL_PRIMITIVE: &str =
+    include_str!("../../../examples/plus_zero_universal_primitive.zp");
+const ZERO_PLUS_UNIVERSAL: &str = include_str!("../../../examples/zero_plus_universal.zp");
+
+fn run(source: &str) -> (Kernel, Execution) {
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let execution = execute(&script, &mut kernel).expect("script checks");
+    (kernel, execution)
+}
+
+fn trace(kernel: &Kernel, execution: &Execution) -> Vec<(String, String)> {
+    execution
+        .steps
+        .iter()
+        .map(|step| (step.rule.clone(), kernel.rpn(step.prop)))
+        .collect()
+}
+
+#[test]
+fn checks_zero_plus_zero() {
+    let (kernel, execution) = run(PLUS_0_0);
+
+    assert_eq!(execution.steps.len(), 13);
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "((0 0 +) 0 =)");
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "((0 + 0) = 0)"
+    );
+}
+
+#[test]
+fn checks_one_plus_zero() {
+    let (kernel, execution) = run(ONE_PLUS_0);
+
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((0 succ) 0 +) (0 succ) =)"
+    );
+}
+
+#[test]
+fn checks_the_universal_identity() {
+    let (kernel, execution) = run(UNIVERSAL_IDENTITY);
+
+    assert_eq!(execution.steps.len(), 8);
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp natp Φ) ∀)"
+    );
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → natp(n))"
+    );
+    // The trace really does go through the unfolded instance.
+    let props: Vec<String> = execution
+        .steps
+        .iter()
+        .map(|step| kernel.rpn(step.prop))
+        .collect();
+    assert!(props.contains(&"((x natp) (x natp) →)".to_owned()));
+    assert!(props.contains(&"(→ natp natp x Φ)".to_owned()));
+}
+
+#[test]
+fn checks_the_universal_plus_zero() {
+    let (kernel, execution) = run(PLUS_ZERO_UNIVERSAL);
+
+    assert_eq!(execution.steps.len(), 21);
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp (= (+ 0 C) I Φ) Φ) ∀)"
+    );
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ((n + 0) = n))"
+    );
+    let props: Vec<String> = execution
+        .steps
+        .iter()
+        .map(|step| kernel.rpn(step.prop))
+        .collect();
+    assert!(props.contains(&"((x natp) ((x 0 +) x =) →)".to_owned()));
+}
+
+#[test]
+fn checks_the_universal_zero_plus() {
+    let (kernel, execution) = run(ZERO_PLUS_UNIVERSAL);
+
+    assert_eq!(execution.steps.len(), 52);
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp (= (0 +) I Φ) Φ) ∀)"
+    );
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ((0 + n) = n))"
+    );
+
+    // The induction hypothesis and the successor recursion are both present.
+    let props: Vec<String> = execution
+        .steps
+        .iter()
+        .map(|step| kernel.rpn(step.prop))
+        .collect();
+    assert!(props.contains(&"((0 x +) x =)".to_owned()));
+    assert!(props.contains(&"((0 (x succ) +) ((0 x +) succ) =)".to_owned()));
+    assert!(props.contains(&"((0 (x succ) +) (x succ) =)".to_owned()));
+
+    // Open steps exist exactly where the proof uses assumptions.
+    let open: Vec<&str> = execution
+        .steps
+        .iter()
+        .filter(|step| !step.hypotheses.is_empty())
+        .map(|step| step.name.as_str())
+        .collect();
+    assert!(open.contains(&"h_natp"));
+    assert!(open.contains(&"h_ih"));
+    assert!(open.contains(&"step_body_thm"));
+    assert!(!open.contains(&"step_at_x"));
+    assert!(!open.contains(&"goal"));
+}
+
+#[test]
+fn nat_ind_macro_expands_to_the_primitive_induction() {
+    let primitive = ZERO_PLUS_UNIVERSAL;
+    let with_macro = primitive.replace(
+        "ind = ax_nat_ind($p)\nafter_base = mp(@base, @ind)                 # ⊢ step → ∀n. natp n → p n\ngoal = mp(@step, @after_base)                # ⊢ ∀n. natp n → p n",
+        "goal = nat_ind($p, @base, @step)             # macro: ax_nat_ind + mp + mp",
+    );
+    assert_ne!(primitive, with_macro, "the macro replacement must apply");
+
+    let (primitive_kernel, primitive_execution) = run(primitive);
+    let (macro_kernel, macro_execution) = run(&with_macro);
+    assert_eq!(
+        trace(&primitive_kernel, &primitive_execution),
+        trace(&macro_kernel, &macro_execution),
+        "nat_ind must expand to exactly the primitive induction steps"
+    );
+}
+
+#[test]
+fn a_proof_ending_with_an_open_derivation_is_rejected() {
+    let source = "
+term p = (0 natp)
+h = assume($p)
+check $p
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("open derivation");
+    assert!(err.message.contains("not closed"), "{err}");
+    assert_eq!(err.completed, 1);
+}
+
+#[test]
+fn an_abandoned_open_step_does_not_poison_a_closed_final_step() {
+    let source = "
+term p = (0 natp)
+h = assume($p)
+closed = ax_natp_0()
+check (0 natp)
+";
+    let (kernel, execution) = run(source);
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(0 natp)");
+    assert!(execution.conclusion.is_closed());
+    // The unused open step is still recorded in the trace.
+    assert_eq!(execution.steps[0].name, "h");
+    assert!(!execution.steps[0].hypotheses.is_empty());
+}
+
+#[test]
+fn assume_and_deduct_round_trip() {
+    let source = "
+term p = (0 natp)
+term q = ((0 succ) natp)
+h = assume($p)
+imp = ax_eq_refl($p)
+iff = ax_iff_left($p, $p)
+id = mp(@imp, @iff)
+closed = deduct(@h, $p)
+check (($p $p →))
+";
+    let (kernel, execution) = run(source);
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((0 natp) (0 natp) →)"
+    );
+    assert!(execution.conclusion.is_closed());
+}
+
+#[test]
+fn deduct_rejects_a_hypothesis_that_was_not_assumed() {
+    let source = "
+term p = (0 natp)
+term q = ((0 succ) natp)
+h = assume($p)
+bad = deduct(@h, $q)
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("not a hypothesis");
+    assert!(
+        err.message.contains("not an undischarged hypothesis"),
+        "{err}"
+    );
+}
+
+#[test]
+fn forall_intro_rejects_an_eigenparameter_in_an_open_hypothesis() {
+    let source = "
+term natp_x = (x natp)
+h = assume($natp_x)
+bad = forall_intro(natp, x, @h)
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("hypothesis freshness");
+    assert!(err.message.contains("undischarged hypothesis"), "{err}");
+}
+
+#[test]
+fn macro_and_primitive_proofs_have_identical_traces() {
+    let (macro_kernel, macro_execution) = run(PLUS_ZERO_UNIVERSAL);
+    let (primitive_kernel, primitive_execution) = run(PLUS_ZERO_UNIVERSAL_PRIMITIVE);
+
+    assert_eq!(
+        trace(&macro_kernel, &macro_execution),
+        trace(&primitive_kernel, &primitive_execution),
+        "macros must expand to exactly the primitive proof"
+    );
+    assert_eq!(
+        macro_kernel.rpn(macro_execution.conclusion.prop()),
+        primitive_kernel.rpn(primitive_execution.conclusion.prop())
+    );
+}
+
+#[test]
+fn check_directive_rejects_a_different_conclusion() {
+    let source = "
+term zero = 0
+a = ax_eq_refl($zero)
+check ((0 0 +) 0 =)
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("check must fail");
+    assert!(err.message.contains("check failed"), "{err}");
+}
+
+#[test]
+fn ill_sorted_universal_instantiation_is_rejected() {
+    // natp (natp 0) is a proposition where a Nat is required.
+    let source = "
+bad = ax_eq_refl(((0 natp) natp))
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("ill-sorted axiom instance");
+    assert!(err.message.contains("ill-sorted"), "{err}");
+    assert_eq!(err.completed, 0);
+    assert_eq!(err.step.as_deref(), Some("bad"));
+}
+
+#[test]
+fn the_old_literal_m1_notation_is_ill_sorted() {
+    // Earlier drafts wrote `(→ natp natp I Φ)`, which is
+    // Φ(→, natp, natp, I): the fourth argument of Φ must be a Nat, but I is a
+    // function.  This is why the checked M1 target is `((→ natp natp Φ) ∀)`.
+    let source = "bad = ax_eq_refl((→ natp natp I Φ))";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("ill-sorted notation");
+    assert!(err.message.contains("ill-sorted"), "{err}");
+}
+
+#[test]
+fn succ_applied_to_a_proposition_is_rejected() {
+    let source = "
+bad = ax_eq_refl(((0 natp) succ))
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("ill-sorted axiom instance");
+    assert!(err.message.contains("ill-sorted"), "{err}");
+}
+
+#[test]
+fn generalizing_over_the_constant_zero_is_rejected() {
+    let source = "
+natp0 = ax_natp_0()
+bad = forall_intro(natp, 0, @natp0)
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("reserved constant");
+    assert!(err.message.contains("reserved constant"), "{err}");
+    assert_eq!(err.completed, 1);
+}
+
+#[test]
+fn generalizing_a_non_instance_is_rejected() {
+    let source = "
+natp0 = ax_natp_0()
+bad = forall_intro(natp, x, @natp0)
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("not an instance");
+    assert!(err.message.contains("not the predicate"), "{err}");
+}
+
+#[test]
+fn generalizing_over_a_parameter_occurring_in_the_predicate_is_rejected() {
+    let source = "
+i_x = ax_I(x)
+bad = forall_intro(((x I) =), x, @i_x)
+";
+    // `I x = x` is `(= (I x)) x`, and the partial application `(= (I x))`
+    // mentions x, so the eigenvariable condition fails.
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("eigenvariable condition");
+    assert!(err.message.contains("eigenparameter"), "{err}");
+}
+
+#[test]
+fn unknown_rule_is_rejected_at_parse_time() {
+    let source = "p = ax_magic(0)";
+    let err = parse_script(source).expect_err("unknown rule");
+    assert!(err.message.contains("unknown rule"), "{err}");
+}
+
+#[test]
+fn unknown_step_reference_is_rejected_at_execution_time() {
+    let source = "p = mp(@missing, @also_missing)";
+    let script = parse_script(source).expect("syntax is fine");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("unknown step");
+    assert!(
+        err.message.contains("unknown or not-yet-proved step"),
+        "{err}"
+    );
+}
+
+#[test]
+fn rewrite_with_a_bad_path_is_rejected() {
+    let source = "
+term zero = 0
+term sum = (0 0 +)
+eq = ax_eq_refl($zero)
+p = ax_eq_refl($sum)
+bad = rewrite_at(@eq, @p, (0))
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("path mismatch");
+    assert!(err.to_string().contains("rewrite_at"), "{err}");
+}
+
+#[test]
+fn duplicate_step_names_are_rejected() {
+    let source = "
+p = ax_natp_0()
+p = ax_natp_0()
+";
+    let err = parse_script(source).expect_err("duplicate step");
+    assert!(err.message.contains("duplicate step name"), "{err}");
+}
+
+#[test]
+fn malformed_arity_is_rejected() {
+    let source = "p = ax_Phi(→, natp)";
+    let err = parse_script(source).expect_err("bad arity");
+    assert!(err.message.contains("expects 4 argument"), "{err}");
+}
+
+#[test]
+fn rewrite_then_mp_macro_expands_to_the_primitive_proof() {
+    // premise: natp (I 0); equation I 0 = 0; implication natp 0 → natp 0.
+    let macro_source = "
+term i_z = (0 I)
+term natp_z = (0 natp)
+term natp_iz = ($i_z natp)
+i_eq = ax_I(0)
+sym = ax_eq_sym($i_z, 0)
+rev = mp(@i_eq, @sym)
+natp0 = ax_natp_0()
+premise = rewrite(@rev, @natp0)
+refl = ax_eq_refl($natp_z)
+iff = ax_iff_left($natp_z, $natp_z)
+imp = mp(@refl, @iff)
+result = rewrite_then_mp(@i_eq, @premise, @imp)
+check (0 natp)
+";
+    let primitive_source = "
+term i_z = (0 I)
+term natp_z = (0 natp)
+term natp_iz = ($i_z natp)
+i_eq = ax_I(0)
+sym = ax_eq_sym($i_z, 0)
+rev = mp(@i_eq, @sym)
+natp0 = ax_natp_0()
+premise = rewrite(@rev, @natp0)
+refl = ax_eq_refl($natp_z)
+iff = ax_iff_left($natp_z, $natp_z)
+imp = mp(@refl, @iff)
+rewritten = rewrite(@i_eq, @premise)
+result = mp(@rewritten, @imp)
+check (0 natp)
+";
+    let (macro_kernel, macro_execution) = run(macro_source);
+    let (primitive_kernel, primitive_execution) = run(primitive_source);
+    assert_eq!(
+        trace(&macro_kernel, &macro_execution),
+        trace(&primitive_kernel, &primitive_execution)
+    );
+}
+
+#[test]
+fn every_advertised_axiom_is_dispatchable() {
+    use zeta_syntax::rules::AXIOMS;
+
+    // Well-sorted sample arguments for each schema, so the sort gate accepts
+    // the instances.  `x` is not used because a single atom would get four
+    // incompatible sorts in `ax_Phi`.
+    fn sample(name: &str) -> &'static str {
+        match name {
+            "ax_eq_refl" => "0",
+            "ax_eq_sym" => "0, (0 succ)",
+            "ax_eq_trans" => "0, (0 succ), ((0 succ) succ)",
+            "ax_iff_left" | "ax_iff_right" => "(0 natp), (0 natp)",
+            "ax_I" => "0",
+            "ax_K" => "0, (0 succ)",
+            "ax_B" => "natp, succ, 0",
+            "ax_C" => "+, 0, (0 succ)",
+            "ax_Phi" => "→, natp, natp, 0",
+            "ax_natp_0" | "ax_natp_succ" | "ax_plus_0" => "",
+            "ax_plus_succ" => "0, (0 succ)",
+            "ax_nat_ind" => "(→ natp natp Φ)",
+            "ax_forall_inst" => "(→ natp natp Φ), 0",
+            other => panic!("no sample arguments for {other}"),
+        }
+    }
+
+    for axiom in AXIOMS {
+        let source = format!("p = {}({})\n", axiom.name, sample(axiom.name));
+        let script = parse_script(&source)
+            .unwrap_or_else(|err| panic!("{}: parse failed: {err}", axiom.name));
+        let mut kernel = Kernel::new();
+        execute(&script, &mut kernel)
+            .unwrap_or_else(|err| panic!("{}: execution failed: {err}", axiom.name));
+    }
+}

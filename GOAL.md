@@ -1,0 +1,237 @@
+# ZetaProver Goals
+
+## Current Objective
+
+**Current version: v0.3.0.**  The Rust baseline, the two universal milestones of
+v0.2.0 and the first genuine induction proof are complete.  This phase adds the
+three ingredients the induction proof needs:
+
+- the successor recursion equation of addition,
+  `x + succ y = succ (x + y)`;
+- a Hilbert deduction layer (`assume` / `deduct` / `close`) with **explicit,
+  immutable hypothesis sets**, not a Gentzen context;
+- an executable proof of `∀n. natp n → 0 + n = n` by `ax_nat_ind`.
+
+The project's core design remains unchanged:
+
+- Hilbert-style proofs, not Gentzen contexts or tactic state;
+- flat SSA-style proof traces;
+- RPN application trees as the canonical representation;
+- no explicit `term`/`unop`/`binop` tags;
+- no bound-variable syntax in the kernel;
+- a small opaque theorem kernel with all user-facing tooling outside the trust
+  boundary.
+
+## Baseline: Complete
+
+The Rust baseline is complete and frozen. Its evidence is:
+
+```text
+cargo test
+cargo run -q -- check examples/plus_0_0.zp
+cargo run -q -- check examples/one_plus_0.zp
+```
+
+The baseline provides:
+
+- an opaque `Thm` that safe code outside `zeta-core` cannot construct;
+- deterministic, fail-stop flat proof scripts;
+- hash-consed RPN application trees;
+- `mp`, `rewrite`, `rewrite_at` and the initial combinator/Peano axiom set;
+- CLI, JSON traces and regression coverage.
+
+No new baseline work is required. Changes to these guarantees require an
+explicit specification update.
+
+## Milestone 1: Universal Identity
+
+Prove:
+
+```text
+∀n. natp n → natp n
+```
+
+Canonical AST:
+
+```text
+P_id = (→ natp natp Φ)
+Goal1 = (P_id ∀)
+```
+
+Status: **checked** in `examples/universal_identity.zp`.  The proof validates
+instantiation, combinators and universal generalization.
+
+## Milestone 2: Right Identity of Addition
+
+Prove:
+
+```text
+∀n. natp n → n + 0 = n
+```
+
+Canonical AST:
+
+```text
+G = (+ 0 C)                 -- λn. n + 0
+A = (= G I Φ)               -- λn. G n = I n
+P = (→ natp A Φ)            -- λn. natp n → n + 0 = n
+Goal2 = (P ∀)
+```
+
+Status: **checked** in `examples/plus_zero_universal.zp` (macro form) and
+`examples/plus_zero_universal_primitive.zp` (primitive twin).  A test asserts
+that both traces are identical.
+
+## Milestone 3: Left Identity of Addition
+
+Prove:
+
+```text
+∀n. natp n → 0 + n = n
+```
+
+Unlike M1 and M2, this theorem is **not** an axiom instance.  The proof needs a
+genuine induction: the base case is `0 + 0 = 0`, and the step must use the
+induction hypothesis `0 + n = n` to rewrite the successor case.  A proof of an
+implication such as
+
+```text
+natp n → (p n → p (succ n))
+```
+
+therefore requires a deduction rule.  The milestone adds it.
+
+### Canonical AST
+
+```text
+zp          = (0 +)                         -- λn. 0 + n
+p           = (= zp I Φ)                    -- λn. 0 + n = n
+step_body   = (→ p (B p succ) Φ)            -- λn. p n → p (succ n)
+step_pred   = (→ natp step_body Φ)          -- λn. natp n → (p n → p (succ n))
+target_pred = (→ natp p Φ)                  -- λn. natp n → p n
+Goal3       = (target_pred ∀)
+```
+
+The display layer renders `Goal3` as `∀n. natp n → 0 + n = n`; the RPN tree is
+authoritative.
+
+### Required capabilities
+
+- a recursive equation for the successor argument of `+`:
+
+  ```text
+  ax_plus_succ(x, y) : natp x → natp y → x + succ y = succ (x + y)
+  ```
+
+  The instance at `x = 0` is the user-facing left-zero rule
+  `0 + succ y = succ (0 + y)`; the base rule `0 + 0 = 0` is derived from the
+  existing `ax_plus_0` and `natp 0`.
+- an explicit, immutable hypothesis set on every derivation node
+  (`Γ ⊢ P`), with `assume(P)`, `deduct(d, H)` and `close(d)`;
+- the eigenvariable condition of `forall_intro` extended to hypotheses:
+  `x ∉ Γ`;
+- an executable proof that instantiates `ax_nat_ind(p)`, proves `p 0` and the
+  quantified step, and closes the induction;
+- trace output that exposes which steps are open and which hypotheses they
+  carry.
+
+### Non-negotiable design constraints
+
+- no mutable context, goal stack or tactic state; `Γ` is immutable data on a
+  node;
+- the proof remains a flat SSA-style dependency DAG;
+- `close` is the only way to obtain a closed theorem; a script whose final
+  derivation is open is rejected;
+- no new `term`/`unop`/`binop` tags and no binder syntax in the kernel.
+
+### Acceptance criteria
+
+- `examples/zero_plus_universal.zp` checks `Goal3` in a flat script;
+- the proof contains the derived base equation `0 + 0 = 0`, the successor
+  recursion instance `0 + succ x = succ (0 + x)`, both assumptions
+  `natp x` / `p x`, both `deduct` steps, and the final `ax_nat_ind` application;
+- the final derivation has `Γ = ∅`;
+- deliberately malformed uses are rejected:
+  - closing an open derivation,
+  - discharging a hypothesis that was never assumed,
+  - generalizing over a parameter that occurs in an open hypothesis,
+  - applying the successor-recursion axiom at an ill-sorted term;
+- `nat_ind(p, @base, @step)` is an untrusted macro that expands to exactly
+  `ax_nat_ind(p); mp(@base, @ind); mp(@step, @base_imp)`; a test compares its
+  trace with the primitive proof;
+- the JSON trace reports the hypothesis set of every step.
+
+## Required Work Between Milestones
+
+### A. Signature validation
+
+Complete.  `crates/zeta-core/src/sort.rs` reconstructs the fixed signatures and
+rejects `natp (natp 0)`, `succ (natp 0)` and other ill-sorted instances without
+adding AST tags.  Failed checks roll their sort bindings back.
+
+### B. Hilbert deduction / generalization
+
+Complete in v0.3.0:
+
+- `assume(P)` introduces `{P} ⊢ P`;
+- `mp`, `rewrite` and `rewrite_at` union the hypothesis sets of their premises;
+- `forall_intro` requires the eigenparameter to be absent from both the
+  predicate and every undischarged hypothesis;
+- `deduct(d, H)` removes `H` and returns `H → P`;
+- `close(d)` accepts only `Γ = ∅`;
+- the executor rejects a script whose final step is open.
+
+The artifact stays flat.  There is no implicit context and no mutable state.
+
+### C. Derived-rule layer
+
+`instantiate_mp`, `unfold_phi`, `unfold_i`, `rewrite_then_mp` and `nat_ind`
+live in `crates/zeta-syntax/src/macros.rs`.  Each expands to primitive kernel
+calls and is tested against the hand-expanded proof.
+
+## Non-Goals for This Phase
+
+- Lean, Coq or Metamath import/export;
+- a complete first-order logic library;
+- ZFC or dependent type theory;
+- RL training or beam search;
+- parallel proof checking;
+- aggressive proof compression;
+- negation or primitive falsity;
+- additional combinators beyond `I`, `K`, `B`, `C`, `Φ`.
+
+## Definition of Done
+
+The current phase is complete only when:
+
+1. all three target theorems have checked proof examples;
+2. all proof steps are represented as flat named dependencies;
+3. malformed terms and malformed deductions covered by tests are rejected;
+4. the trust document matches the implementation, including the hypothesis-set
+   representation;
+5. `cargo test` passes and all CLI examples pass from a clean build;
+6. the next extension point is documented as a separate task rather than hidden
+   in the milestone proof.
+
+## Status (v0.3.0)
+
+All Definition-of-Done items above are met:
+
+1. `examples/universal_identity.zp`,
+   `examples/plus_zero_universal.zp` (+ primitive twin) and
+   `examples/zero_plus_universal.zp` check their targets.  The induction
+   example is 52 expanded steps and ends with `Γ = ∅`.
+2. The M3 proof is a flat trace: `assume` steps introduce hypotheses, `deduct`
+   steps discharge them, and `forall_intro` sees only closed derivations.
+3. The new error kinds `NotAHypothesis` and `OpenDerivation` are exercised by
+   kernel and script tests.  `forall_intro` rejects an eigenparameter that
+   occurs in an open hypothesis.
+4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
+   layer and the successor-recursion axiom.
+5. `cargo test` passes; `zetaprover check examples/zero_plus_universal.zp`
+   prints `∀n. (natp(n) → ((0 + n) = n))`.
+6. The next extension points (negation/falsity, a larger arithmetic library,
+   bracket abstraction, proof compression) are separate roadmap items.
+
+The milestone status is kept in sync with `SPEC.md`, `README.md`,
+`docs/design.md` and `docs/trust.md`.

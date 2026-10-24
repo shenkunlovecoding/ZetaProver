@@ -1,0 +1,137 @@
+# ZetaProver — Milestone 3:  ∀n. natp n → 0 + n = n
+#
+# This is the first *genuine* induction proof in the repository.  It combines
+# two additions that land together:
+#
+#   1. the successor recursion equation of addition,
+#
+#          ax_plus_succ(x, y) :  natp x → natp y → x + succ y = succ (x + y)
+#
+#      whose instance at x = 0 is the left-zero rule
+#      `0 + succ y = succ (0 + y)`.  The base equation `0 + 0 = 0` is derived
+#      from `ax_plus_0` at 0 and `natp 0`, as in `plus_0_0.zp`.
+#
+#   2. Hilbert deduction with explicit hypothesis sets:
+#
+#          assume(P)       {P} ⊢ P
+#          deduct(@d, H)   Γ ∪ {H} ⊢ Q   ⟹   Γ ⊢ H → Q
+#
+#      There is no mutable context: each step carries its own immutable
+#      hypothesis set, printed by `--verbose` and in the JSON trace.
+#
+# The induction predicate is `p = λn. 0 + n = n`.  `ax_nat_ind(p)` gives
+#
+#     p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)
+#
+# which is exactly the target once `p` is unfolded.
+#
+# Canonical AST (the RPN tree is authoritative):
+#
+#   zp          = (0 +)                              λn. 0 + n
+#   p           = (= $zp I Φ)                        λn. 0 + n = n
+#   step_body   = (→ $p ($p succ B) Φ)               λn. p n → p (succ n)
+#   step_pred   = (→ natp $step_body Φ)              λn. natp n → (p n → p (succ n))
+#   target_pred = (→ natp $p Φ)                      λn. natp n → p n
+#   goal        = ($target_pred ∀)                   = ((→ natp (= (0 +) I Φ) Φ) ∀)
+
+term zp = (0 +)
+term p = (= $zp I Φ)
+term p_x = (x $p)
+term natp_x = (x natp)
+term succ_x = (x succ)
+term p_sx = ($succ_x $p)
+term eq_x = ((0 x +) x =)
+term eq_sx = ((0 $succ_x +) $succ_x =)
+
+# The point-free shape of the induction step.
+term succ_case = ($p succ B)
+term step_body = (→ $p $succ_case Φ)
+term step_pred = (→ natp $step_body Φ)
+term target_pred = (→ natp $p Φ)
+term readable_step = ((x natp) ((x $p) ($succ_x $p) →) →)
+
+# ---------------------------------------------------------------------------
+# Base case: 0 + 0 = 0, then fold it into p 0.
+# ---------------------------------------------------------------------------
+term G = (+ 0 C)
+term A = (= $G I Φ)
+term P0 = (→ natp $A Φ)
+
+plus0 = ax_plus_0()
+inst0 = ax_forall_inst($P0, 0)
+at0 = mp(@plus0, @inst0)
+phi_p0 = ax_Phi(→, natp, $A, 0)
+u1 = rewrite(@phi_p0, @at0)
+phi_a0 = ax_Phi(=, $G, I, 0)
+u2 = rewrite(@phi_a0, @u1)
+c0 = ax_C(+, 0, 0)
+u3 = rewrite(@c0, @u2)
+i0 = ax_I(0)
+u4 = rewrite(@i0, @u3)
+natp0 = ax_natp_0()
+eq00 = mp(@natp0, @u4)                       # ⊢ 0 + 0 = 0
+
+term p_0 = (0 $p)
+term eq_00 = ((0 0 +) 0 =)
+phi_base = ax_Phi(=, $zp, I, 0)              # ⊢ p 0 = (0 + 0 = I 0)
+phi_base_i = rewrite(@i0, @phi_base)         # ⊢ p 0 = (0 + 0 = 0)
+sym_base = ax_eq_sym($p_0, $eq_00)           # ⊢ (p 0 = eq_00) → (eq_00 = p 0)
+fold_base = mp(@phi_base_i, @sym_base)       # ⊢ eq_00 = p 0
+base = rewrite(@fold_base, @eq00)            # ⊢ p 0
+
+# ---------------------------------------------------------------------------
+# Step case.  Assume natp x and p x; these are *open* derivations.
+# ---------------------------------------------------------------------------
+h_natp = assume($natp_x)                     # ⊢ natp x        [open: natp x]
+h_ih = assume($p_x)                          # ⊢ p x           [open: p x]
+
+# p x unfolds to 0 + x = x, so the induction hypothesis is an equation.
+phi_px = ax_Phi(=, $zp, I, x)                # ⊢ p x = (0 + x = I x)
+i_x = ax_I(x)                                # ⊢ I x = x
+phi_px_i = rewrite(@i_x, @phi_px)            # ⊢ p x = (0 + x = x)
+sym_px = ax_eq_sym($p_x, $eq_x)              # ⊢ (p x = eq_x) → (eq_x = p x)
+fold_px = mp(@phi_px_i, @sym_px)             # ⊢ eq_x = p x
+iff_right = ax_iff_right($eq_x, $p_x)        # ⊢ (eq_x = p x) → (p x → eq_x)
+px_imp_eq = mp(@fold_px, @iff_right)         # ⊢ p x → eq_x
+ih_eq = mp(@h_ih, @px_imp_eq)                # ⊢ 0 + x = x     [open: p x]
+
+# Successor recursion at x = 0:
+#   natp 0 → natp x → 0 + succ x = succ (0 + x)
+plus_succ = ax_plus_succ(0, x)
+s1 = mp(@natp0, @plus_succ)                  # ⊢ natp x → 0 + succ x = succ (0 + x)
+s2 = mp(@h_natp, @s1)                        # ⊢ 0 + succ x = succ (0 + x)  [open: natp x]
+s3 = rewrite(@ih_eq, @s2)                    # ⊢ 0 + succ x = succ x        [open: both]
+
+# Fold s3 into p (succ x).
+phi_psx = ax_Phi(=, $zp, I, $succ_x)         # ⊢ p (succ x) = (0 + succ x = I (succ x))
+i_sx = ax_I($succ_x)                         # ⊢ I (succ x) = succ x
+phi_psx_i = rewrite(@i_sx, @phi_psx)         # ⊢ p (succ x) = (0 + succ x = succ x)
+sym_sx = ax_eq_sym($p_sx, $eq_sx)            # ⊢ (p succ x = eq_sx) → (eq_sx = p succ x)
+fold_sx = mp(@phi_psx_i, @sym_sx)            # ⊢ eq_sx = p (succ x)
+p_sx_thm = rewrite(@fold_sx, @s3)            # ⊢ p (succ x)    [open: both]
+
+# Discharge the two hypotheses.  `deduct` removes one hypothesis at a time.
+step_body_thm = deduct(@p_sx_thm, $p_x)      # ⊢ p x → p (succ x)              [open: natp x]
+step_at_x = deduct(@step_body_thm, $natp_x)  # ⊢ natp x → (p x → p (succ x))    closed
+
+# Fold the readable step into the point-free `step_pred x`.
+term step_pred_x = (x $step_pred)
+sp = ax_Phi(→, natp, $step_body, x)          # ⊢ step_pred x = (natp x → step_body x)
+sb = ax_Phi(→, $p, $succ_case, x)            # ⊢ step_body x = (p x → succ_case x)
+bs = ax_B($p, succ, x)                       # ⊢ succ_case x = p (succ x)
+sp1 = rewrite(@sb, @sp)                      # ⊢ step_pred x = (natp x → (p x → p succ x))
+sp2 = rewrite(@bs, @sp1)                     # ⊢ step_pred x = readable_step
+sym_step = ax_eq_sym($step_pred_x, $readable_step)
+fold_step = mp(@sp2, @sym_step)              # ⊢ readable_step = step_pred x
+step_x = rewrite(@fold_step, @step_at_x)     # ⊢ step_pred x
+
+step = forall_intro($step_pred, x, @step_x)  # ⊢ ∀x. natp x → (p x → p (succ x))
+
+# ---------------------------------------------------------------------------
+# Induction.
+# ---------------------------------------------------------------------------
+ind = ax_nat_ind($p)
+after_base = mp(@base, @ind)                 # ⊢ step → ∀n. natp n → p n
+goal = mp(@step, @after_base)                # ⊢ ∀n. natp n → p n
+
+check ($target_pred ∀)

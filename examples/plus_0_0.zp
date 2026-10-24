@@ -1,0 +1,33 @@
+# ZetaProver: 0 + 0 = 0
+#
+# Terms are RPN lists: (arg1 ... argn head) = head(arg1, ..., argn).
+# `@name` refers to a proved step, `$name` to a term definition.
+#
+# G = C + 0          λx. x + 0
+# A = Φ = G I        λx. G x = I x
+# P = Φ → natp A     λx. natp x → A x
+
+term G = (+ 0 C)
+term A = (= $G I Φ)
+term P = (→ natp $A Φ)
+
+plus0 = ax_plus_0()
+inst0 = ax_forall_inst($P, 0)
+step1 = mp(@plus0, @inst0)
+
+phi_p = ax_Phi(→, natp, $A, 0)
+step2 = rewrite(@phi_p, @step1)
+
+phi_a = ax_Phi(=, $G, I, 0)
+step3 = rewrite(@phi_a, @step2)
+
+c_eq = ax_C(+, 0, 0)
+step4 = rewrite(@c_eq, @step3)
+
+i_eq = ax_I(0)
+step5 = rewrite(@i_eq, @step4)
+
+natp0 = ax_natp_0()
+goal = mp(@natp0, @step5)
+
+check ((0 0 +) 0 =)

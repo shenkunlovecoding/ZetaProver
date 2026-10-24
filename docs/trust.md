@@ -1,0 +1,312 @@
+# Trust model and soundness
+
+This document describes what ZetaProver trusts, why the kernel rules are sound,
+and what is explicitly **not** claimed by the v0.3.0 prototype.
+
+## Trusted computing base
+
+Trusted:
+
+* [`crates/zeta-core/src/term.rs`](../crates/zeta-core/src/term.rs) — hash-consed
+  term arena and identifier discipline.
+* [`crates/zeta-core/src/kernel.rs`](../crates/zeta-core/src/kernel.rs) —
+  opaque `Thm`, the inference rules and the axiom schemas.
+* [`crates/zeta-core/src/sort.rs`](../crates/zeta-core/src/sort.rs) — sort
+  reconstruction that gates every theorem-producing rule.
+* [`crates/zeta-core/src/error.rs`](../crates/zeta-core/src/error.rs) —
+  diagnostics only; it never constructs a theorem.
+* The Rust standard library and compiler.
+
+Not trusted:
+
+* `crates/zeta-syntax` — term parser, display, proof-script parser and executor.
+* `crates/zeta-cli` — argument handling, file I/O, text and JSON reports.
+* `examples/`, tests and any user-supplied proof script.
+
+The untrusted layers do call the kernel, but the kernel rechecks every step.  A
+bug in the parser or executor can make the tool reject a valid proof or report a
+wrong message; it cannot make the kernel accept an invalid theorem.
+
+`zeta-core` has no dependencies, no file or network I/O, no threads and no
+`unsafe` code (`#![forbid(unsafe_code)]`).
+
+## Why theorems cannot be forged
+
+`Thm` is declared as
+
+```rust
+pub struct Thm {
+    kernel: u64,
+    prop: TermId,
+    hyps: u32,   // index into the kernel's interned hypothesis-set table
+}
+```
+
+with private fields, no public constructor and no `unsafe` in the crate.  The
+only functions that construct a `Thm` are in `kernel.rs`; they are axiom
+schemas, `assume` (which creates a derivation with one explicit hypothesis), or
+rules that consume previously constructed derivations.  None of them creates a
+closed theorem without an empty hypothesis set.
+
+`hyps` indexes a kernel-owned table of canonical (sorted, deduplicated)
+hypothesis sets.  Index `0` is the empty set.  A `Thm` therefore represents the
+derivation `Γ ⊢ P`, not necessarily a closed theorem; `Thm::is_closed()` is
+true exactly when `Γ = ∅`, and `Kernel::close` rejects an open derivation.  The
+interned representation keeps `Thm` `Copy` while making it impossible to
+separate a conclusion from its hypotheses.
+
+Two additional guards:
+
+* **Kernel id.** A theorem produced by one `Kernel` is rejected by any other
+  kernel.  `Kernel` is not `Clone`.
+* **Arena id.** `TermId` and `AtomId` carry the id of the arena that created
+  them.  Passing an identifier to a different arena panics with a clear message
+  instead of silently reinterpreting it.  (Kernel rules also compare term ids
+  structurally through the hash-consed arena.)
+
+These guards close the holes of the original Erlang prototype:
+
+| prototype hole | v0.3.0 |
+|----------------|------|
+| tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
+| `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
+| no whitelist of allowed rule calls | the Rust type system is the whitelist: only `zeta_core::kernel` can produce `Thm`, and it exposes only the checked rules |
+
+## Intended reading of terms
+
+The AST carries no type tags, as required by the spec.  Every proposition in a
+theorem is nevertheless reconstructed against the **intended simply typed
+reading** by [`crates/zeta-core/src/sort.rs`](../crates/zeta-core/src/sort.rs)
+before the `Thm` is created:
+
+* There is a domain of values containing a type of natural numbers and a type of
+  propositions (two truth values).
+* Every atom has a simply typed signature, e.g. `0 : Nat`,
+  `succ : Nat → Nat`, `+ : Nat → Nat → Nat`, `natp : Nat → Prop`,
+  `→ : Prop → Prop → Prop`, `∀ : (Nat → Prop) → Prop`.
+* Application is curried typed application; an atom is also allowed to be a
+  function argument only when its type permits it.
+* `=` denotes identity (Leibniz equality); `→` is material implication and `∀`
+  is universal quantification over natural numbers.
+* The combinators denote the usual functions on the appropriate function spaces.
+
+Under this reading every axiom below is valid in the standard set-theoretic
+model, and every rule preserves truth.
+
+## Sort checking
+
+The kernel is untyped but *sort-checked*.  `sort.rs` contains a first-order
+unification checker over the signatures above.  Polymorphic constants (`=`,
+`I`, `K`, `B`, `C`, `Φ`) are instantiated with fresh variables per occurrence;
+every other atom is a parameter with one persistent sort per kernel instance.
+A proposition is accepted only if it can be assigned sort `Prop`.
+
+Consequences:
+
+* `natp (natp 0)` and `succ (natp 0)` are rejected (`IllSorted`), because
+  `natp` and `succ` expect a `Nat`;
+* an equality must compare two terms of the same sort;
+* one parameter cannot be used at two incompatible sorts in one kernel;
+* `∀ p` requires `p : Nat → Prop`, so universal quantification ranges over
+  naturals only.
+
+The checker can only reject; it never rewrites, normalises or infers a
+principal type.  Failed checks are transactional: the kernel rolls back the
+substitution and the parameter-sort table, so a rejected theorem has no effect
+on later checks.  It is part of the trusted core because letting an ill-sorted
+instantiation through would defeat the intended-model reading of the axioms.
+Untrusted parsing and display are not involved.
+
+## Rule-by-rule justification
+
+### `mp(⊢ P, ⊢ P → Q) = ⊢ Q`
+
+Modus ponens.  The kernel requires the second proposition to be syntactically
+`(→ P Q)` with the *same* `P` term id as the first theorem.  If both premises are
+true in the model, `Q` is true.
+
+### `rewrite(⊢ a = b, ⊢ φ[a]) = ⊢ φ[b]`
+
+and `rewrite_at` with an explicit path.  If `a` and `b` denote the same value,
+replacing an occurrence of `a` by `b` in a proposition does not change its truth
+value.  The kernel
+
+1. checks that the equation's proposition is `(a b =)`,
+2. selects one occurrence (the first in root-first, left-to-right order, or the occurrence at
+   the given application path),
+3. rebuilds the proposition with `b` in that position.
+
+This is the standard Leibniz substitution principle.  It is a *substitution* of a
+proved equation, not definitional equality: no term is reduced, normalised or
+unified.  Operator heads are atomic in the term representation and are not
+addressable occurrences, which can only make rewriting incomplete, never
+unsound.
+
+### Equality axioms
+
+* `a = a` (reflexivity)
+* `(a = b) → (b = a)` (symmetry)
+* `(a = b) → ((b = c) → (a = c))` (transitivity)
+
+These are the usual laws of identity.
+
+### Equivalence eliminations
+
+* `(p = q) → (p → q)`
+* `(p = q) → (q → p)`
+
+Read on propositions, equality of truth values implies both implications.
+
+### Combinator axioms
+
+```text
+I x       = x
+K x y     = x
+B f g x   = f (g x)
+C f x y   = f y x
+Φ f g h x = f (g x) (h x)
+```
+
+These are the defining equations of the combinatory algebra used for point-free
+abstraction.  They are valid in any model containing the corresponding functions.
+No fixed-point combinator is included, and the logic has no comprehension
+principle, so the usual Curry-paradox path is not available.
+
+### Arithmetic axioms
+
+* `natp 0` — zero is a natural.
+* `∀x. natp x → natp (succ x)` — the naturals are closed under successor.
+* `∀x. natp x → x + 0 = x` — right identity of addition on naturals.  This is
+  the base equation of the recursive definition; it is taken as an axiom in the
+  current fragment.
+* `natp x → natp y → x + succ y = succ (x + y)` — the successor recursion
+  equation of addition.  With the right-zero axiom this is the usual recursive
+  definition of `+` on its second argument.
+* Induction schema, instantiated at an explicit predicate term `p`:
+  `p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)`.
+
+The induction schema is valid for every well-typed predicate `p : Nat → Prop`.
+Unlike the spec's sketch, `p` is a schema parameter rather than a point-free
+quantification over predicates; the resulting instances are the same.
+
+The left-zero rules used by M3 are derived, not separately assumed:
+
+```text
+0 + 0 = 0                     ax_plus_0 at 0, then mp with natp 0
+0 + succ y = succ (0 + y)     ax_plus_succ(0, y), then mp with natp 0 and natp y
+```
+
+The M3 proof then uses induction to conclude `∀n. natp n → 0 + n = n`.
+
+### Universal instantiation
+
+`(∀p) → (p x)` for a predicate term `p` and a term `x`.  If `p` holds for every
+natural, it holds at `x`.
+
+### Universal generalization
+
+```text
+∀-intro:  Γ ⊢ p x  ⟹  Γ ⊢ ∀p     provided x is a parameter,
+                                  x does not occur in p,
+                                  x does not occur in Γ,
+                                  and p : Nat → Prop
+```
+
+`x` is a schematic placeholder ("an admissible arbitrary natural"), not a
+constant.  If the derivation establishes `p` at such a placeholder and neither
+`p` nor any open hypothesis mentions it, then the proof works for every value,
+which is exactly `∀p`.  Binding a reserved constant (`0`, `succ`, …) is rejected
+so that `natp 0` cannot be turned into `∀n. natp n`; a predicate or hypothesis
+mentioning `x` is rejected because it would capture the placeholder.  The full
+argument is in [design.md](design.md).
+
+### Assumptions and deduction
+
+```text
+assume(P)          {P} ⊢ P
+deduct(Γ ⊢ P, H)   Γ \ {H} ⊢ H → P        provided H ∈ Γ
+close(Γ ⊢ P)       ⊢ P                    provided Γ = ∅
+```
+
+`assume` first sort-checks `P`, then creates a derivation whose only hypothesis
+is `P`.  Every other rule unions the hypothesis sets of its premises, so a step
+that depends on an assumption remains open even when its conclusion is a
+different proposition.  `deduct` is the semantic deduction theorem: if `P` is
+derivable from `Γ ∪ {H}`, then `H → P` is derivable from `Γ`.  It removes
+exactly the named hypothesis and wraps the conclusion in an implication of the
+same formula.  `close` is the only gate to a closed theorem; it rejects any
+non-empty `Γ`.
+
+This is where the implementation deliberately keeps `Thm` as an explicit
+derivation node instead of expanding every `deduct` into `ax_imp_1` /
+`ax_imp_2` plus a syntactic induction.  Both presentations yield the same
+closed theorems; the hypothesis-set presentation keeps the trace flat and makes
+the dependency on assumptions machine-visible.  The script executor applies the
+same closure condition to the final step, so a `.zp` proof cannot report an
+open derivation as a theorem.
+
+## What is assumed
+
+1. **Consistency of the axioms** in the intended model.  This is a standard
+   mathematical fact for the above axioms; it is not machine-checked here.
+2. **The declared signatures are the intended ones.**  The kernel enforces
+   well-sortedness against `sort.rs`; it assumes those signatures (and the
+   intended simply typed reading of the combinators) are the right model.
+3. **No `unsafe` in clients.**  In-crate `unsafe` is forbidden; a client using
+   `unsafe` to transmute a value into a `Thm` is outside Rust's safety model and
+   outside this trust argument.
+4. **Hash-consing correctness.**  `Node` equality and hashing are structural, so
+   within an arena equal ids mean equal trees and different ids mean different
+   trees.
+
+## What is not claimed
+
+* A proof of consistency.  We do not prove the axiom set consistent here;
+  Gödel's incompleteness theorems would apply to any sufficiently strong
+  extension.  In fact v0.3.0 has no primitive falsity or negation, so it cannot
+  even state consistency.
+* Completeness or decidability.
+* General type soundness beyond the fixed signature environment; the sort checker is not a type theory.
+* Correctness of the parser, display layer, CLI, JSON output or example scripts.
+* Import/export bridges to Lean, Coq, Isabelle or Metamath.
+* Resource bounds: a huge script can consume memory and time.  The parser has a
+  nesting-depth limit (2048), but there is no overall proof-size limit.
+
+## Known limitations
+
+* **Sort reconstruction, not a type theory.**  The checker enforces the fixed
+  signature environment above.  It is not a dependent type checker, has no
+  user-declared types and no polymorphism beyond the built-in combinator
+  schemas.
+* **No equivalence introduction.**  `ax_iff_left/right` eliminate an equality of
+  propositions; there is no `↔` introduction rule yet.
+* **Deduction is primitive, not expanded to Hilbert A1/A2.**  `deduct` is a
+  kernel rule justified by the deduction theorem.  It is not rewritten into
+  `ax_imp_1` / `ax_imp_2` plus a syntactic induction, although the two
+  presentations are equivalent for closed theorems.  The explicit hypothesis
+  set is part of every `Thm`, and only `close` accepts `Γ = ∅`.
+* **No negation or primitive falsity.**  The kernel cannot state `False` or `¬p`,
+  so consistency and contradiction reasoning are future work.
+* **No sections or bracket abstraction.**  Partial application must be expressed
+  with `B`, `C`, `Φ`.
+* **First-occurrence rewriting is coarse.**  `rewrite` selects the first
+  root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
+* **Sequential checking.**  The dependency graph is explicit and could be checked
+  in parallel, but v0.3.0 does not do so.
+* **No proof compression.**  Repeated sub-derivations are shared as terms, but
+  repeated proof steps are not yet factored into lemmas.
+
+## How to audit
+
+```console
+cargo tree -p zeta-core          # no dependencies
+grep -rn "unsafe" crates/zeta-core/src
+cargo test -p zeta-core          # kernel rules, sorts and direct proofs
+cargo test                       # parser, macros, examples and CLI
+```
+
+The kernel's logical content is short enough to read in one sitting:
+[`kernel.rs`](../crates/zeta-core/src/kernel.rs) contains the opaque `Thm`, the
+inference rules (`mp`, `rewrite`, `rewrite_at`, `forall_intro`, `assume`,
+`deduct`, `close`) and the axiom constructors;
+[`sort.rs`](../crates/zeta-core/src/sort.rs) contains the sort gate.

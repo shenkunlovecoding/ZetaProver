@@ -1,0 +1,57 @@
+# ZetaProver — Milestone 2:  ∀n. natp n → n + 0 = n
+#
+# Canonical AST (the RPN tree is authoritative):
+#
+#   G = (+ 0 C)              λn. n + 0
+#   A = (= G I Φ)            λn. G n = I n
+#   P = (→ natp A Φ)         λn. natp n → A n
+#   goal = (P ∀)
+#
+# This is the *macro* form of the proof.  Each macro is untrusted sugar that
+# expands to primitive kernel calls in order (see `zetaprover rules`):
+#
+#   instantiate_mp(@∀P, P, x)  =  ax_forall_inst(P, x); mp(...)
+#   unfold_phi(@t, f, g, h, x) =  ax_Phi(f, g, h, x); rewrite(...)
+#   unfold_i(@t, x)            =  ax_I(x); rewrite(...)
+#
+# `examples/plus_zero_universal_primitive.zp` is the same proof written only
+# with primitive rules; a test checks that both expand to the same trace.
+#
+# The proof instantiates the arithmetic axiom at the arbitrary parameter `x`,
+# unfolds the whole point-free chain Φ/A/C/I down to the readable
+# `natp x → x + 0 = x`, folds it back into `P x`, and generalizes over `x`.
+# It is not a final-goal shortcut: every intermediate proposition is checked.
+
+term G  = (+ 0 C)
+term A  = (= $G I Φ)
+term P  = (→ natp $A Φ)
+term p_x      = (x $P)
+term unfolded = ((x natp) ((x 0 +) x =) →)
+
+plus0 = ax_plus_0()                          # ⊢ ∀P
+
+# Instantiate the universal axiom at the arbitrary parameter x.
+px = instantiate_mp(@plus0, $P, x)           # ⊢ P x
+
+# Unfold the combinator chain in the proposition.
+u1 = unfold_phi(@px, →, natp, $A, x)         # ⊢ natp x → A x
+u2 = unfold_phi(@u1, =, $G, I, x)            # ⊢ natp x → (G x = I x)
+c_eq = ax_C(+, 0, x)                         # ⊢ G x = x + 0
+u3 = rewrite(@c_eq, @u2)                     # ⊢ natp x → (x + 0 = I x)
+u4 = unfold_i(@u3, x)                        # ⊢ natp x → (x + 0 = x)
+
+# Build the same chain inside the equation P x = unfolded, then reverse it.
+phi_p = ax_Phi(→, natp, $A, x)
+phi_a = ax_Phi(=, $G, I, x)
+i_eq  = ax_I(x)
+eq2 = rewrite(@phi_a, @phi_p)                # ⊢ P x = natp x → (G x = I x)
+eq3 = rewrite(@c_eq, @eq2)                   # ⊢ P x = natp x → (x + 0 = I x)
+eq4 = rewrite(@i_eq, @eq3)                   # ⊢ P x = unfolded
+sym = ax_eq_sym($p_x, $unfolded)
+fold = mp(@eq4, @sym)                        # ⊢ unfolded = P x
+px_folded = rewrite(@fold, @u4)              # ⊢ P x
+
+# Generalize over the arbitrary parameter x.
+goal = forall_intro($P, x, @px_folded)       # ⊢ ∀P
+
+check ((→ natp (= (+ 0 C) I Φ) Φ) ∀)

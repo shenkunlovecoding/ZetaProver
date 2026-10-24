@@ -1,0 +1,394 @@
+//! Static description of the kernel's rule vocabulary.
+//!
+//! This table is used by the parser (to reject unknown rules early), by the
+//! executor (to check arity), and by `zetaprover rules` (to print the action
+//! space available to an AI proof generator).  It is **not** trusted: the
+//! kernel is the authority on what is actually derivable.
+
+/// Metadata for one axiom schema.
+#[derive(Debug, Clone, Copy)]
+pub struct AxiomInfo {
+    /// Name used in proof scripts.
+    pub name: &'static str,
+    /// Number of term arguments.
+    pub arity: usize,
+    /// Full call signature with parameter names.
+    pub signature: &'static str,
+    /// One-line description.
+    pub summary: &'static str,
+}
+
+/// Metadata for one primitive inference rule.
+#[derive(Debug, Clone, Copy)]
+pub struct InferenceInfo {
+    /// Name used in proof scripts.
+    pub name: &'static str,
+    /// Number of arguments in the script call (theorem references, terms and
+    /// paths all count).
+    pub arity: usize,
+    /// Full call signature.
+    pub signature: &'static str,
+    /// One-line description.
+    pub summary: &'static str,
+}
+
+/// Metadata for one untrusted derived-rule macro.
+#[derive(Debug, Clone, Copy)]
+pub struct MacroInfo {
+    /// Name used in proof scripts.
+    pub name: &'static str,
+    /// Number of arguments in the script call.
+    pub arity: usize,
+    /// Full call signature.
+    pub signature: &'static str,
+    /// The primitive steps the macro expands to, in order.
+    pub expansion: &'static str,
+    /// One-line description.
+    pub summary: &'static str,
+}
+
+/// The public classification of a rule name in the script action space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleKind {
+    /// A primitive inference rule implemented by the kernel.
+    Inference,
+    /// An axiom schema implemented by the kernel.
+    Axiom,
+    /// An untrusted derived-rule macro expanded by the executor.
+    Macro,
+}
+
+/// The built-in axiom schemas.
+pub const AXIOMS: &[AxiomInfo] = &[
+    AxiomInfo {
+        name: "ax_eq_refl",
+        arity: 1,
+        signature: "ax_eq_refl(a)",
+        summary: "a = a",
+    },
+    AxiomInfo {
+        name: "ax_eq_sym",
+        arity: 2,
+        signature: "ax_eq_sym(a, b)",
+        summary: "(a = b) → (b = a)",
+    },
+    AxiomInfo {
+        name: "ax_eq_trans",
+        arity: 3,
+        signature: "ax_eq_trans(a, b, c)",
+        summary: "(a = b) → (b = c) → (a = c)",
+    },
+    AxiomInfo {
+        name: "ax_iff_left",
+        arity: 2,
+        signature: "ax_iff_left(p, q)",
+        summary: "(p = q) → (p → q)",
+    },
+    AxiomInfo {
+        name: "ax_iff_right",
+        arity: 2,
+        signature: "ax_iff_right(p, q)",
+        summary: "(p = q) → (q → p)",
+    },
+    AxiomInfo {
+        name: "ax_I",
+        arity: 1,
+        signature: "ax_I(x)",
+        summary: "I x = x",
+    },
+    AxiomInfo {
+        name: "ax_K",
+        arity: 2,
+        signature: "ax_K(x, y)",
+        summary: "K x y = x",
+    },
+    AxiomInfo {
+        name: "ax_B",
+        arity: 3,
+        signature: "ax_B(f, g, x)",
+        summary: "B f g x = f (g x)",
+    },
+    AxiomInfo {
+        name: "ax_C",
+        arity: 3,
+        signature: "ax_C(f, x, y)",
+        summary: "C f x y = f y x",
+    },
+    AxiomInfo {
+        name: "ax_Phi",
+        arity: 4,
+        signature: "ax_Phi(f, g, h, x)",
+        summary: "Φ f g h x = f (g x) (h x)",
+    },
+    AxiomInfo {
+        name: "ax_natp_0",
+        arity: 0,
+        signature: "ax_natp_0()",
+        summary: "natp 0",
+    },
+    AxiomInfo {
+        name: "ax_natp_succ",
+        arity: 0,
+        signature: "ax_natp_succ()",
+        summary: "∀x. natp x → natp (succ x)",
+    },
+    AxiomInfo {
+        name: "ax_plus_0",
+        arity: 0,
+        signature: "ax_plus_0()",
+        summary: "∀x. natp x → x + 0 = x",
+    },
+    AxiomInfo {
+        name: "ax_plus_succ",
+        arity: 2,
+        signature: "ax_plus_succ(x, y)",
+        summary: "natp x → natp y → x + succ y = succ (x + y)",
+    },
+    AxiomInfo {
+        name: "ax_nat_ind",
+        arity: 1,
+        signature: "ax_nat_ind(p)",
+        summary: "p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)",
+    },
+    AxiomInfo {
+        name: "ax_forall_inst",
+        arity: 2,
+        signature: "ax_forall_inst(p, x)",
+        summary: "(∀p) → (p x)",
+    },
+];
+
+/// The primitive inference rules.
+pub const INFERENCE_RULES: &[InferenceInfo] = &[
+    InferenceInfo {
+        name: "mp",
+        arity: 2,
+        signature: "mp(@P, @P_implies_Q)",
+        summary: "from ⊢ P and ⊢ P → Q, derive ⊢ Q",
+    },
+    InferenceInfo {
+        name: "rewrite",
+        arity: 2,
+        signature: "rewrite(@a_eq_b, @phi_a)",
+        summary: "rewrite the first root-first, left-to-right occurrence of the equation's LHS",
+    },
+    InferenceInfo {
+        name: "rewrite_at",
+        arity: 3,
+        signature: "rewrite_at(@a_eq_b, @phi_a, (0 1))",
+        summary: "rewrite the subterm at an explicit application path",
+    },
+    InferenceInfo {
+        name: "forall_intro",
+        arity: 3,
+        signature: "forall_intro(p, x, @p_x)",
+        summary: "generalize a proof of p x over a fresh parameter x",
+    },
+    InferenceInfo {
+        name: "assume",
+        arity: 1,
+        signature: "assume(P)",
+        summary: "introduce a temporary hypothesis (an open derivation)",
+    },
+    InferenceInfo {
+        name: "deduct",
+        arity: 2,
+        signature: "deduct(@d, H)",
+        summary: "discharge hypothesis H, yielding H → P",
+    },
+];
+
+/// Untrusted derived-rule macros.
+///
+/// Each macro expands to the listed primitive kernel calls, in order, and keeps
+/// the checked trace fully primitive.
+pub const MACROS: &[MacroInfo] = &[
+    MacroInfo {
+        name: "instantiate_mp",
+        arity: 3,
+        signature: "instantiate_mp(@forall_p, p, x)",
+        expansion: "ax_forall_inst(p, x); mp(@forall_p, @inst)",
+        summary: "instantiate a universal theorem at a term and MP",
+    },
+    MacroInfo {
+        name: "unfold_phi",
+        arity: 5,
+        signature: "unfold_phi(@thm, f, g, h, x)",
+        expansion: "ax_Phi(f, g, h, x); rewrite(@eq, @thm)",
+        summary: "unfold one Φ application in a theorem",
+    },
+    MacroInfo {
+        name: "unfold_i",
+        arity: 2,
+        signature: "unfold_i(@thm, x)",
+        expansion: "ax_I(x); rewrite(@eq, @thm)",
+        summary: "unfold I x = x in a theorem",
+    },
+    MacroInfo {
+        name: "rewrite_then_mp",
+        arity: 3,
+        signature: "rewrite_then_mp(@a_eq_b, @premise, @implication)",
+        expansion: "rewrite(@a_eq_b, @premise); mp(@rewritten, @implication)",
+        summary: "rewrite a premise so that it matches an antecedent, then MP",
+    },
+    MacroInfo {
+        name: "nat_ind",
+        arity: 3,
+        signature: "nat_ind(p, @base, @step)",
+        expansion: "ax_nat_ind(p); mp(@base, @ind); mp(@step, @base_imp)",
+        summary: "close an induction from p 0 and the quantified successor case",
+    },
+];
+
+/// Returns the arity of an axiom schema, or `None` if the name is unknown.
+pub fn axiom_arity(name: &str) -> Option<usize> {
+    AXIOMS
+        .iter()
+        .find(|info| info.name == name)
+        .map(|info| info.arity)
+}
+
+/// Returns the public classification of a rule name.
+pub fn rule_kind(name: &str) -> Option<RuleKind> {
+    if INFERENCE_RULES.iter().any(|info| info.name == name) {
+        Some(RuleKind::Inference)
+    } else if MACROS.iter().any(|info| info.name == name) {
+        Some(RuleKind::Macro)
+    } else if AXIOMS.iter().any(|info| info.name == name) {
+        Some(RuleKind::Axiom)
+    } else {
+        None
+    }
+}
+
+/// Returns the number of script arguments of any known rule.
+///
+/// This is the single arity table the parser checks against, so the advertised
+/// vocabulary and the executable vocabulary cannot drift apart silently.
+pub fn rule_arity(name: &str) -> Option<usize> {
+    if let Some(info) = INFERENCE_RULES.iter().find(|info| info.name == name) {
+        Some(info.arity)
+    } else if let Some(info) = MACROS.iter().find(|info| info.name == name) {
+        Some(info.arity)
+    } else {
+        axiom_arity(name)
+    }
+}
+
+/// Returns whether `name` is a primitive inference rule.
+pub fn is_inference_rule(name: &str) -> bool {
+    matches!(rule_kind(name), Some(RuleKind::Inference))
+}
+
+/// Returns whether `name` is an untrusted derived-rule macro.
+pub fn is_macro(name: &str) -> bool {
+    matches!(rule_kind(name), Some(RuleKind::Macro))
+}
+
+/// Returns whether `name` is a known inference rule, axiom schema or macro.
+pub fn is_known_rule(name: &str) -> bool {
+    rule_kind(name).is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::script::parse_script;
+
+    #[test]
+    fn signatures_and_arities_agree() {
+        for info in AXIOMS {
+            let inside = info
+                .signature
+                .split_once('(')
+                .and_then(|(_, rest)| rest.strip_suffix(')'))
+                .expect("signature has parentheses");
+            let arity = if inside.trim().is_empty() {
+                0
+            } else {
+                inside.split(',').count()
+            };
+            assert_eq!(arity, info.arity, "{}", info.name);
+        }
+    }
+
+    #[test]
+    fn every_advertised_rule_is_known() {
+        for info in INFERENCE_RULES {
+            assert_eq!(
+                rule_kind(info.name),
+                Some(RuleKind::Inference),
+                "{}",
+                info.name
+            );
+            assert_eq!(rule_arity(info.name), Some(info.arity), "{}", info.name);
+        }
+        for info in MACROS {
+            assert_eq!(rule_kind(info.name), Some(RuleKind::Macro), "{}", info.name);
+            assert_eq!(rule_arity(info.name), Some(info.arity), "{}", info.name);
+        }
+        for info in AXIOMS {
+            assert_eq!(rule_kind(info.name), Some(RuleKind::Axiom), "{}", info.name);
+            assert_eq!(rule_arity(info.name), Some(info.arity), "{}", info.name);
+        }
+    }
+
+    #[test]
+    fn forall_intro_is_in_the_public_rule_table() {
+        assert_eq!(rule_kind("forall_intro"), Some(RuleKind::Inference));
+        assert_eq!(rule_arity("forall_intro"), Some(3));
+        assert!(is_known_rule("forall_intro"));
+
+        // Unknown names are rejected by the same table.
+        assert_eq!(rule_kind("ax_magic"), None);
+        assert_eq!(rule_arity("ax_magic"), None);
+        assert!(!is_known_rule("ax_magic"));
+    }
+
+    /// Sample argument lists for every non-axiom rule, in script syntax.
+    fn sample_arguments(name: &str) -> Vec<&'static str> {
+        match name {
+            "mp" => vec!["@a", "@b"],
+            "rewrite" => vec!["@a", "@b"],
+            "rewrite_at" => vec!["@a", "@b", "(0)"],
+            "forall_intro" => vec!["x", "x", "@a"],
+            "assume" => vec!["(0 natp)"],
+            "deduct" => vec!["@a", "(0 natp)"],
+            "instantiate_mp" => vec!["@a", "x", "x"],
+            "unfold_phi" => vec!["@a", "x", "x", "x", "x"],
+            "unfold_i" => vec!["@a", "x"],
+            "rewrite_then_mp" => vec!["@a", "@b", "@c"],
+            "nat_ind" => vec!["x", "@a", "@b"],
+            other => panic!("no sample arguments for {other}"),
+        }
+    }
+
+    #[test]
+    fn advertised_arities_match_the_parser() {
+        let rules = INFERENCE_RULES
+            .iter()
+            .map(|info| (info.name, info.arity))
+            .chain(MACROS.iter().map(|info| (info.name, info.arity)));
+        for (name, arity) in rules {
+            let args = sample_arguments(name);
+            assert_eq!(
+                args.len(),
+                arity,
+                "{name}: sample has {} args, table says {arity}",
+                args.len()
+            );
+
+            let source = format!("p = {}({})\n", name, args.join(", "));
+            parse_script(&source)
+                .unwrap_or_else(|err| panic!("{name}: advertised arity does not parse: {err}"));
+
+            let short = args[..arity - 1].join(", ");
+            let source = format!("p = {}({short})\n", name);
+            let err = parse_script(&source).expect_err("a short call must be rejected");
+            assert!(
+                err.message.contains(&format!("expects {arity} argument")),
+                "{name}: unexpected error: {err}"
+            );
+        }
+    }
+}

@@ -1,0 +1,1472 @@
+//! The trusted kernel.
+//!
+//! # Trust boundary
+//!
+//! This module is the only place where a [`Thm`] can be created.  A `Thm` has
+//! private fields, is not constructible outside this module and contains no
+//! public constructor, so code outside `zeta-core` cannot forge
+//! `⊢ anything`.  Every rule below either
+//!
+//! 1. is an axiom schema (sound by assumption — see `docs/trust.md`), or
+//! 2. derives its conclusion from theorems that were already checked
+//!    ([`Kernel::mp`], [`Kernel::rewrite`], [`Kernel::rewrite_at`],
+//!    [`Kernel::forall_intro`]).
+//!
+//! The kernel never reduces, normalises or searches for a proof.  Its only
+//! "search" is the deterministic tree walk of [`Kernel::rewrite`], which looks
+//! for one syntactic occurrence of a proven left-hand side.  The only
+//! unification in the trusted core is the sort reconstruction in
+//! [`crate::sort`], which never rewrites a term.
+//!
+//! # Sort checking
+//!
+//! Terms carry no type tags.  Every proposition stored in a `Thm` is therefore
+//! reconstructed against the intended simply typed signature of the vocabulary
+//! ([`crate::sort`]) before the theorem value is created.  Ill-sorted
+//! instances such as `natp (natp 0)` or `succ (natp 0)` are rejected with
+//! [`ErrorKind::IllSorted`]; the AST stays untagged.
+//!
+//! # Terms and propositions
+//!
+//! Terms are hash-consed application trees (see [`crate::term`]).  There is no
+//! separate type of propositions: a proposition is a term, conventionally of
+//! the form `(= a b)`, `(→ p q)` or `(∀ p)`.  The kernel recognises those
+//! shapes syntactically; its sort reconstruction supplies the typing.
+//!
+//! # Rule vocabulary
+//!
+//! Inference:
+//!
+//! * `mp(P, P → Q) = Q`
+//! * `rewrite(a = b, φ[a]) = φ[b]` (first occurrence, root-first left-to-right)
+//! * `rewrite_at(a = b, φ[a], path) = φ[b]` (explicit occurrence)
+//! * `forall_intro(p, x, p x) = ∀p` (eigenparameter `x` not occurring in `p`
+//!   or in an open hypothesis)
+//! * `assume(P) = {P} ⊢ P`
+//! * `deduct({P} ∪ Γ ⊢ Q, P) = Γ ⊢ P → Q`
+//! * `close(∅ ⊢ P) = ⊢ P`
+//!
+//! Axiom schemas:
+//!
+//! * equality: reflexivity, symmetry, transitivity
+//! * equivalence elimination: `(p = q) → (p → q)`, `(p = q) → (q → p)`
+//! * combinators: `I`, `K`, `B`, `C`, `Φ`
+//! * arithmetic: `natp 0`, `∀x. natp x → natp (succ x)`,
+//!   `∀x. natp x → x + 0 = x`, the successor recursion equation
+//!   `natp x → natp y → x + succ y = succ (x + y)`, and the induction schema
+//! * quantifier instantiation: `(∀p) → (p x)`
+//!
+//! Deduction is Hilbert-style but keeps the proof artifact flat: every
+//! [`Thm`] carries an immutable, explicitly interned hypothesis set `Γ`.  There
+//! is no mutable context, goal stack or tactic state; `deduct` removes one
+//! hypothesis and wraps the conclusion in an implication, and `close` is the
+//! only way to obtain a theorem with `Γ = ∅`.  See `docs/design.md`.
+
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::error::{Error, ErrorKind};
+use crate::sort::{SortCtx, SortError, Ty};
+use crate::term::{Arena, AtomId, TermId};
+
+static NEXT_KERNEL_ID: AtomicU64 = AtomicU64::new(1);
+
+/// The constant vocabulary used by the built-in axioms.
+///
+/// These are ordinary terms; making them available publicly is safe because a
+/// term by itself proves nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Consts {
+    /// `0`
+    pub zero: TermId,
+    /// `succ`
+    pub succ: TermId,
+    /// `+`
+    pub plus: TermId,
+    /// `=`
+    pub eq: TermId,
+    /// `→`
+    pub imp: TermId,
+    /// `∀`
+    pub forall: TermId,
+    /// `natp`
+    pub natp: TermId,
+    /// `I`
+    pub comb_i: TermId,
+    /// `K`
+    pub comb_k: TermId,
+    /// `B`
+    pub comb_b: TermId,
+    /// `C`
+    pub comb_c: TermId,
+    /// `Φ`
+    pub comb_phi: TermId,
+    pub(crate) eq_head: AtomId,
+    pub(crate) imp_head: AtomId,
+}
+
+/// Index of an interned hypothesis set.  Index `0` is the empty set.
+type HypSetId = u32;
+
+/// A derivation `Γ ⊢ P` with an explicit, immutable hypothesis set `Γ`.
+///
+/// Values of this type can only be produced by kernel rules.  The fields are
+/// private and there is no public constructor; `#![forbid(unsafe_code)]` rules
+/// out transmuting one into existence.  Every proposition stored here has
+/// passed the kernel's sort reconstruction.
+///
+/// A `Thm` is a *closed theorem* exactly when [`Thm::is_closed`] is true, i.e.
+/// when `Γ = ∅`.  Rules that consume derivations union their hypothesis sets;
+/// [`Kernel::deduct`] removes one hypothesis and [`Kernel::close`] rejects a
+/// non-empty set.  The hypothesis set is interned in the owning [`Kernel`], so
+/// `Thm` stays `Copy` and a theorem can never be detached from its hypotheses.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Thm {
+    kernel: u64,
+    prop: TermId,
+    hyps: HypSetId,
+}
+
+impl Thm {
+    /// The proved proposition, as a term.
+    pub fn prop(&self) -> TermId {
+        self.prop
+    }
+
+    /// Whether the derivation has no undischarged hypotheses (`Γ = ∅`).
+    ///
+    /// Only such a value is a theorem in the usual sense; the kernel's
+    /// [`Kernel::close`] enforces the same condition at the API boundary.
+    pub fn is_closed(&self) -> bool {
+        self.hyps == 0
+    }
+}
+
+impl fmt::Debug for Thm {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Thm")
+            .field("kernel", &self.kernel)
+            .field("prop", &self.prop)
+            .field("hyps", &self.hyps)
+            .finish()
+    }
+}
+
+/// A term interner plus the trusted inference rules.
+///
+/// Kernel instances are not cloneable and theorem values are tagged with the
+/// instance that produced them.  The kernel also owns the persistent sorts of
+/// *parameter* atoms (every non-reserved atom), so one parameter cannot be used
+/// at two incompatible sorts inside one kernel.
+pub struct Kernel {
+    id: u64,
+    arena: Arena,
+    consts: Consts,
+    builtin_atoms: [AtomId; 12],
+    sort: SortCtx,
+    param_sorts: HashMap<AtomId, Ty>,
+    /// Interned hypothesis sets; index `0` is the empty set.  Every set is
+    /// stored sorted and deduplicated, so set equality is slice equality.
+    hyp_sets: Vec<Box<[TermId]>>,
+    hyp_index: HashMap<Vec<TermId>, HypSetId>,
+}
+
+impl Default for Kernel {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Kernel {
+    /// Creates an empty kernel with the standard vocabulary interned.
+    pub fn new() -> Self {
+        let mut arena = Arena::new();
+        let zero = arena.atom("0");
+        let succ = arena.atom("succ");
+        let plus = arena.atom("+");
+        let eq = arena.atom("=");
+        let imp = arena.atom("→");
+        let forall = arena.atom("∀");
+        let natp = arena.atom("natp");
+        let comb_i = arena.atom("I");
+        let comb_k = arena.atom("K");
+        let comb_b = arena.atom("B");
+        let comb_c = arena.atom("C");
+        let comb_phi = arena.atom("Φ");
+
+        let eq_head = arena.as_atom(eq).expect("`=` is atomic");
+        let imp_head = arena.as_atom(imp).expect("`→` is atomic");
+        let consts = Consts {
+            zero,
+            succ,
+            plus,
+            eq,
+            imp,
+            forall,
+            natp,
+            comb_i,
+            comb_k,
+            comb_b,
+            comb_c,
+            comb_phi,
+            eq_head,
+            imp_head,
+        };
+        let builtin_atoms = [
+            arena.as_atom(zero).expect("atom"),
+            arena.as_atom(succ).expect("atom"),
+            arena.as_atom(plus).expect("atom"),
+            arena.as_atom(eq).expect("atom"),
+            arena.as_atom(imp).expect("atom"),
+            arena.as_atom(forall).expect("atom"),
+            arena.as_atom(natp).expect("atom"),
+            arena.as_atom(comb_i).expect("atom"),
+            arena.as_atom(comb_k).expect("atom"),
+            arena.as_atom(comb_b).expect("atom"),
+            arena.as_atom(comb_c).expect("atom"),
+            arena.as_atom(comb_phi).expect("atom"),
+        ];
+
+        Self {
+            id: NEXT_KERNEL_ID.fetch_add(1, Ordering::Relaxed),
+            arena,
+            consts,
+            builtin_atoms,
+            sort: SortCtx::new(),
+            param_sorts: HashMap::new(),
+            hyp_sets: vec![Box::new([])],
+            hyp_index: HashMap::new(),
+        }
+    }
+
+    /// The standard constants.
+    pub fn consts(&self) -> Consts {
+        self.consts
+    }
+
+    /// Interns an atom name.
+    pub fn atom(&mut self, name: &str) -> TermId {
+        self.arena.atom(name)
+    }
+
+    /// Builds the curried application `head(args...)`.
+    pub fn app(&mut self, head: TermId, args: &[TermId]) -> TermId {
+        self.arena.app(head, args)
+    }
+
+    /// Renders a term in canonical RPN list syntax.
+    pub fn rpn(&self, term: TermId) -> String {
+        self.arena.rpn(term)
+    }
+
+    /// Returns `(head, args)` if `term` is an application.
+    pub fn as_app(&self, term: TermId) -> Option<(AtomId, &[TermId])> {
+        self.arena.as_app(term)
+    }
+
+    /// Returns the atom identifier if `term` is atomic.
+    pub fn as_atom(&self, term: TermId) -> Option<AtomId> {
+        self.arena.as_atom(term)
+    }
+
+    /// Returns the name of an atom.
+    pub fn atom_name(&self, atom: AtomId) -> &str {
+        self.arena.atom_name(atom)
+    }
+
+    /// Returns the name of an atomic term.
+    pub fn atom_name_of(&self, term: TermId) -> Option<&str> {
+        self.arena.term_atom_name(term)
+    }
+
+    /// Checks that `term` is a well-sorted proposition.
+    ///
+    /// This is the same check every theorem-producing rule performs on its
+    /// conclusion.  It is exposed so untrusted tooling (for example the
+    /// `check` directive) can report a sort error before comparing terms.
+    pub fn ensure_prop(&mut self, term: TermId) -> Result<(), Error> {
+        match self.check_sorted_prop(term) {
+            Ok(()) => Ok(()),
+            Err(err) => Err(self.ill_sorted(term, err)),
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // internal helpers
+    // ------------------------------------------------------------------
+
+    /// Makes a closed derivation (`Γ = ∅`).
+    fn make(&mut self, prop: TermId) -> Result<Thm, Error> {
+        self.make_with(prop, 0)
+    }
+
+    /// Makes a derivation with an explicit interned hypothesis set.
+    fn make_with(&mut self, prop: TermId, hyps: HypSetId) -> Result<Thm, Error> {
+        if let Err(err) = self.check_sorted_prop(prop) {
+            return Err(self.ill_sorted(prop, err));
+        }
+        Ok(Thm {
+            kernel: self.id,
+            prop,
+            hyps,
+        })
+    }
+
+    /// Returns the canonical (sorted, deduplicated) slice for a hypothesis set.
+    fn hyps(&self, id: HypSetId) -> &[TermId] {
+        &self.hyp_sets[id as usize]
+    }
+
+    /// Interns a hypothesis set in canonical form.
+    fn intern_hyps(&mut self, mut terms: Vec<TermId>) -> HypSetId {
+        terms.sort_unstable();
+        terms.dedup();
+        if terms.is_empty() {
+            return 0;
+        }
+        if let Some(&id) = self.hyp_index.get(terms.as_slice()) {
+            return id;
+        }
+        let id = self.hyp_sets.len() as HypSetId;
+        let boxed: Box<[TermId]> = terms.clone().into_boxed_slice();
+        self.hyp_sets.push(boxed);
+        self.hyp_index.insert(terms, id);
+        id
+    }
+
+    /// Unions two hypothesis sets.
+    fn union_hyps(&mut self, left: HypSetId, right: HypSetId) -> HypSetId {
+        if left == right {
+            return left;
+        }
+        if left == 0 {
+            return right;
+        }
+        if right == 0 {
+            return left;
+        }
+
+        let left_terms = self.hyps(left);
+        let right_terms = self.hyps(right);
+        let mut merged = Vec::with_capacity(left_terms.len() + right_terms.len());
+        let (mut i, mut j) = (0usize, 0usize);
+        while i < left_terms.len() || j < right_terms.len() {
+            match (left_terms.get(i), right_terms.get(j)) {
+                (Some(a), Some(b)) if a == b => {
+                    merged.push(*a);
+                    i += 1;
+                    j += 1;
+                }
+                (Some(a), Some(b)) if a < b => {
+                    merged.push(*a);
+                    i += 1;
+                }
+                (Some(_), Some(b)) => {
+                    merged.push(*b);
+                    j += 1;
+                }
+                (Some(a), None) => {
+                    merged.push(*a);
+                    i += 1;
+                }
+                (None, Some(b)) => {
+                    merged.push(*b);
+                    j += 1;
+                }
+                (None, None) => break,
+            }
+        }
+        self.intern_hyps(merged)
+    }
+
+    /// Returns the undischarged hypotheses of a derivation.
+    ///
+    /// The empty slice means the derivation is a closed theorem.  A theorem
+    /// from another kernel is rejected.
+    pub fn hypotheses(&self, thm: &Thm) -> Result<&[TermId], Error> {
+        self.check(thm)?;
+        Ok(self.hyps(thm.hyps))
+    }
+
+    /// Whether `param` occurs in any hypothesis of `hyps`.
+    fn occurs_in_hyps(&self, hyps: HypSetId, atom: AtomId) -> bool {
+        self.hyps(hyps).iter().any(|hyp| self.occurs_in(*hyp, atom))
+    }
+
+    fn ill_sorted(&self, term: TermId, err: SortError) -> Error {
+        Error::new(
+            ErrorKind::IllSorted,
+            format!(
+                "ill-sorted proposition {}\n  {}",
+                self.arena.rpn(term),
+                err.message
+            ),
+        )
+    }
+
+    fn check(&self, thm: &Thm) -> Result<(), Error> {
+        if thm.kernel == self.id {
+            Ok(())
+        } else {
+            Err(Error::new(
+                ErrorKind::ForeignTheorem,
+                "theorem value belongs to a different kernel instance",
+            ))
+        }
+    }
+
+    fn imp(&mut self, a: TermId, b: TermId) -> TermId {
+        self.arena.app(self.consts.imp, &[a, b])
+    }
+
+    fn eq_term(&mut self, a: TermId, b: TermId) -> TermId {
+        self.arena.app(self.consts.eq, &[a, b])
+    }
+
+    fn forall(&mut self, p: TermId) -> TermId {
+        self.arena.app(self.consts.forall, &[p])
+    }
+
+    fn app1(&mut self, f: TermId, x: TermId) -> TermId {
+        self.arena.app(f, &[x])
+    }
+
+    fn app2(&mut self, f: TermId, x: TermId, y: TermId) -> TermId {
+        self.arena.app(f, &[x, y])
+    }
+
+    fn eq_parts(&self, prop: TermId) -> Result<(TermId, TermId), Error> {
+        match self.arena.as_app(prop) {
+            Some((head, args)) if head == self.consts.eq_head && args.len() == 2 => {
+                Ok((args[0], args[1]))
+            }
+            _ => Err(Error::new(
+                ErrorKind::NotEquality,
+                format!(
+                    "expected an equation `(= lhs rhs)`, got {}",
+                    self.arena.rpn(prop)
+                ),
+            )),
+        }
+    }
+
+    fn render_path(path: &[u32]) -> String {
+        if path.is_empty() {
+            "<root>".to_owned()
+        } else {
+            path.iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(".")
+        }
+    }
+
+    fn is_builtin(&self, atom: AtomId) -> bool {
+        self.builtin_atoms.contains(&atom)
+    }
+
+    /// Reconstructs the intended sort of an atom occurrence.
+    ///
+    /// Built-ins receive their declared signature (fresh variables for
+    /// polymorphic constants); every other atom is a parameter and keeps one
+    /// persistent sort variable per kernel.
+    fn atom_type(&mut self, atom: AtomId) -> Ty {
+        // Order matches the construction of `builtin_atoms` in `new`.
+        let [zero, succ, plus, eq, imp, forall, natp, i, k, b, c, phi] = self.builtin_atoms;
+        if atom == zero {
+            Ty::Nat
+        } else if atom == succ {
+            Ty::arrow(Ty::Nat, Ty::Nat)
+        } else if atom == plus {
+            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
+        } else if atom == natp {
+            Ty::arrow(Ty::Nat, Ty::Prop)
+        } else if atom == eq {
+            let a = self.sort.fresh();
+            Ty::arrow(a.clone(), Ty::arrow(a, Ty::Prop))
+        } else if atom == imp {
+            Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop))
+        } else if atom == forall {
+            Ty::arrow(Ty::arrow(Ty::Nat, Ty::Prop), Ty::Prop)
+        } else if atom == i {
+            let a = self.sort.fresh();
+            Ty::arrow(a.clone(), a)
+        } else if atom == k {
+            let a = self.sort.fresh();
+            let b_ty = self.sort.fresh();
+            Ty::arrow(a.clone(), Ty::arrow(b_ty, a))
+        } else if atom == b {
+            let a = self.sort.fresh();
+            let b_ty = self.sort.fresh();
+            let c_ty = self.sort.fresh();
+            Ty::arrow(
+                Ty::arrow(b_ty.clone(), c_ty.clone()),
+                Ty::arrow(Ty::arrow(a.clone(), b_ty), Ty::arrow(a, c_ty)),
+            )
+        } else if atom == c {
+            let a = self.sort.fresh();
+            let b_ty = self.sort.fresh();
+            let c_ty = self.sort.fresh();
+            Ty::arrow(
+                Ty::arrow(a.clone(), Ty::arrow(b_ty.clone(), c_ty.clone())),
+                Ty::arrow(b_ty, Ty::arrow(a, c_ty)),
+            )
+        } else if atom == phi {
+            let a = self.sort.fresh();
+            let b_ty = self.sort.fresh();
+            Ty::arrow(
+                Ty::arrow(a.clone(), Ty::arrow(b_ty.clone(), Ty::Prop)),
+                Ty::arrow(
+                    Ty::arrow(Ty::Nat, a),
+                    Ty::arrow(Ty::arrow(Ty::Nat, b_ty), Ty::arrow(Ty::Nat, Ty::Prop)),
+                ),
+            )
+        } else if let Some(stored) = self.param_sorts.get(&atom).cloned() {
+            self.sort.resolve(&stored)
+        } else {
+            let var = self.sort.fresh();
+            self.param_sorts.insert(atom, var.clone());
+            var
+        }
+    }
+
+    /// Infers the sort of a term.
+    fn infer(&mut self, term: TermId) -> Result<Ty, SortError> {
+        let parts = self
+            .arena
+            .as_app(term)
+            .map(|(head, args)| (head, args.to_vec()));
+
+        let Some((head, args)) = parts else {
+            let atom = self.arena.as_atom(term).ok_or_else(|| SortError {
+                message: "internal error: term is neither atom nor application".to_owned(),
+            })?;
+            return Ok(self.atom_type(atom));
+        };
+
+        let mut ty = self.atom_type(head);
+        for arg in args {
+            let arg_ty = self.infer(arg)?;
+            let rest = self.sort.fresh();
+            self.sort.unify(&ty, &Ty::arrow(arg_ty, rest.clone()))?;
+            ty = rest;
+        }
+        Ok(ty)
+    }
+
+    fn check_sorted_prop(&mut self, prop: TermId) -> Result<(), SortError> {
+        // A rejected theorem must not leave partial sort bindings behind.  The
+        // checker unifies while it walks, so a failure halfway through could
+        // otherwise pin a parameter (or refine an existing variable) and make a
+        // later, unrelated check fail.  Snapshot both pieces of persistent
+        // state and roll them back on error; a successful check commits.
+        let substitution = self.sort.snapshot();
+        let parameters = self.param_sorts.clone();
+
+        let result = match self.infer(prop) {
+            Ok(ty) => self.sort.unify(&ty, &Ty::Prop),
+            Err(err) => Err(err),
+        };
+
+        if result.is_err() {
+            self.sort.restore(substitution);
+            self.param_sorts = parameters;
+        }
+        result
+    }
+
+    /// Returns whether `atom` occurs anywhere in `term`.
+    fn occurs_in(&self, term: TermId, atom: AtomId) -> bool {
+        match self.arena.as_app(term) {
+            None => self.arena.as_atom(term) == Some(atom),
+            Some((head, args)) => head == atom || args.iter().any(|arg| self.occurs_in(*arg, atom)),
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // inference rules
+    // ------------------------------------------------------------------
+
+    /// Modus ponens: from `⊢ P` and `⊢ P → Q`, conclude `⊢ Q`.
+    pub fn mp(&mut self, antecedent: &Thm, implication: &Thm) -> Result<Thm, Error> {
+        self.check(antecedent)?;
+        self.check(implication)?;
+
+        let parts = self
+            .arena
+            .as_app(implication.prop)
+            .map(|(head, args)| (head, args.to_vec()));
+
+        let Some((head, args)) = parts else {
+            return Err(Error::new(
+                ErrorKind::NotImplication,
+                format!(
+                    "modus ponens: expected an implication, got {}",
+                    self.arena.rpn(implication.prop)
+                ),
+            ));
+        };
+
+        if head != self.consts.imp_head || args.len() != 2 {
+            return Err(Error::new(
+                ErrorKind::NotImplication,
+                format!(
+                    "modus ponens: expected an implication `(→ P Q)`, got {}",
+                    self.arena.rpn(implication.prop)
+                ),
+            ));
+        }
+
+        if args[0] != antecedent.prop {
+            return Err(Error::new(
+                ErrorKind::MpMismatch,
+                format!(
+                    "modus ponens: antecedent mismatch\n  expected: {}\n  found:    {}",
+                    self.arena.rpn(args[0]),
+                    self.arena.rpn(antecedent.prop)
+                ),
+            ));
+        }
+
+        let hyps = self.union_hyps(antecedent.hyps, implication.hyps);
+        self.make_with(args[1], hyps)
+    }
+
+    /// Rewrites the first occurrence of the equation's left-hand side in the
+    /// target theorem.
+    ///
+    /// Occurrences are visited in deterministic root-first, left-to-right
+    /// order (pre-order): the whole proposition first, then its arguments from
+    /// left to right.  Operators (application heads) are not subterm
+    /// positions.
+    pub fn rewrite(&mut self, equation: &Thm, target: &Thm) -> Result<Thm, Error> {
+        self.check(equation)?;
+        self.check(target)?;
+
+        let (lhs, rhs) = self.eq_parts(equation.prop)?;
+        match self.replace_first(target.prop, lhs, rhs) {
+            Some(prop) => {
+                let hyps = self.union_hyps(equation.hyps, target.hyps);
+                self.make_with(prop, hyps)
+            }
+            None => Err(Error::new(
+                ErrorKind::RewriteNoMatch,
+                format!(
+                    "rewrite: no occurrence of LHS {} in {}",
+                    self.arena.rpn(lhs),
+                    self.arena.rpn(target.prop)
+                ),
+            )),
+        }
+    }
+
+    /// Rewrites the subterm at an explicit application path.
+    ///
+    /// `path` is a sequence of argument indices: at each step `0` selects the
+    /// first argument, `1` the second, and so on.  An empty path selects the
+    /// proposition itself.
+    pub fn rewrite_at(&mut self, equation: &Thm, target: &Thm, path: &[u32]) -> Result<Thm, Error> {
+        self.check(equation)?;
+        self.check(target)?;
+
+        let (lhs, rhs) = self.eq_parts(equation.prop)?;
+        let prop = self.replace_at(target.prop, path, lhs, rhs)?;
+        let hyps = self.union_hyps(equation.hyps, target.hyps);
+        self.make_with(prop, hyps)
+    }
+
+    /// Universal generalization (∀-introduction) over an eigenparameter.
+    ///
+    /// From a theorem proving `pred(param)` conclude `∀pred`, provided
+    ///
+    /// 1. `param` is an atom,
+    /// 2. `param` is not one of the reserved constants (`0`, `succ`, `+`, `=`,
+    ///    `→`, `∀`, `natp`, `I`, `K`, `B`, `C`, `Φ`),
+    /// 3. `pred(param)` is exactly the theorem's proposition,
+    /// 4. `param` does not occur in `pred` (the eigenvariable condition), and
+    /// 5. `param` does not occur in any undischarged hypothesis of the
+    ///    derivation (the open-derivation side condition).
+    ///
+    /// The sort gate additionally requires `pred : Nat → Prop`, which forces
+    /// `param : Nat`.  There is no mutable context: the rule consumes one
+    /// derivation and returns one more derivation with the same hypothesis
+    /// set.  See `docs/design.md`.
+    pub fn forall_intro(&mut self, pred: TermId, param: TermId, thm: &Thm) -> Result<Thm, Error> {
+        self.check(thm)?;
+
+        let Some(atom) = self.arena.as_atom(param) else {
+            return Err(Error::new(
+                ErrorKind::NotAParameter,
+                format!(
+                    "forall_intro: the generalized argument {} is not an atom",
+                    self.arena.rpn(param)
+                ),
+            ));
+        };
+
+        if self.is_builtin(atom) {
+            return Err(Error::new(
+                ErrorKind::NotAParameter,
+                format!(
+                    "forall_intro: cannot generalize over the reserved constant `{}`",
+                    self.arena.atom_name(atom)
+                ),
+            ));
+        }
+
+        let instance = self.app1(pred, param);
+        if instance != thm.prop {
+            return Err(Error::new(
+                ErrorKind::NotAnInstance,
+                format!(
+                    "forall_intro: the proof is not the predicate at the parameter\n  predicate applied to `{}`: {}\n  proof:                          {}",
+                    self.arena.atom_name(atom),
+                    self.arena.rpn(instance),
+                    self.arena.rpn(thm.prop)
+                ),
+            ));
+        }
+
+        if self.occurs_in(pred, atom) {
+            return Err(Error::new(
+                ErrorKind::NotFresh,
+                format!(
+                    "forall_intro: the eigenparameter `{}` occurs in the predicate {}",
+                    self.arena.atom_name(atom),
+                    self.arena.rpn(pred)
+                ),
+            ));
+        }
+
+        if self.occurs_in_hyps(thm.hyps, atom) {
+            let hypotheses = self
+                .hyps(thm.hyps)
+                .iter()
+                .map(|hyp| self.arena.rpn(*hyp))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(Error::new(
+                ErrorKind::NotFresh,
+                format!(
+                    "forall_intro: the eigenparameter `{}` occurs in an undischarged hypothesis\n  hypotheses: {hypotheses}",
+                    self.arena.atom_name(atom)
+                ),
+            ));
+        }
+
+        let prop = self.forall(pred);
+        self.make_with(prop, thm.hyps)
+    }
+
+    // ------------------------------------------------------------------
+    // Hilbert deduction: explicit hypothesis sets, no mutable context
+    // ------------------------------------------------------------------
+
+    /// Introduces a temporary hypothesis: `{P} ⊢ P`.
+    ///
+    /// The hypothesis is carried explicitly on the returned derivation.  It
+    /// cannot be used as a closed theorem until [`Kernel::deduct`] discharges
+    /// it and [`Kernel::close`] confirms that no hypotheses remain.
+    pub fn assume(&mut self, prop: TermId) -> Result<Thm, Error> {
+        if let Err(err) = self.check_sorted_prop(prop) {
+            return Err(self.ill_sorted(prop, err));
+        }
+        let hyps = self.intern_hyps(vec![prop]);
+        Ok(Thm {
+            kernel: self.id,
+            prop,
+            hyps,
+        })
+    }
+
+    /// Discharges one hypothesis: from `Γ ∪ {H} ⊢ P`, conclude
+    /// `Γ ⊢ H → P`.
+    ///
+    /// `H` must be one of the derivation's undischarged hypotheses.  The rule
+    /// is the deduction theorem, kept as a primitive kernel rule; the
+    /// hypothesis set remains explicit data on the resulting node.
+    pub fn deduct(&mut self, thm: &Thm, hypothesis: TermId) -> Result<Thm, Error> {
+        self.check(thm)?;
+
+        let hypotheses = self.hyps(thm.hyps);
+        if !hypotheses.contains(&hypothesis) {
+            let rendered = hypotheses
+                .iter()
+                .map(|hyp| self.arena.rpn(*hyp))
+                .collect::<Vec<_>>();
+            return Err(Error::new(
+                ErrorKind::NotAHypothesis,
+                format!(
+                    "deduct: `{}` is not an undischarged hypothesis\n  hypotheses: [{}]",
+                    self.arena.rpn(hypothesis),
+                    rendered.join(", ")
+                ),
+            ));
+        }
+
+        let remaining = hypotheses
+            .iter()
+            .copied()
+            .filter(|hyp| *hyp != hypothesis)
+            .collect::<Vec<_>>();
+        let hyps = self.intern_hyps(remaining);
+        let prop = self.imp(hypothesis, thm.prop);
+        self.make_with(prop, hyps)
+    }
+
+    /// Closes a derivation: `Γ ⊢ P` is accepted only when `Γ = ∅`.
+    pub fn close(&self, thm: &Thm) -> Result<Thm, Error> {
+        self.check(thm)?;
+        if thm.hyps == 0 {
+            return Ok(*thm);
+        }
+        let hypotheses = self
+            .hyps(thm.hyps)
+            .iter()
+            .map(|hyp| self.arena.rpn(*hyp))
+            .collect::<Vec<_>>();
+        Err(Error::new(
+            ErrorKind::OpenDerivation,
+            format!(
+                "close: the derivation still has undischarged hypotheses\n  hypotheses: [{}]",
+                hypotheses.join(", ")
+            ),
+        ))
+    }
+
+    fn replace_first(&mut self, term: TermId, lhs: TermId, rhs: TermId) -> Option<TermId> {
+        if term == lhs {
+            return Some(rhs);
+        }
+
+        let parts = self
+            .arena
+            .as_app(term)
+            .map(|(head, args)| (head, args.to_vec()));
+        let (head, args) = parts?;
+
+        for (index, arg) in args.iter().enumerate() {
+            if let Some(replacement) = self.replace_first(*arg, lhs, rhs) {
+                let mut new_args = args;
+                new_args[index] = replacement;
+                return Some(self.arena.app_atom(head, &new_args));
+            }
+        }
+
+        None
+    }
+
+    fn replace_at(
+        &mut self,
+        term: TermId,
+        path: &[u32],
+        lhs: TermId,
+        rhs: TermId,
+    ) -> Result<TermId, Error> {
+        let Some((index, rest)) = path.split_first() else {
+            if term == lhs {
+                return Ok(rhs);
+            }
+            return Err(Error::new(
+                ErrorKind::PathMismatch,
+                format!(
+                    "rewrite_at: path {} points at {}, expected {}",
+                    Self::render_path(path),
+                    self.arena.rpn(term),
+                    self.arena.rpn(lhs)
+                ),
+            ));
+        };
+
+        let parts = self
+            .arena
+            .as_app(term)
+            .map(|(head, args)| (head, args.to_vec()));
+        let Some((head, mut args)) = parts else {
+            return Err(Error::new(
+                ErrorKind::PathOutOfRange,
+                format!(
+                    "rewrite_at: path {} descends past the atom {}",
+                    Self::render_path(path),
+                    self.arena.rpn(term)
+                ),
+            ));
+        };
+
+        let index = *index as usize;
+        if index >= args.len() {
+            return Err(Error::new(
+                ErrorKind::PathOutOfRange,
+                format!(
+                    "rewrite_at: index {} out of range in {} (arity {})",
+                    index,
+                    self.arena.rpn(term),
+                    args.len()
+                ),
+            ));
+        }
+
+        let replacement = self.replace_at(args[index], rest, lhs, rhs)?;
+        args[index] = replacement;
+        Ok(self.arena.app_atom(head, &args))
+    }
+
+    // ------------------------------------------------------------------
+    // equality and equivalence axioms
+    // ------------------------------------------------------------------
+
+    /// `⊢ a = a`.
+    pub fn ax_eq_refl(&mut self, a: TermId) -> Result<Thm, Error> {
+        let prop = self.eq_term(a, a);
+        self.make(prop)
+    }
+
+    /// `⊢ (a = b) → (b = a)`.
+    pub fn ax_eq_sym(&mut self, a: TermId, b: TermId) -> Result<Thm, Error> {
+        let ab = self.eq_term(a, b);
+        let ba = self.eq_term(b, a);
+        let prop = self.imp(ab, ba);
+        self.make(prop)
+    }
+
+    /// `⊢ (a = b) → ((b = c) → (a = c))`.
+    pub fn ax_eq_trans(&mut self, a: TermId, b: TermId, c: TermId) -> Result<Thm, Error> {
+        let ab = self.eq_term(a, b);
+        let bc = self.eq_term(b, c);
+        let ac = self.eq_term(a, c);
+        let inner = self.imp(bc, ac);
+        let prop = self.imp(ab, inner);
+        self.make(prop)
+    }
+
+    /// `⊢ (p = q) → (p → q)`.
+    pub fn ax_iff_left(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let eq = self.eq_term(p, q);
+        let imp = self.imp(p, q);
+        let prop = self.imp(eq, imp);
+        self.make(prop)
+    }
+
+    /// `⊢ (p = q) → (q → p)`.
+    pub fn ax_iff_right(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let eq = self.eq_term(p, q);
+        let imp = self.imp(q, p);
+        let prop = self.imp(eq, imp);
+        self.make(prop)
+    }
+
+    // ------------------------------------------------------------------
+    // combinator axioms (point-free abstraction)
+    // ------------------------------------------------------------------
+
+    /// `⊢ I x = x`.
+    pub fn ax_i(&mut self, x: TermId) -> Result<Thm, Error> {
+        let lhs = self.app1(self.consts.comb_i, x);
+        let prop = self.eq_term(lhs, x);
+        self.make(prop)
+    }
+
+    /// `⊢ K x y = x`.
+    pub fn ax_k(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let lhs = self.app2(self.consts.comb_k, x, y);
+        let prop = self.eq_term(lhs, x);
+        self.make(prop)
+    }
+
+    /// `⊢ B f g x = f (g x)`.
+    pub fn ax_b(&mut self, f: TermId, g: TermId, x: TermId) -> Result<Thm, Error> {
+        let lhs = self.app(self.consts.comb_b, &[f, g, x]);
+        let gx = self.app1(g, x);
+        let rhs = self.app1(f, gx);
+        let prop = self.eq_term(lhs, rhs);
+        self.make(prop)
+    }
+
+    /// `⊢ C f x y = f y x`.
+    pub fn ax_c(&mut self, f: TermId, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let lhs = self.app(self.consts.comb_c, &[f, x, y]);
+        let fy = self.app1(f, y);
+        let rhs = self.app1(fy, x);
+        let prop = self.eq_term(lhs, rhs);
+        self.make(prop)
+    }
+
+    /// `⊢ Φ f g h x = f (g x) (h x)`.
+    pub fn ax_phi(&mut self, f: TermId, g: TermId, h: TermId, x: TermId) -> Result<Thm, Error> {
+        let lhs = self.app(self.consts.comb_phi, &[f, g, h, x]);
+        let gx = self.app1(g, x);
+        let hx = self.app1(h, x);
+        let rhs = self.app2(f, gx, hx);
+        let prop = self.eq_term(lhs, rhs);
+        self.make(prop)
+    }
+
+    // ------------------------------------------------------------------
+    // arithmetic axioms
+    // ------------------------------------------------------------------
+
+    /// `⊢ natp 0`.
+    pub fn ax_natp_0(&mut self) -> Result<Thm, Error> {
+        let prop = self.app1(self.consts.natp, self.consts.zero);
+        self.make(prop)
+    }
+
+    /// `⊢ ∀x. natp x → natp (succ x)`.
+    pub fn ax_natp_succ(&mut self) -> Result<Thm, Error> {
+        let pred = self.natp_succ_pred();
+        let prop = self.forall(pred);
+        self.make(prop)
+    }
+
+    /// `⊢ ∀x. natp x → x + 0 = x`.
+    pub fn ax_plus_0(&mut self) -> Result<Thm, Error> {
+        let pred = self.plus_zero_pred();
+        let prop = self.forall(pred);
+        self.make(prop)
+    }
+
+    /// The successor recursion equation of addition:
+    ///
+    /// ```text
+    /// ⊢ natp x → natp y → x + succ y = succ (x + y)
+    /// ```
+    ///
+    /// Together with [`Kernel::ax_plus_0`] this is the usual recursive
+    /// definition of `+` on the second argument.  Instantiating `x = 0`
+    /// yields the left-zero rule `0 + succ y = succ (0 + y)`; `0 + 0 = 0`
+    /// follows from `ax_plus_0` at `0` and `natp 0`.
+    pub fn ax_plus_succ(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let succ_y = self.app1(self.consts.succ, y);
+        let lhs = self.app2(self.consts.plus, x, succ_y);
+        let sum = self.app2(self.consts.plus, x, y);
+        let rhs = self.app1(self.consts.succ, sum);
+
+        let natp_x = self.app1(self.consts.natp, x);
+        let natp_y = self.app1(self.consts.natp, y);
+        let equation = self.eq_term(lhs, rhs);
+        let guarded = self.imp(natp_y, equation);
+        let prop = self.imp(natp_x, guarded);
+        self.make(prop)
+    }
+
+    /// The induction schema instance for predicate `p`:
+    ///
+    /// ```text
+    /// ⊢ p 0
+    ///   → (∀x. natp x → (p x → p (succ x)))
+    ///   → (∀x. natp x → p x)
+    /// ```
+    pub fn ax_nat_ind(&mut self, p: TermId) -> Result<Thm, Error> {
+        let prop = self.nat_ind_formula(p);
+        self.make(prop)
+    }
+
+    /// `⊢ (∀p) → (p x)`.
+    ///
+    /// `p` is the body of the quantification; applying it to `x` extends the
+    /// curried application spine.
+    pub fn ax_forall_inst(&mut self, p: TermId, x: TermId) -> Result<Thm, Error> {
+        let univ = self.forall(p);
+        let instance = self.app1(p, x);
+        let prop = self.imp(univ, instance);
+        self.make(prop)
+    }
+
+    // ------------------------------------------------------------------
+    // point-free arithmetic formulas (safe term constructors)
+    // ------------------------------------------------------------------
+
+    /// `λx. natp (succ x)` as `Φ → natp (B natp succ)`.
+    ///
+    /// Applied to `x` this is `natp x → natp (succ x)`.
+    pub fn natp_succ_pred(&mut self) -> TermId {
+        let step = self.app2(self.consts.comb_b, self.consts.natp, self.consts.succ);
+        self.app(
+            self.consts.comb_phi,
+            &[self.consts.imp, self.consts.natp, step],
+        )
+    }
+
+    /// `λx. natp x → x + 0 = x` as `Φ → natp (Φ = (C + 0) I)`.
+    pub fn plus_zero_pred(&mut self) -> TermId {
+        let plus_zero = self.app2(self.consts.comb_c, self.consts.plus, self.consts.zero);
+        let body = self.app(
+            self.consts.comb_phi,
+            &[self.consts.eq, plus_zero, self.consts.comb_i],
+        );
+        self.app(
+            self.consts.comb_phi,
+            &[self.consts.imp, self.consts.natp, body],
+        )
+    }
+
+    /// `λx. 0 + x = x` as `Φ = (+ 0) I`.
+    ///
+    /// Here `(+ 0)` is the partial application `λx. 0 + x`, i.e. the term
+    /// `App(+, [0])`.  This is the induction predicate `p` used by
+    /// `examples/zero_plus_universal.zp`; the guarded target predicate is
+    /// `Φ → natp p`, i.e. `λx. natp x → 0 + x = x`.
+    pub fn zero_plus_pred(&mut self) -> TermId {
+        let zero_plus = self.app1(self.consts.plus, self.consts.zero);
+        self.app(
+            self.consts.comb_phi,
+            &[self.consts.eq, zero_plus, self.consts.comb_i],
+        )
+    }
+
+    /// The induction formula for an arbitrary predicate term `p`.
+    pub fn nat_ind_formula(&mut self, p: TermId) -> TermId {
+        let base = self.app1(p, self.consts.zero);
+
+        let succ_case = self.app2(self.consts.comb_b, p, self.consts.succ);
+        let step_body = self.app(self.consts.comb_phi, &[self.consts.imp, p, succ_case]);
+        let step_pred = self.app(
+            self.consts.comb_phi,
+            &[self.consts.imp, self.consts.natp, step_body],
+        );
+        let step = self.forall(step_pred);
+
+        let target_pred = self.app(
+            self.consts.comb_phi,
+            &[self.consts.imp, self.consts.natp, p],
+        );
+        let conclusion = self.forall(target_pred);
+
+        let step_to_conclusion = self.imp(step, conclusion);
+        self.imp(base, step_to_conclusion)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zero(k: &mut Kernel) -> TermId {
+        k.consts().zero
+    }
+
+    #[test]
+    fn theorem_from_other_kernel_is_rejected() {
+        let mut a = Kernel::new();
+        let mut b = Kernel::new();
+        let z = zero(&mut a);
+        let t = a.ax_eq_refl(z).expect("reflexivity");
+        let err = b.rewrite(&t, &t).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::ForeignTheorem);
+    }
+
+    #[test]
+    fn mp_rejects_mismatched_antecedent() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let n0 = k.ax_natp_0().expect("natp 0");
+        let imp = k.ax_forall_inst(c.natp, c.zero).expect("instantiation");
+        let err = k.mp(&n0, &imp).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::MpMismatch);
+    }
+
+    #[test]
+    fn rewrite_at_path_mismatch_is_rejected() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let sum = k.app(c.plus, &[c.zero, c.zero]);
+        let prop = k.app(c.eq, &[sum, c.zero]);
+        let target = k.make(prop).expect("sorted equation");
+        let eq = k.ax_eq_refl(c.zero).expect("reflexivity");
+        // Path [0] selects `(0 0 +)`, not `0`.
+        let err = k.rewrite_at(&eq, &target, &[0]).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::PathMismatch);
+    }
+
+    #[test]
+    fn forall_inst_shape_is_an_implication() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let p = k.atom("P");
+        let thm = k.ax_forall_inst(p, c.zero).expect("instantiation");
+        let univ = k.app(c.forall, &[p]);
+        let instance = k.app(p, &[c.zero]);
+        let expected = k.app(c.imp, &[univ, instance]);
+        assert_eq!(thm.prop(), expected);
+    }
+
+    #[test]
+    fn nat_ind_shape_has_base_and_quantified_step() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let p = k.atom("P");
+        let thm = k.ax_nat_ind(p).expect("induction schema");
+        let base = k.app(p, &[c.zero]);
+
+        let (head, args) = k.as_app(thm.prop()).expect("induction is an implication");
+        assert_eq!(k.atom_name(head), "→");
+        let (base_actual, rest) = (args[0], args[1]);
+        assert_eq!(base_actual, base);
+
+        let (head, args) = k.as_app(rest).expect("step -> conclusion");
+        assert_eq!(k.atom_name(head), "→");
+        let (step, conclusion) = (args[0], args[1]);
+
+        let (head, _) = k.as_app(step).expect("step is universally quantified");
+        assert_eq!(k.atom_name(head), "∀");
+        let (head, _) = k.as_app(conclusion).expect("conclusion is quantified");
+        assert_eq!(k.atom_name(head), "∀");
+    }
+
+    #[test]
+    fn rewrite_at_out_of_range_is_rejected() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let sum = k.app(c.plus, &[c.zero, c.zero]);
+        let prop = k.app(c.eq, &[sum, c.zero]);
+        let target = k.make(prop).expect("sorted equation");
+        let eq = k.ax_eq_refl(c.zero).expect("reflexivity");
+        let err = k.rewrite_at(&eq, &target, &[0, 5]).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::PathOutOfRange);
+    }
+
+    #[test]
+    fn rewrite_at_explicit_path_rewrites_the_selected_subterm() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let i0 = k.app(c.comb_i, &[c.zero]);
+        let natp_i0 = k.app1(c.natp, i0);
+        let eq = k.ax_i(c.zero).expect("I 0 = 0");
+        let prop = k.app(c.imp, &[natp_i0, natp_i0]);
+        let target = k.make(prop).expect("sorted proposition");
+        // `→` has arguments [natp (I 0), natp (I 0)]; path (0 0) selects the
+        // `I 0` inside the antecedent.
+        let rewritten = k
+            .rewrite_at(&eq, &target, &[0, 0])
+            .expect("rewrite at path 0.0");
+        let natp_0 = k.app1(c.natp, c.zero);
+        let expected = k.app(c.imp, &[natp_0, natp_i0]);
+        assert_eq!(rewritten.prop(), expected);
+    }
+
+    #[test]
+    fn eq_sym_followed_by_mp_reverses_an_equation() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let i0 = k.app(c.comb_i, &[c.zero]);
+        let forward = k.ax_i(c.zero).expect("I 0 = 0");
+        let sym = k.ax_eq_sym(i0, c.zero).expect("symmetry");
+        let reversed = k.mp(&forward, &sym).expect("MP on symmetry");
+        let expected = k.app(c.eq, &[c.zero, i0]);
+        assert_eq!(reversed.prop(), expected);
+    }
+
+    #[test]
+    fn rewrite_missing_lhs_is_rejected() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let expr = k.app1(c.natp, c.zero);
+        let target = k.make(expr).expect("natp 0");
+        let plus_term = k.app(c.plus, &[c.zero, c.zero]);
+        let bogus = k.ax_eq_refl(plus_term).expect("reflexivity");
+        let err = k.rewrite(&bogus, &target).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::RewriteNoMatch);
+    }
+
+    // ------------------------------------------------------------------
+    // sort discipline
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn natp_applied_to_a_proposition_is_rejected() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let natp0 = k.app1(c.natp, c.zero);
+        let bad = k.app1(c.natp, natp0); // natp (natp 0)
+        let err = k.ax_eq_refl(bad).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::IllSorted);
+        assert!(err.detail().contains("sort mismatch"), "{err}");
+    }
+
+    #[test]
+    fn succ_applied_to_a_proposition_is_rejected() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let natp0 = k.app1(c.natp, c.zero);
+        let bad = k.app1(c.succ, natp0); // succ (natp 0)
+        let err = k.ax_eq_refl(bad).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::IllSorted);
+    }
+
+    #[test]
+    fn a_parameter_cannot_change_sort_between_steps() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+
+        // Force x : Nat by using it under natp.
+        let natp_x = k.app1(c.natp, x);
+        k.ensure_prop(natp_x).expect("natp x is a proposition");
+
+        // The same parameter used as a proposition must now fail.
+        let bad = k.app(c.imp, &[x, x]);
+        let err = k.ax_eq_refl(bad).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::IllSorted);
+    }
+
+    #[test]
+    fn failed_sort_check_does_not_pollute_parameter_sort() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+
+        // Checking `natp (natp x)` unifies x : Nat while inferring the inner
+        // argument, then fails at the outer `natp` (a Prop is not a Nat).
+        let inner = k.app1(c.natp, x);
+        let bad = k.app1(c.natp, inner);
+        let err = k.ax_eq_refl(bad).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::IllSorted);
+
+        // The rejected theorem must not have pinned x : Nat.  A *different*
+        // sort must still be available, so x can be used as a proposition.
+        let iff = k
+            .ax_iff_left(x, x)
+            .expect("x can still be a proposition after the failed check");
+        assert_eq!(k.rpn(iff.prop()), "((x x =) (x x →) →)");
+    }
+
+    #[test]
+    fn failed_sort_check_rolls_back_a_proposition_binding_too() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+
+        // Inferring `x = natp 0` pins x : Prop, then the outer `natp` rejects
+        // the resulting proposition.
+        let natp_0 = k.app1(c.natp, c.zero);
+        let equation = k.app(c.eq, &[x, natp_0]);
+        let bad = k.app1(c.natp, equation);
+        let err = k.ax_eq_refl(bad).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::IllSorted);
+
+        // x must still be free to be a Nat.
+        let natp_x = k.app1(c.natp, x);
+        k.ensure_prop(natp_x)
+            .expect("x can still be a Nat after the failed check");
+    }
+
+    #[test]
+    fn well_sorted_identity_instance_is_accepted() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let natp_x = k.app1(c.natp, x);
+        let refl = k.ax_eq_refl(natp_x).expect("natp x = natp x");
+        let iff = k.ax_iff_left(natp_x, natp_x).expect("iff left");
+        let imp = k.mp(&refl, &iff).expect("natp x -> natp x");
+        assert_eq!(k.rpn(imp.prop()), "((x natp) (x natp) →)");
+    }
+
+    // ------------------------------------------------------------------
+    // universal generalization
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn forall_intro_packages_a_parameter() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let natp_x = k.app1(c.natp, x);
+
+        // (natp x → natp x), then fold it into the point-free predicate.
+        let refl = k.ax_eq_refl(natp_x).expect("reflexivity");
+        let iff = k.ax_iff_left(natp_x, natp_x).expect("iff left");
+        let id_imp = k.mp(&refl, &iff).expect("identity at x");
+
+        let p_id = k.app(c.comb_phi, &[c.imp, c.natp, c.natp]);
+        let p_x = k.app(p_id, &[x]);
+        let phi = k.ax_phi(c.imp, c.natp, c.natp, x).expect("Φ unfold");
+        let sym = k.ax_eq_sym(p_x, id_imp.prop()).expect("symmetry");
+        let fold = k.mp(&phi, &sym).expect("fold equation");
+        let folded = k.rewrite(&fold, &id_imp).expect("fold");
+
+        let univ = k.forall_intro(p_id, x, &folded).expect("generalize");
+        assert_eq!(k.rpn(univ.prop()), "((→ natp natp Φ) ∀)");
+    }
+
+    #[test]
+    fn forall_intro_rejects_a_reserved_constant() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let n0 = k.ax_natp_0().expect("natp 0");
+        let err = k.forall_intro(c.natp, c.zero, &n0).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::NotAParameter);
+    }
+
+    #[test]
+    fn forall_intro_rejects_a_non_instance() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let n0 = k.ax_natp_0().expect("natp 0");
+        let pred = k.app1(c.natp, x);
+        let err = k.forall_intro(pred, x, &n0).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::NotAnInstance);
+    }
+
+    #[test]
+    fn forall_intro_accepts_an_independent_predicate() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+
+        // pred = K (natp 0) is independent of x; pred x = K (natp 0) x.
+        let natp_0 = k.app1(c.natp, c.zero);
+        let pred = k.app1(c.comb_k, natp_0);
+        let instance = k.app(pred, &[x]);
+
+        // Derive the proposition `K (natp 0) x` from `natp 0` by rewriting
+        // with the symmetry of the K axiom.
+        let natp_zero = k.ax_natp_0().expect("natp 0");
+        let k_ax = k.ax_k(natp_0, x).expect("K axiom");
+        let sym = k.ax_eq_sym(instance, natp_0).expect("symmetry");
+        // (K (natp 0) x = natp 0) -> (natp 0 = K (natp 0) x)
+        let reverse = k.mp(&k_ax, &sym).expect("reverse the K equation");
+        let rewritten = k
+            .rewrite(&reverse, &natp_zero)
+            .expect("rewrite natp 0 into K (natp 0) x");
+        assert_eq!(rewritten.prop(), instance);
+
+        // x does not occur in pred, so generalization is accepted.
+        let univ = k
+            .forall_intro(pred, x, &rewritten)
+            .expect("generalize K (natp 0)");
+        assert_eq!(k.rpn(univ.prop()), "(((0 natp) K) ∀)");
+    }
+
+    #[test]
+    fn forall_intro_rejects_a_predicate_mentioning_the_parameter() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+
+        // `I x = x` is syntactically `pred x` for the *partial* application
+        // pred = `(= (I x))`, which contains x.  The theorem matches the
+        // instance, so only the eigenvariable condition can reject it.
+        let i_x = k.app1(c.comb_i, x);
+        let theorem = k.ax_i(x).expect("I x = x");
+        let pred = k.app(c.eq, &[i_x]); // (= (I x))  : Nat -> Prop
+        let err = k.forall_intro(pred, x, &theorem).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::NotFresh);
+    }
+
+    #[test]
+    fn forall_intro_rejects_an_application_parameter() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let natp_x = k.app1(c.natp, x);
+        let refl = k.ax_eq_refl(natp_x).expect("reflexivity");
+        let iff = k.ax_iff_left(natp_x, natp_x).expect("iff left");
+        let id_imp = k.mp(&refl, &iff).expect("identity at x");
+        let param = k.app1(c.succ, x);
+        let err = k.forall_intro(c.natp, param, &id_imp).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::NotAParameter);
+    }
+}

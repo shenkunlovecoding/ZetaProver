@@ -1,0 +1,8 @@
+[package]
+name = "zeta-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Trusted kernel of the ZetaProver proof checker"
+
+[dependencies]

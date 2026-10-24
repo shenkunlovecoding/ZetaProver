@@ -1,0 +1,182 @@
+//! Simple-type ("sort") reconstruction for the untagged AST.
+//!
+//! The kernel stores no type tags on terms.  Instead, every proposition that
+//! becomes a theorem is checked against the *intended simply typed reading* of
+//! the vocabulary:
+//!
+//! ```text
+//! 0       : Nat
+//! succ    : Nat -> Nat
+//! +       : Nat -> Nat -> Nat
+//! natp    : Nat -> Prop
+//! =       : A -> A -> Prop
+//! →       : Prop -> Prop -> Prop
+//! ∀       : (Nat -> Prop) -> Prop
+//! I       : A -> A
+//! K       : A -> B -> A
+//! B       : (B -> C) -> (A -> B) -> A -> C
+//! C       : (A -> B -> C) -> B -> A -> C
+//! Φ       : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
+//! ```
+//!
+//! The checker is a small first-order unification engine.  Polymorphic
+//! constants (`=`, `I`, `K`, `B`, `C`, `Φ`) are instantiated with fresh type
+//! variables at each occurrence.  Any other atom is a *parameter*: it is a
+//! placeholder for one admissible, arbitrary value, so it receives a single
+//! persistent type variable per [`crate::Kernel`] and must be used at one sort
+//! throughout a proof.
+//!
+//! The checker can only reject; it never rewrites a term.  It exists to stop
+//! obviously ill-sorted axiom instantiations such as `natp (natp 0)` or
+//! `succ (natp 0)` at the kernel boundary, without reintroducing `term` /
+//! `unop` / `binop` tags into the AST.
+//!
+//! A *failed* check is transactional.  The kernel snapshots the substitution
+//! and the parameter-sort table before running the checker and restores both on
+//! error, so a rejected theorem cannot pin a parameter's sort (or refine an
+//! existing variable) and make a later, unrelated check fail.
+//!
+//! This module is part of the trusted core: a bug that lets an ill-sorted
+//! instantiation through would defeat the intended-model reading of the axiom
+//! schemas.
+
+use std::fmt;
+
+/// A simple type: two base sorts, arrows, and unification variables.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Ty {
+    /// The sort of `0`.
+    Nat,
+    /// The sort of propositions.
+    Prop,
+    /// A unification variable.
+    Var(u32),
+    /// A function type.
+    Arrow(Box<Ty>, Box<Ty>),
+}
+
+impl Ty {
+    pub(crate) fn arrow(from: Ty, to: Ty) -> Self {
+        Ty::Arrow(Box::new(from), Box::new(to))
+    }
+}
+
+impl fmt::Display for Ty {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Ty::Nat => f.write_str("Nat"),
+            Ty::Prop => f.write_str("Prop"),
+            Ty::Var(v) => write!(f, "?{v}"),
+            Ty::Arrow(from, to) => write!(f, "({from} -> {to})"),
+        }
+    }
+}
+
+/// A rejected sort/type reconstruction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SortError {
+    pub(crate) message: String,
+}
+
+impl SortError {
+    fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for SortError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+/// Unification store for sort variables.
+///
+/// Variables are never discarded: a variable allocated while checking one
+/// proposition stays in the store, but only variables reachable from a
+/// parameter's persistent sort can affect later checks.
+#[derive(Debug, Default)]
+pub(crate) struct SortCtx {
+    subst: Vec<Option<Ty>>,
+}
+
+impl SortCtx {
+    pub(crate) fn new() -> Self {
+        Self { subst: Vec::new() }
+    }
+
+    /// Allocates a fresh unification variable.
+    pub(crate) fn fresh(&mut self) -> Ty {
+        let var = self.subst.len() as u32;
+        self.subst.push(None);
+        Ty::Var(var)
+    }
+
+    /// Follows the substitution until reaching a non-variable or an unbound
+    /// variable.
+    pub(crate) fn resolve(&self, ty: &Ty) -> Ty {
+        let mut current = ty.clone();
+        loop {
+            match current {
+                Ty::Var(var) => match self.subst[var as usize].clone() {
+                    Some(next) => current = next,
+                    None => return Ty::Var(var),
+                },
+                other => return other,
+            }
+        }
+    }
+
+    fn occurs(&self, var: u32, ty: &Ty) -> bool {
+        match self.resolve(ty) {
+            Ty::Var(other) => other == var,
+            Ty::Arrow(from, to) => self.occurs(var, &from) || self.occurs(var, &to),
+            Ty::Nat | Ty::Prop => false,
+        }
+    }
+
+    /// Captures the current substitution so that a failed check can be rolled
+    /// back.
+    pub(crate) fn snapshot(&self) -> Vec<Option<Ty>> {
+        self.subst.clone()
+    }
+
+    /// Restores a snapshot, discarding every binding and every variable
+    /// allocated after it was taken.
+    pub(crate) fn restore(&mut self, snapshot: Vec<Option<Ty>>) {
+        self.subst = snapshot;
+    }
+
+    /// Unifies two types, recording bindings.
+    pub(crate) fn unify(&mut self, left: &Ty, right: &Ty) -> Result<(), SortError> {
+        let left = self.resolve(left);
+        let right = self.resolve(right);
+        match (&left, &right) {
+            (Ty::Nat, Ty::Nat) | (Ty::Prop, Ty::Prop) => Ok(()),
+            (Ty::Var(a), Ty::Var(b)) if a == b => Ok(()),
+            (Ty::Var(var), other) => {
+                if self.occurs(*var, other) {
+                    return Err(SortError::new(format!("infinite sort: ?{var} = {other}")));
+                }
+                self.subst[*var as usize] = Some(other.clone());
+                Ok(())
+            }
+            (other, Ty::Var(var)) => {
+                if self.occurs(*var, other) {
+                    return Err(SortError::new(format!("infinite sort: ?{var} = {other}")));
+                }
+                self.subst[*var as usize] = Some(other.clone());
+                Ok(())
+            }
+            (Ty::Arrow(a1, b1), Ty::Arrow(a2, b2)) => {
+                self.unify(a1, a2)?;
+                self.unify(b1, b2)
+            }
+            _ => Err(SortError::new(format!(
+                "sort mismatch: {left} is not {right}"
+            ))),
+        }
+    }
+}

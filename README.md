@@ -1,0 +1,548 @@
+# ZetaProver (Rust)
+
+A formal theorem prover designed for **machine generation**, not human-facing
+tactics.  Proofs are flat SSA-style traces.  Propositions are RPN trees.  There
+are no bound variables, no scopes, no unification-based proof search and no
+tactic state.
+
+> **Status: v0.3.0 prototype.**  The trusted kernel, flat proof-script format and
+> checker work end to end, with three quantified Peano milestones checked:
+>
+> ```text
+> ∀n. natp n → natp n
+> ∀n. natp n → n + 0 = n
+> ∀n. natp n → 0 + n = n
+> ```
+>
+> The kernel is untyped as an AST but **sort-checked** at the theorem boundary.
+> It has universal generalization (`forall_intro`) over admissible arbitrary
+> parameters and Hilbert deduction (`assume` / `deduct` / `close`) with explicit,
+> immutable hypothesis sets — no Gentzen context.  This is still not a
+> mathematics library.
+
+```console
+$ cargo run -q -- check examples/plus_0_0.zp
+✓ examples/plus_0_0.zp: 13 steps in 79.25µs
+  ⊢ ((0 + 0) = 0)
+  rpn: ((0 0 +) 0 =)
+
+$ cargo run -q -- check examples/universal_identity.zp
+✓ examples/universal_identity.zp: 8 steps in 41.10µs
+  ⊢ ∀n. (natp(n) → natp(n))
+  rpn: ((→ natp natp Φ) ∀)
+
+$ cargo run -q -- check examples/plus_zero_universal.zp
+✓ examples/plus_zero_universal.zp: 21 steps in 122.40µs
+  ⊢ ∀n. (natp(n) → ((n + 0) = n))
+  rpn: ((→ natp (= (+ 0 C) I Φ) Φ) ∀)
+
+$ cargo run -q -- check examples/zero_plus_universal.zp
+✓ examples/zero_plus_universal.zp: 52 steps in 3.59ms
+  ⊢ ∀n. (natp(n) → ((0 + n) = n))
+  rpn: ((→ natp (= (0 +) I Φ) Φ) ∀)
+```
+
+---
+
+## Quick start
+
+```console
+cargo run -q -- check examples/plus_0_0.zp                  # 0 + 0 = 0
+cargo run -q -- check examples/one_plus_0.zp -v             # (succ 0) + 0 = succ 0
+cargo run -q -- check examples/universal_identity.zp        # M1
+cargo run -q -- check examples/plus_zero_universal.zp       # M2 (macro form)
+cargo run -q -- check examples/plus_zero_universal_primitive.zp
+cargo run -q -- check examples/zero_plus_universal.zp -v    # M3 induction
+cargo run -q -- check examples/plus_0_0.zp --json           # machine-readable trace
+cargo run -q -- rules                                       # the rule/action vocabulary
+cargo test                                                  # kernel + sorts + parser + macros + CLI
+```
+
+The binary can read a script from stdin with `-`:
+
+```console
+cat examples/plus_0_0.zp | cargo run -q -- check -
+```
+
+The trusted kernel is also usable directly as a library:
+
+```rust
+use zeta_core::Kernel;
+
+let mut k = Kernel::new();
+let c = k.consts();
+let zero_is_nat = k.ax_natp_0().unwrap();       // ⊢ natp 0
+assert_eq!(k.rpn(zero_is_nat.prop()), "(0 natp)");
+
+let plus0 = k.ax_plus_0().unwrap();             // ⊢ ∀x. natp x → x + 0 = x
+let pred = k.plus_zero_pred();                  // the predicate body P
+let inst = k.ax_forall_inst(pred, c.zero).unwrap(); // ⊢ (∀P) → P 0
+let p0 = k.mp(&plus0, &inst).unwrap();          // ⊢ P 0
+assert_eq!(k.rpn(p0.prop()), "(→ natp (= (+ 0 C) I Φ) 0 Φ)");
+```
+
+Every `Thm` comes out of a kernel rule.  The full direct proofs are in
+[`crates/zeta-core/tests/plus_zero.rs`](crates/zeta-core/tests/plus_zero.rs),
+[`crates/zeta-core/tests/universal.rs`](crates/zeta-core/tests/universal.rs) and
+[`crates/zeta-core/tests/induction.rs`](crates/zeta-core/tests/induction.rs).
+
+---
+
+## The calculus
+
+### Terms are RPN application trees
+
+A term is an atom (`0`, `+`, `natp`, `Φ`, …) or a curried application with an
+atomic head.  The textual form is postfix: **arguments first, operator last**.
+
+```text
+0                        the atom 0
+(0 0 +)                  0 + 0
+((0 0 +) 0 =)            (0 + 0) = 0
+(0 succ)                 succ 0, written succ(0) by the display layer
+(→ natp A Φ)             Φ applied to →, natp, A
+```
+
+A list `(t1 ... tn)` denotes `tn(t1, ..., t_{n-1})`.  Application is curried, so
+applying a compound term extends its argument spine:
+
+```text
+(→ natp A Φ)              = Φ → natp A
+(0 (→ natp A Φ))          = (Φ → natp A) applied to 0
+                          = (→ natp A 0 Φ)     -- same term, flattened
+```
+
+Terms are hash-consed: structurally equal terms are the *same* `TermId`, so the
+kernel's structural equality check is an O(1) integer comparison.
+
+### Propositions are terms
+
+There is no separate proposition datatype.  A proposition is a term of the
+conventional shape:
+
+```text
+(a b =)        a = b
+(p q →)        p → q
+(p ∀)          ∀x. p x
+```
+
+### Sort checking without tags
+
+There are still no `term`/`unop`/`binop` tags, but every proposition stored in a
+theorem is reconstructed against the intended simply typed signature
+environment, and an ill-sorted instance is rejected at the kernel boundary:
+
+```text
+0 : Nat                     succ : Nat -> Nat
++ : Nat -> Nat -> Nat       natp : Nat -> Prop
+= : A -> A -> Prop          → : Prop -> Prop -> Prop
+∀ : (Nat -> Prop) -> Prop
+I : A -> A                  K : A -> B -> A
+B : (B -> C) -> (A -> B) -> A -> C
+C : (A -> B -> C) -> B -> A -> C
+Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
+```
+
+So `natp (natp 0)` and `succ (natp 0)` are rejected, while the AST remains
+untagged.  Every non-reserved atom is a *parameter*: an admissible arbitrary
+value with one persistent sort per kernel.  See
+[docs/design.md](docs/design.md) for the design and
+[docs/trust.md](docs/trust.md) for the soundness argument.
+
+### Point-free quantification
+
+There are no bound variables.  A predicate is a function term; `∀ p` means
+"for all `x`, `p x`".  The combinators are
+
+```text
+I x         = x
+K x y       = x
+B f g x     = f (g x)
+C f x y     = f y x
+Φ f g h x   = f (g x) (h x)      -- APL-style fork
+```
+
+The three milestone encodings are:
+
+```text
+M1   P_id = Φ(→, natp, natp)          = (→ natp natp Φ)
+     goal = (P_id ∀)                  = ((→ natp natp Φ) ∀)
+     displays as                       ∀n. natp n → natp n
+
+M2   G = (+ 0 C)                      λn. n + 0
+     A = (= G I Φ)                    λn. G n = I n
+     P = (→ natp A Φ)                 λn. natp n → A n
+     goal = (P ∀)                     = ((→ natp (= (+ 0 C) I Φ) Φ) ∀)
+     displays as                       ∀n. natp n → n + 0 = n
+
+M3   zp = (0 +)                       λn. 0 + n
+     p  = (= zp I Φ)                  λn. 0 + n = n
+     step_body = (→ p (B p succ) Φ)   λn. p n → p (succ n)
+     step_pred = (→ natp step_body Φ) λn. natp n → (p n → p (succ n))
+     target_pred = (→ natp p Φ)       λn. natp n → p n
+     goal = (target_pred ∀)           = ((→ natp (= (0 +) I Φ) Φ) ∀)
+     displays as                       ∀n. natp n → 0 + n = n
+```
+
+> **Notation note.**  Earlier drafts of `GOAL.md` / `SPEC.md` wrote the M1
+> predicate as `(→ natp natp I Φ)`.  As an RPN tree that is
+> `Φ(→, natp, natp, I)`, the *instance* of `P_id` at `I`; it unfolds to
+> `natp I → natp I` and is ill-sorted.  The canonical tree for the prose target
+> is `((→ natp natp Φ) ∀)`, which is what the example checks.  Both documents
+> now use the corrected predicate.
+
+### Universal generalization
+
+`forall_intro(p, x, @p_x)` turns a derivation of `p x` into a derivation of
+`∀p`.  `x` must be an ordinary parameter atom, must not be a reserved constant
+(`0`, `succ`, …), must not occur in `p`, and must not occur in any undischarged
+hypothesis.  The sort gate forces `p : Nat → Prop`.  This is the minimum
+universal pipeline; no Gentzen context is introduced.
+
+### Hilbert deduction with explicit hypothesis sets
+
+M3 needs assumptions.  Every derivation node carries an immutable hypothesis
+set `Γ`, so the proof remains a flat DAG:
+
+```text
+assume(P)          {P} ⊢ P
+deduct(@d, H)      Γ ∪ {H} ⊢ Q   ⟹   Γ ⊢ H → Q
+close(d)           Γ ⊢ P         ⟹   ⊢ P       only when Γ = ∅
+```
+
+`mp`, `rewrite` and `rewrite_at` union the hypothesis sets of their premises.
+There is no mutable context, goal stack or tactic state.  The script executor
+rejects a proof whose final derivation is open, and the JSON trace reports the
+hypothesis set of every step.
+
+```text
+h_natp = assume((x natp))                    # ⊢ natp x        [open: natp x]
+h_ih   = assume((x $p))                      # ⊢ p x           [open: p x]
+...
+step_body_thm = deduct(@p_sx_thm, (x $p))    # ⊢ p x → p (succ x)   [open: natp x]
+step_at_x     = deduct(@step_body_thm, (x natp))
+```
+
+The full M3 proof is in
+[`examples/zero_plus_universal.zp`](examples/zero_plus_universal.zp).
+
+---
+
+## Proofs are flat traces
+
+A proof is a sequence of named rule applications.  Every step refers only to
+earlier steps.  There is no nesting and no control flow.
+
+```text
+term G  = (+ 0 C)
+term A  = (= $G I Φ)
+term P  = (→ natp $A Φ)
+term G_x = (x $G)
+...
+plus0 = ax_plus_0()
+px = instantiate_mp(@plus0, $P, x)     # macro: ax_forall_inst + mp
+u1 = unfold_phi(@px, →, natp, $A, x)   # macro: ax_Phi + rewrite
+...
+goal = forall_intro($P, x, @px_folded)
+check ((→ natp (= (+ 0 C) I Φ) Φ) ∀)
+```
+
+The full M2 proof is in
+[`examples/plus_zero_universal.zp`](examples/plus_zero_universal.zp) (macro
+form) and
+[`examples/plus_zero_universal_primitive.zp`](examples/plus_zero_universal_primitive.zp)
+(hand-expanded primitive form).  A test asserts that both produce identical
+checked traces.  The primitive M2 trace is:
+
+| # | step | rule | result |
+|---|------|------|--------|
+| 1 | `plus0` | `ax_plus_0` | `∀P` |
+| 2 | `px_inst` | `ax_forall_inst` | `(∀P) → P x` |
+| 3 | `px` | `mp` | `P x` |
+| 4 | `u1_eq` | `ax_Phi` | `P x = (natp x → A x)` |
+| 5 | `u1` | `rewrite` | `natp x → A x` |
+| 6 | `u2_eq` | `ax_Phi` | `A x = (G x = I x)` |
+| 7 | `u2` | `rewrite` | `natp x → (G x = I x)` |
+| 8 | `c_eq` | `ax_C` | `G x = x + 0` |
+| 9 | `u3` | `rewrite` | `natp x → (x + 0 = I x)` |
+| 10 | `u4_eq` | `ax_I` | `I x = x` |
+| 11 | `u4` | `rewrite` | `natp x → (x + 0 = x)` |
+| 12 | `phi_p` | `ax_Phi` | `P x = (natp x → A x)` |
+| 13 | `phi_a` | `ax_Phi` | `A x = (G x = I x)` |
+| 14 | `i_eq` | `ax_I` | `I x = x` |
+| 15 | `eq2` | `rewrite` | `P x = natp x → (G x = I x)` |
+| 16 | `eq3` | `rewrite` | `P x = natp x → (x + 0 = I x)` |
+| 17 | `eq4` | `rewrite` | `P x = (natp x → (x + 0 = x))` |
+| 18 | `sym` | `ax_eq_sym` | `(P x = unfolded) → (unfolded = P x)` |
+| 19 | `fold` | `mp` | `unfolded = P x` |
+| 20 | `px_folded` | `rewrite` | `P x` |
+| 21 | `goal` | `forall_intro` | `∀P` |
+
+`examples/plus_0_0.zp` proves `0 + 0 = 0` in 13 steps;
+`examples/one_plus_0.zp` proves `succ 0 + 0 = succ 0` in 21 steps, including a
+derivation of `natp (succ 0)` from the quantified successor axiom.  The nonzero
+instance remains the M2 regression test.
+
+`examples/zero_plus_universal.zp` (52 steps) is the first proof with a real
+induction.  Its skeleton is:
+
+| stage | steps |
+|-------|-------|
+| base `0 + 0 = 0` | `ax_plus_0`, `ax_forall_inst`, `mp`, `Φ`/`C`/`I` unfolding, then fold into `p 0` |
+| open the step | `assume(natp x)`, `assume(p x)` |
+| use the IH | unfold `p x` to `0 + x = x`; `ax_plus_succ(0, x)` gives `0 + succ x = succ (0 + x)`; `rewrite` by the IH |
+| close the step | fold into `p (succ x)`, `deduct` twice, fold into `step_pred x`, `forall_intro` |
+| induction | `ax_nat_ind(p)`, `mp` with the base, `mp` with the step |
+
+---
+
+## The kernel
+
+The trusted core lives in [`crates/zeta-core`](crates/zeta-core) and has no
+dependencies.  It exposes these inference rules:
+
+```text
+mp(@P, @P_implies_Q)             from Γ₁ ⊢ P and Γ₂ ⊢ P → Q, derive Γ₁ ∪ Γ₂ ⊢ Q
+rewrite(@a_eq_b, @thm)           rewrite the first occurrence of the equation's LHS
+rewrite_at(@a_eq_b, @thm, (0 1)) rewrite the subterm at an explicit application path
+forall_intro(p, x, @p_x)         generalize over a fresh parameter x
+assume(P)                        {P} ⊢ P
+deduct(@d, H)                    from Γ ∪ {H} ⊢ Q, derive Γ ⊢ H → Q
+close(d)                         accept Γ ⊢ P as closed only when Γ = ∅
+```
+
+and these axiom schemas:
+
+| group | axioms |
+|-------|--------|
+| equality | `ax_eq_refl`, `ax_eq_sym`, `ax_eq_trans` |
+| equivalence | `ax_iff_left`, `ax_iff_right` |
+| combinators | `ax_I`, `ax_K`, `ax_B`, `ax_C`, `ax_Phi` |
+| arithmetic | `ax_natp_0`, `ax_natp_succ`, `ax_plus_0`, `ax_plus_succ`, `ax_nat_ind` |
+| quantifiers | `ax_forall_inst` |
+
+A derivation value (`Thm`) has private fields, no public constructor and carries
+a kernel id plus an interned hypothesis-set index.  The kernel crate forbids
+`unsafe`.  Every proposition stored in a `Thm` has passed the sort gate in
+[`sort.rs`](crates/zeta-core/src/sort.rs).  It is therefore impossible to write
+`⊢ anything` from safe code outside the kernel; every closed theorem is either
+an axiom instance or produced by the rules above from previously checked
+derivations, and only `close` accepts an empty hypothesis set.  See
+[docs/trust.md](docs/trust.md) for the full trust model and a rule-by-rule
+soundness argument.
+
+`rewrite` is a **substitution** primitive, not a reduction engine: it takes a
+proved equation `a = b` and replaces one syntactic occurrence of `a` in a proved
+proposition by `b`.  There is no definitional equality, no normalisation and no
+unification-based search.  The only traversals are the deterministic root-first
+left-to-right walk used by `rewrite` and the explicit argument path used by
+`rewrite_at`.
+
+---
+
+## Proof script format
+
+```text
+script      := (line)*
+line        := 'term' IDENT '=' term
+             | 'check' term
+             | IDENT '=' call
+             | '#' comment
+             | <blank>
+
+call        := 'mp' '(' '@' IDENT ',' '@' IDENT ')'
+             | 'rewrite' '(' '@' IDENT ',' '@' IDENT ')'
+             | 'rewrite_at' '(' '@' IDENT ',' '@' IDENT ',' path ')'
+             | 'forall_intro' '(' term ',' term ',' '@' IDENT ')'
+             | 'assume' '(' term ')'
+             | 'deduct' '(' '@' IDENT ',' term ')'
+             | macro
+             | AXIOM [ '(' [term (',' term)*] ')' ]
+
+macro       := 'instantiate_mp' '(' '@' IDENT ',' term ',' term ')'
+             | 'unfold_phi' '(' '@' IDENT ',' term ',' term ',' term ',' term ')'
+             | 'unfold_i' '(' '@' IDENT ',' term ')'
+             | 'rewrite_then_mp' '(' '@' IDENT ',' '@' IDENT ',' '@' IDENT ')'
+             | 'nat_ind' '(' term ',' '@' IDENT ',' '@' IDENT ')'
+
+term        := ATOM
+             | '$' IDENT
+             | '(' term+ ')'
+path        := '(' INT* ')'
+```
+
+* `(t1 ... tn)` applies the last element to the preceding ones.
+* `$name` refers to a `term` definition; `@name` refers to a proof step.
+* Paths are argument indices; `()` selects the proposition itself.
+* Comments start with `#`.
+* Names are ASCII identifiers.  Atoms are any non-delimiter token, including
+  Unicode (`→`, `∀`, `Φ`).
+* Execution is sequential and fail-stop.  Errors report the source line, step
+  name and the kernel's expected/found terms.
+* `check <term>` is optional; when present it asserts that the last step's
+  conclusion is exactly that term, and that the target is well-sorted.
+* Macros expand transparently to primitive steps named `name#1`, `name#2`, …;
+  `@name` refers to the last one.
+* `assume(P)` opens a derivation with hypothesis `P`; `deduct(@d, H)` discharges
+  exactly that hypothesis.  The final derivation must be closed (`Γ = ∅`), or
+  execution fails with an "undischarged hypotheses" error.
+* The JSON trace includes each step's `hypotheses` array (canonical RPN terms);
+  `--verbose` prints `[open: …]` next to conditional steps.
+
+Canonical RPN is the authoritative wire format.  The infix display
+(`((0 + 0) = 0)`, `∀n. (natp(n) → ((0 + n) = n))`) interprets the combinator
+equations for readability only and never feeds back into the checker.
+
+---
+
+## AI-facing interface
+
+ZetaProver is designed around a finite action space and immediate local feedback:
+
+* **Finite vocabulary.** `zetaprover rules` prints every rule, its arity, the
+  sort discipline, every macro and its primitive expansion.
+* **No hidden state.** A step is accepted or rejected solely on its arguments and
+  the earlier steps.  There is no tactic state, no instance search and no
+  backtracking.
+* **Local errors.** The checker stops at the first bad step and reports the line,
+  step, and the mismatching terms in canonical RPN (or the sort error).
+* **Partial progress.** A failed run still reports how many steps were checked
+  successfully (`checked_steps` in JSON), which is usable as partial credit.
+* **Deterministic.** The same script always produces the same theorem; parsing
+  and display are separate from checking.
+* **Trace as training data.** `--json` emits every step with its rule, line and
+  resulting proposition (RPN and pretty), plus the conclusion:
+
+```json
+{
+  "ok": true,
+  "file": "examples/universal_identity.zp",
+  "step_count": 8,
+  "steps": [
+    {"index": 1, "name": "refl", "rule": "ax_eq_refl", "line": 30,
+     "prop": "((x natp) (x natp) =)",
+     "pretty": "(natp(x) = natp(x))"}
+  ],
+  "conclusion": {"prop": "((→ natp natp Φ) ∀)", "pretty": "∀n. (natp(n) → natp(n))"}
+}
+```
+
+* **GVN-friendly.** Hash-consing shares every repeated subterm; proofs are
+  SSA-style, so repeated sub-derivations can later be factored into lemmas
+  without changing the checker.
+
+---
+
+## Milestones and acceptance
+
+| goal | how it is met |
+|------|---------------|
+| M0 baseline | `cargo test` and both original CLI examples pass; `Thm` is opaque; execution is fail-stop; JSON reports canonical RPN. |
+| M1 universal identity | [`examples/universal_identity.zp`](examples/universal_identity.zp) checks `((→ natp natp Φ) ∀)` in 8 flat steps. |
+| M2 right identity of addition | [`examples/plus_zero_universal.zp`](examples/plus_zero_universal.zp) checks `((→ natp (= (+ 0 C) I Φ) Φ) ∀)` in 21 expanded steps, with the nonzero instance `succ 0 + 0 = succ 0` still checked. |
+| M3 left identity of addition | [`examples/zero_plus_universal.zp`](examples/zero_plus_universal.zp) checks `((→ natp (= (0 +) I Φ) Φ) ∀)` in 52 expanded steps via `ax_nat_ind`, `ax_plus_succ` and `assume`/`deduct`.  The trusted-kernel reference is [`tests/induction.rs`](crates/zeta-core/tests/induction.rs). |
+| A. signature validation | [`sort.rs`](crates/zeta-core/src/sort.rs) gates every theorem-producing rule; tests reject `natp (natp 0)` and `succ (natp 0)`. |
+| B. Hilbert deduction | [docs/design.md](docs/design.md) §6: explicit per-node hypothesis sets, `assume` / `deduct` / `close`; no mutable context. |
+| C. derived rules | `instantiate_mp`, `unfold_phi`, `unfold_i`, `rewrite_then_mp`, `nat_ind` in [`macros.rs`](crates/zeta-syntax/src/macros.rs), tested against hand-expanded proofs. |
+
+---
+
+## Design decisions and deviations from `SPEC.md`
+
+1. **N-ary application nodes instead of Erlang cons cells.**  ZetaProver keeps
+   the intended RPN order (`(a b +)` = `a + b`) and stores applications as
+   `App(atom, [arg1, ..., argn])`.  Currying is represented by extending the
+   argument spine.
+2. **An explicit `rewrite` primitive.**  Explicit equational rewriting at a known
+   occurrence is the Leibniz substitution principle, but avoids bookkeeping
+   steps per redex.
+3. **`=` is term equality.**  `ax_iff_left`/`ax_iff_right` are the two
+   elimination directions for propositions viewed as boolean terms.  There is no
+   `iff_intro` yet.
+4. **`ax_nat_ind` is a predicate schema.**  It takes the predicate `p` as a
+   parameter and builds the instance directly, rather than requiring the
+   point-free encoding of `∀P` over predicates.
+5. **Sort checking instead of tags.**  The kernel enforces the signature
+   environment above without adding type tags to the AST.  Parameters keep one
+   persistent sort per kernel.
+6. **Generalization over parameters, not constants.**  `forall_intro` rejects
+   reserved constants so `natp 0` cannot be generalized into `∀n. natp n`.
+7. **No `$d`, no `$f`, no binder, no substitution.**  There is no
+   capture-avoiding substitution, no capture and no α-equivalence anywhere.
+8. **Explicit hypothesis sets, not a context.**  `assume`/`deduct` attach an
+   immutable set `Γ` to each derivation node; there is no mutable goal stack or
+   tactic state.  The final step must be closed.
+9. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
+   possible, but the v0.3.0 checker replays them sequentially.
+
+---
+
+## Status against the spec's phases
+
+* **Phase 1 — Minimal kernel: done (Rust).**
+  Opaque theorems, combinators `I K B C Φ`, `mp`, equality reasoning, Peano
+  fragment, universal generalization, Hilbert deduction, five end-to-end proofs.
+* **Phase 2 — Soundness: substantially done.**
+  Opaque `Thm`, private constructors, kernel/arena id checks, no `unsafe`, a
+  sort gate at the kernel boundary, documented trust assumptions.
+* **Phase 3 — Usability: partial.**
+  Canonical RPN parser/printer, a readable display layer, universal
+  generalization, Hilbert deduction and derived-rule macros exist.  Sections
+  and bracket abstraction are not implemented.
+* **Phase 4 — AI integration: partial.**
+  Deterministic flat traces, step-level checking, JSON traces, a printed rule
+  vocabulary and localized errors exist.  RL rewards, beam search and model
+  integration are future work.
+* **Phase 5 — Mathematics: minimal.**
+  A small fragment of Peano arithmetic.  No full predicate calculus, set theory
+  or standard library yet.
+
+### Current expressive limits
+
+The v0.3.0 logic core can instantiate quantified axioms, chain them with `mp`,
+rewrite with proved equations, sort-check every step, generalize over an
+admissible parameter, discharge explicit hypotheses and run genuine induction
+proofs.  It cannot yet:
+
+* **state falsity or negation** — there is no `False`, `¬` or contradiction
+  rule;
+* **write binders in the surface syntax** — point-free terms must be written
+  with `B`, `C`, `Φ` by hand;
+* **provide a large arithmetic library** — M3 proves one induction theorem;
+  associativity, commutativity and distributivity are future work;
+* **compress repeated sub-derivations** — GVN/lemma extraction is planned.
+
+---
+
+## Repository layout
+
+```text
+crates/zeta-core/      trusted kernel (term arena, sort gate, Thm, rules, axioms)
+crates/zeta-syntax/    untrusted parsing, display, macros, proof scripts, executor
+crates/zeta-cli/       untrusted `zetaprover` binary
+examples/              checked proof scripts (M0, M1, M2, M3)
+docs/trust.md          trust model, soundness argument, limitations
+docs/design.md         parameters, generalization, deduction and the M3 induction
+SPEC.md                the design spec
+notes.md               design notes
+```
+
+---
+
+## Roadmap
+
+Near term:
+
+1. Negation and primitive falsity.
+2. Bracket abstraction and surface syntax with named variables (input layer),
+   plus a display layer that turns combinators back into named binders.
+3. More Peano arithmetic: associativity, commutativity, distributivity and a
+   reusable induction lemma library.
+4. Proof compression by factoring repeated sub-derivations (GVN).
+5. Parallel step checking over the dependency DAG.
+6. A stable JSON schema for training-data generation, including the
+   `hypotheses` field introduced in v0.3.0.
+
+Longer term: full first-order logic, a set-theory or type-theory foundation, and
+import/export bridges.  The prover is intentionally not Gentzen-style: there is
+no context, no goal, no tactic language and no elaborator to fight.

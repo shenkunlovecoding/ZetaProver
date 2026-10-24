@@ -1,0 +1,9 @@
+[package]
+name = "zeta-syntax"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Untrusted parsing, display and proof-script tooling for ZetaProver"
+
+[dependencies]
+zeta-core = { workspace = true }

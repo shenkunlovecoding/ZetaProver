@@ -1,0 +1,50 @@
+# ZetaProver — Milestone 2, primitive-only form:  ∀n. natp n → n + 0 = n
+#
+# This file is the hand-expanded twin of `examples/plus_zero_universal.zp`.
+# Every macro call there expands to exactly the primitive steps below, in the
+# same order, so both scripts produce the same checked trace (a test asserts
+# this).
+#
+# `x` is an admissible arbitrary natural (an ordinary non-reserved atom).
+
+term G  = (+ 0 C)                            # λn. n + 0
+term A  = (= $G I Φ)                         # λn. G n = I n
+term P  = (→ natp $A Φ)                      # λn. natp n → A n
+term p_x      = (x $P)
+term unfolded = ((x natp) ((x 0 +) x =) →)
+
+plus0 = ax_plus_0()                          # ⊢ ∀P
+
+# instantiate_mp(@plus0, $P, x)
+px_inst = ax_forall_inst($P, x)              # ⊢ (∀P) → P x
+px      = mp(@plus0, @px_inst)               # ⊢ P x
+
+# unfold_phi(@px, →, natp, $A, x)
+u1_eq = ax_Phi(→, natp, $A, x)               # ⊢ P x = (natp x → A x)
+u1    = rewrite(@u1_eq, @px)                 # ⊢ natp x → A x
+
+# unfold_phi(@u1, =, $G, I, x)
+u2_eq = ax_Phi(=, $G, I, x)                  # ⊢ A x = (G x = I x)
+u2    = rewrite(@u2_eq, @u1)                 # ⊢ natp x → (G x = I x)
+
+c_eq = ax_C(+, 0, x)                         # ⊢ G x = x + 0
+u3   = rewrite(@c_eq, @u2)                   # ⊢ natp x → (x + 0 = I x)
+
+# unfold_i(@u3, x)
+u4_eq = ax_I(x)                              # ⊢ I x = x
+u4    = rewrite(@u4_eq, @u3)                 # ⊢ natp x → (x + 0 = x)
+
+# The same chain inside the equation P x = unfolded.
+phi_p = ax_Phi(→, natp, $A, x)
+phi_a = ax_Phi(=, $G, I, x)
+i_eq  = ax_I(x)
+eq2 = rewrite(@phi_a, @phi_p)                # ⊢ P x = natp x → (G x = I x)
+eq3 = rewrite(@c_eq, @eq2)                   # ⊢ P x = natp x → (x + 0 = I x)
+eq4 = rewrite(@i_eq, @eq3)                   # ⊢ P x = unfolded
+sym = ax_eq_sym($p_x, $unfolded)
+fold = mp(@eq4, @sym)                        # ⊢ unfolded = P x
+px_folded = rewrite(@fold, @u4)              # ⊢ P x
+
+goal = forall_intro($P, x, @px_folded)       # ⊢ ∀P
+
+check ((→ natp (= (+ 0 C) I Φ) Φ) ∀)
