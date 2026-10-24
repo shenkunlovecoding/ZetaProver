@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.3.0`（Cargo workspace version）。
+- 版本：`v0.4.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -25,8 +25,13 @@ Lean / Gentzen 风格：
   | M1 | `∀n. natp n → natp n` | `examples/universal_identity.zp`，8 步 |
   | M2 | `∀n. natp n → n + 0 = n` | `examples/plus_zero_universal.zp` + primitive twin，21 步 |
   | M3 | `∀n. natp n → 0 + n = n` | `examples/zero_plus_universal.zp`，52 步 |
+  | tooling | λ 表面语法 + bracket abstraction + `unfold_pred`/`fold_pred` | `examples/zero_plus_universal_short.zp`，18 个源步骤 / 47 个 primitive 步骤 |
 
-- v0.3.0 新增能力：
+- v0.4.0 新增能力：
+  - `λx. body` 表面语法；bracket abstraction 编译为 `I/K/B/C/Φ`；
+  - `unfold_pred(@thm, p, x)` 把 `p x` 规范化为 combinator normal form；
+  - `fold_pred(@thm, p, x)` 把 normal form 折回 `p x`；
+  - 上述宏都是 untrusted elaboration，逐步展开为 primitive kernel calls；
   - 加法后继递归公理
     `ax_plus_succ(x,y) : natp x → natp y → x + succ y = succ (x + y)`；
   - Hilbert deduction：`assume(P)` / `deduct(@d,H)` / `close(d)`；
@@ -36,7 +41,7 @@ Lean / Gentzen 风格：
   - 脚本结尾强制 closed（`Γ = ∅`），否则 fail-stop；
   - `--verbose` 和 `--json` 输出每步的 hypotheses；
   - derived macro `nat_ind(p, @base, @step)`。
-- 当前验证状态（v0.3.0）：`cargo test` 97 passed，0 failed；
+- 当前验证状态（v0.4.0）：`cargo test` 113 passed，0 failed；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -57,7 +62,9 @@ docs/                 trust / design 文档
 - `crates/zeta-core/src/sort.rs` — 固定签名环境的 sort 重建；失败回滚。
 - `crates/zeta-core/tests/induction.rs` — M3 的内核级参考证明。
 - `crates/zeta-syntax/src/script.rs` — flat script 的解析、执行与 closed gate。
-- `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏。
+- `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏，包括
+  `unfold_pred` / `fold_pred` 的 proof-producing normalizer。
+- `crates/zeta-syntax/src/bracket.rs` — bracket abstraction（λ → I/K/B/C/Φ）。
 - `crates/zeta-syntax/src/rules.rs` — 公开 rule/arity 表（parser 与 CLI 共用）。
 - `docs/design.md` — 参数、泛化、deduction、M3 归纳证明设计。
 - `docs/trust.md` — trust model、逐条 soundness 论证、限制。
@@ -86,6 +93,7 @@ cargo clippy --all-targets
 cargo run -q -- check examples/zero_plus_universal.zp
 cargo run -q -- check examples/zero_plus_universal.zp -v
 cargo run -q -- check examples/zero_plus_universal.zp --json
+cargo run -q -- check examples/zero_plus_universal_short.zp
 cargo run -q -- rules
 ```
 
@@ -93,6 +101,10 @@ cargo run -q -- rules
 
 ```text
 ✓ examples/zero_plus_universal.zp: 52 steps
+  ⊢ ∀n. (natp(n) → ((0 + n) = n))
+  rpn: ((→ natp (= (0 +) I Φ) Φ) ∀)
+
+✓ examples/zero_plus_universal_short.zp: 47 steps
   ⊢ ∀n. (natp(n) → ((0 + n) = n))
   rpn: ((→ natp (= (0 +) I Φ) Φ) ∀)
 ```
@@ -124,13 +136,16 @@ cargo run -q -- rules
 
 1. 在 `zeta-core` 实现并做 sort check；失败必须回滚 sort bindings。
 2. 若是公理，加入 `Consts`（如需新常量）与 `sort.rs` 的 `atom_type`。
-3. 更新 `crates/zeta-syntax/src/rules.rs` 的 `AXIOMS` /
+3. 若是 bracket abstraction 新规则，更新 `crates/zeta-syntax/src/bracket.rs`，
+   并保持“结果不含绑定变量”的检查。
+4. 更新 `crates/zeta-syntax/src/rules.rs` 的 `AXIOMS` /
    `INFERENCE_RULES` / `MACROS` 及 arity。
-4. 在 `script.rs` 增加 `Call` 变体、parser 分支、executor 分派。
-5. 增加 kernel 级测试、script 级测试、CLI/rules 测试。
-6. 若改变 `Thm` / trust boundary / 证明格式，同步更新
+5. 在 `script.rs` 增加 `Call` 变体、parser 分支、executor 分派。
+6. 增加 kernel 级测试、script 级测试、CLI/rules 测试；宏必须验证
+   展开后的 primitive trace 或最终命题。
+7. 若改变 `Thm` / trust boundary / 证明格式，同步更新
    `docs/trust.md`、`docs/design.md`、`SPEC.md`、`GOAL.md`、`README.md`。
-7. 里程碑完成时更新 `Cargo.toml` 版本与本文件的状态段，并按上面的
+8. 里程碑完成时更新 `Cargo.toml` 版本与本文件的状态段，并按上面的
    “提交纪律”自动执行 `git commit`。
 
 ## 当前限制与下一步
@@ -138,7 +153,10 @@ cargo run -q -- rules
 已知限制：
 
 - 没有 negation / primitive falsity，无法陈述一致性或做反证；
-- 没有 binder 输入语法，point-free 项仍需手写 `B`、`C`、`Φ`；
+- bracket abstraction 没有 `S`：`λn. n + n` 这类需要在 Nat 层复制变量的项
+  仍会被 sort gate 拒绝；当前只支持在 Prop 层复制的谓词；
+- 没有 lemma import / 定理库，`zero_plus_universal_short.zp` 仍内联重证
+  `0 + 0 = 0`；
 - 算术库很小，只有 M3 一个归纳定理；
 - `rewrite` 只替换第一个 root-first、left-to-right occurrence；
 - 顺序检查，没有并行；没有 proof compression / GVN。
@@ -146,8 +164,9 @@ cargo run -q -- rules
 建议下一步（按优先级）：
 
 1. negation / `False` / 矛盾规则；
-2. bracket abstraction 与可读的 binder 输入层；
-3. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用；
-4. proof compression / GVN；
-5. 依赖 DAG 的并行检查；
-6. 稳定 JSON schema（含 v0.3.0 的 `hypotheses` 字段）。
+2. 完整 bracket abstraction：增加 `S` 或限制/扩展的组合子基；
+3. lemma import / 定理库，复用 `zero_plus_zero`、`zero_plus_succ`；
+4. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用；
+5. proof compression / GVN；
+6. 依赖 DAG 的并行检查；
+7. 稳定 JSON schema（含 `hypotheses` 字段）。

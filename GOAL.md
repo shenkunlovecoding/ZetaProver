@@ -2,7 +2,7 @@
 
 ## Current Objective
 
-**Current version: v0.3.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.4.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  This phase adds the
 three ingredients the induction proof needs:
 
@@ -11,6 +11,15 @@ three ingredients the induction proof needs:
 - a Hilbert deduction layer (`assume` / `deduct` / `close`) with **explicit,
   immutable hypothesis sets**, not a Gentzen context;
 - an executable proof of `∀n. natp n → 0 + n = n` by `ax_nat_ind`.
+
+v0.4.0 adds the tooling layer on top:
+
+- a `λx. body` surface syntax elaborated by bracket abstraction into
+  `I`, `K`, `B`, `C`, `Φ`;
+- derived macros `unfold_pred(@thm, p, x)` and `fold_pred(@thm, p, x)` that move
+  between a point-free predicate and its combinator normal form;
+- `examples/zero_plus_universal_short.zp`, the lambda + macro version of M3
+  (18 source steps / 47 primitive checked steps).
 
 The project's core design remains unchanged:
 
@@ -161,6 +170,48 @@ authoritative.
   trace with the primitive proof;
 - the JSON trace reports the hypothesis set of every step.
 
+## Tooling Milestone: Lambda and Bracket Abstraction
+
+The kernel still has no binder syntax.  The surface language now accepts
+
+```text
+λx. body
+```
+
+and elaborates it with bracket abstraction:
+
+```text
+[x] x          = I
+[x] M          = K M                       if x ∉ M
+[x] (M N)      = C ([x] M) N               if x ∈ M, x ∉ N
+[x] (M N)      = B M ([x] N)               if x ∉ M, x ∈ N
+[x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
+```
+
+η-reduction (`B M I = M`) is applied, so `λn. natp n` becomes `natp`.
+
+The derived macros are proof-producing normalizers:
+
+```text
+unfold_pred(@thm, p, x)   p x  ⟹  combinator normal form
+fold_pred(@thm, p, x)     combinator normal form  ⟹  p x
+```
+
+They expand to primitive `ax_*` / `rewrite_at` / `rewrite` calls; the trusted
+kernel is unchanged.
+
+### Acceptance criteria
+
+- `λn. ((0 n +) n =)` elaborates to `(= (0 +) I Φ)`;
+- the short M3 example checks `∀n. natp n → 0 + n = n` and has the same
+  conclusion as the hand-expanded M3 example;
+- the normalizer handles the `Φ`/`C`/`I` chain of `P0 0` and the
+  `Φ`/`B`/`I` chain of `step_pred x`;
+- `unfold_pred` / `fold_pred` are exposed in the rule table and parser;
+- Nat-valued duplication (`λn. n + n = n`) is rejected by the sort gate, and
+  the limitation is documented;
+- all tests and `cargo clippy --all-targets` pass.
+
 ## Required Work Between Milestones
 
 ### A. Signature validation
@@ -210,28 +261,39 @@ The current phase is complete only when:
 4. the trust document matches the implementation, including the hypothesis-set
    representation;
 5. `cargo test` passes and all CLI examples pass from a clean build;
-6. the next extension point is documented as a separate task rather than hidden
+6. λ/bracket abstraction and `unfold_pred` / `fold_pred` have checked examples
+   and tests, and their limitations are documented;
+7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.3.0)
+## Status (v0.4.0)
 
 All Definition-of-Done items above are met:
 
 1. `examples/universal_identity.zp`,
    `examples/plus_zero_universal.zp` (+ primitive twin) and
    `examples/zero_plus_universal.zp` check their targets.  The induction
-   example is 52 expanded steps and ends with `Γ = ∅`.
+   example is 52 expanded steps and ends with `Γ = ∅`.  The lambda + macro
+   version `examples/zero_plus_universal_short.zp` checks the same theorem in
+   18 source / 47 primitive steps.
 2. The M3 proof is a flat trace: `assume` steps introduce hypotheses, `deduct`
    steps discharge them, and `forall_intro` sees only closed derivations.
 3. The new error kinds `NotAHypothesis` and `OpenDerivation` are exercised by
    kernel and script tests.  `forall_intro` rejects an eigenparameter that
    occurs in an open hypothesis.
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
-   layer and the successor-recursion axiom.
-5. `cargo test` passes; `zetaprover check examples/zero_plus_universal.zp`
-   prints `∀n. (natp(n) → ((0 + n) = n))`.
-6. The next extension points (negation/falsity, a larger arithmetic library,
-   bracket abstraction, proof compression) are separate roadmap items.
+   layer, the successor-recursion axiom, bracket abstraction and the predicate
+   normalizer macros.
+5. `cargo test` passes (113 tests), `cargo clippy --all-targets` is clean, and
+   `zetaprover check examples/zero_plus_universal.zp` /
+   `examples/zero_plus_universal_short.zp` print
+   `∀n. (natp(n) → ((0 + n) = n))`.
+6. λ/bracket abstraction and `unfold_pred` / `fold_pred` are exercised end to
+   end in `examples/zero_plus_universal_short.zp`, and the missing-`S`
+   limitation is documented.
+7. The next extension points (negation/falsity, complete bracket abstraction
+   with `S`, lemma import, a larger arithmetic library, proof compression) are
+   separate roadmap items.
 
 The milestone status is kept in sync with `SPEC.md`, `README.md`,
 `docs/design.md` and `docs/trust.md`.

@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.3.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.4.0 (implemented)**.
 
-Milestone status at v0.3.0:
+Milestone status at v0.4.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -10,11 +10,13 @@ Milestone status at v0.3.0:
 | M1 `∀n. natp n → natp n` | checked | `examples/universal_identity.zp` |
 | M2 `∀n. natp n → n + 0 = n` | checked | `examples/plus_zero_universal.zp` (and the primitive twin) |
 | M3 `∀n. natp n → 0 + n = n` | checked | `examples/zero_plus_universal.zp` |
+| λ + bracket abstraction + predicate macros | implemented (untrusted elaboration) | `examples/zero_plus_universal_short.zp`, §4.1 |
 | deduction / implication introduction | implemented with explicit hypothesis sets | §8, `docs/design.md` |
 
-The v0.3.0 implementation covers the trusted core, the sort gate, universal
-generalization, Hilbert deduction and all three milestones.  Negation and
-primitive falsity remain specified-but-unimplemented.
+The v0.4.0 implementation covers the trusted core, the sort gate, universal
+generalization, Hilbert deduction, all three milestones, λ/bracket abstraction
+and the `unfold_pred` / `fold_pred` derived macros.  Negation and primitive
+falsity remain specified-but-unimplemented.
 
 This document describes the intended calculus and the current implementation boundary. The proof targets are:
 
@@ -35,7 +37,7 @@ ZetaProver is a formal prover designed for machine-generated proofs.
 - **Flat traces:** a proof is a sequential SSA-like dependency DAG.
 - **AST first:** propositions are terms, not text requiring `$f` grammar declarations.
 - **RPN wire format:** application arguments precede their atomic head.
-- **No binder syntax in terms:** universal predicates are represented point-free with combinators.
+- **No binder syntax in kernel terms:** universal predicates are represented point-free with combinators; a surface `λx. body` is bracket-abstracted away.
 - **Small trusted core:** parsing, display, scripts and CLI are untrusted clients of `zeta-core`.
 
 The project optimizes for deterministic checking, local errors, explicit dependencies and machine generation. Human-readable notation is a display layer, not the authoritative proof representation.
@@ -144,6 +146,43 @@ Goal3       = (target_pred ∀)
 
 This displays as `∀n. natp n → 0 + n = n`.
 
+### 4.1 Lambda surface syntax and bracket abstraction
+
+The kernel has no binder syntax.  The surface language accepts
+
+```text
+λx. body
+```
+
+and elaborates it with standard bracket abstraction:
+
+```text
+[x] x          = I
+[x] M          = K M                       if x ∉ M
+[x] (M N)      = C ([x] M) N               if x ∈ M, x ∉ N
+[x] (M N)      = B M ([x] N)               if x ∉ M, x ∈ N
+[x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
+```
+
+The elaborator also η-reduces `B M I` to `M`.  For example
+
+```text
+λn. ((0 n +) n =)   ⟹   Φ(=, (+ 0), I)   = (= (0 +) I Φ)
+```
+
+This is untrusted elaboration: it only constructs terms, and the kernel's sort
+gate checks the resulting propositions.  Bound variables are renamed to
+internal atoms (`n#0`, …) that cannot appear in surface syntax because `#`
+starts a comment.
+
+**Limitation.** There is no `S` combinator and `Φ` is specialized to
+proposition-valued results.  Abstraction is therefore supported for predicates
+that duplicate a variable at the proposition level (`λn. n = n`,
+`λn. p n → p n`), but not for terms that duplicate a natural-valued variable
+(`λn. n + n = n`).  The latter produces an ill-sorted term and is rejected by
+the sort gate.  A complete bracket abstraction would require `S` (or a
+different combinator basis) and is future work.
+
 ## 5. Proof Trace Format
 
 A proof is a flat sequence of named steps. Each step references only earlier steps or previously defined terms:
@@ -164,6 +203,11 @@ term NAME = TERM
 NAME = RULE(...)
 check TERM
 ```
+
+`TERM` may contain `λx. body`; it is bracket-abstracted before interning.  The
+derived rules `unfold_pred(@thm, p, x)` and `fold_pred(@thm, p, x)` move between
+`p x` and its combinator normal form; they expand to primitive `ax_*` /
+`rewrite_at` / `rewrite` steps.
 
 Deduction is written in the same flat style.  A step introduced by `assume`
 carries an explicit hypothesis set; `deduct` removes one hypothesis and wraps
@@ -300,7 +344,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.3.0; the texts below state the results
+All three milestones are checked at v0.4.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`
@@ -346,7 +390,9 @@ generalization are all checked, and there is no final-goal shortcut.
 Purpose: validate a genuine induction proof, the successor recursion equation
 of addition and the Hilbert deduction layer.
 
-Implemented result (`examples/zero_plus_universal.zp`, 52 expanded steps):
+Implemented result (`examples/zero_plus_universal.zp`, 52 expanded steps).
+The lambda + macro form (`examples/zero_plus_universal_short.zp`) checks the
+same proposition in 18 source / 47 primitive steps:
 
 ```text
 ((→ natp (= (0 +) I Φ) Φ) ∀)
@@ -394,12 +440,16 @@ unfold_phi(@t, f, g, h, x)            = ax_Phi(f, g, h, x); rewrite(@eq, @t)
 unfold_i(@t, x)                       = ax_I(x); rewrite(@eq, @t)
 rewrite_then_mp(@eq, @premise, @imp)  = rewrite(@eq, @premise); mp(@rewritten, @imp)
 nat_ind(p, @base, @step)              = ax_nat_ind(p); mp(@base, @ind); mp(@step, @ind2)
+unfold_pred(@thm, p, x)               = normalize p x (ax_* + rewrite_at); rewrite(@eq, @thm)
+fold_pred(@thm, p, x)                 = normalize p x; ax_eq_sym; mp; rewrite(@normal_eq, @thm)
 ```
 
 The executor records the expanded primitive steps in the trace.  Tests compare
 macro proofs with their hand-expanded twins; the M2 example exists in both
-forms, and the M3 example is replayed with `nat_ind` and compared step-for-step
-with the primitive induction.
+forms, the M3 example is replayed with `nat_ind`, and the lambda + macro M3
+example uses `unfold_pred` / `fold_pred` to prove the same theorem.  The
+normalizer only reduces exact-arity `I/K/B/C/Φ` redexes; a redex with extra
+arguments is not a subterm of the flat application spine and is left alone.
 
 After the milestones, repeated proof subgraphs may be factored into lemmas or compressed using GVN. Compression must preserve the original dependency DAG and must not enlarge the trusted core.
 
@@ -423,7 +473,9 @@ The current kernel does claim:
 - universal generalization over admissible parameters (§8);
 - Hilbert deduction with explicit immutable hypothesis sets (§8);
 - three checked quantified Peano milestones, including a genuine induction
-  proof (§9).
+  proof (§9);
+- untrusted λ elaboration / bracket abstraction and the `unfold_pred` /
+  `fold_pred` normalizer macros (§4.1, §10).
 
 It does not claim:
 
@@ -445,12 +497,14 @@ phase:
 - Lean/Metamath import/export;
 - RL training, beam search or model serving;
 - parallel checking;
-- additional combinators;
+- additional combinators (including `S`);
 - aggressive proof compression;
 - negation or primitive falsity.
 
 The three quantified theorems are executable, the deduction layer is
-implemented without a mutable context, the key ill-sorted terms and malformed
-deductions are rejected, and the trusted kernel and flat proof format are
-intact.  The next implementation work is negation/falsity, bracket abstraction
-and a larger Peano lemma library (associativity, commutativity, `plus_succ`).
+implemented without a mutable context, bracket abstraction and predicate
+normalization are available as untrusted elaboration, the key ill-sorted terms
+and malformed deductions are rejected, and the trusted kernel and flat proof
+format are intact.  The next implementation work is negation/falsity, complete
+bracket abstraction (with `S` or an explicit fragment), lemma import and a
+larger Peano lemma library (associativity, commutativity, `plus_succ`).

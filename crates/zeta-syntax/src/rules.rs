@@ -238,6 +238,20 @@ pub const MACROS: &[MacroInfo] = &[
         expansion: "ax_nat_ind(p); mp(@base, @ind); mp(@step, @base_imp)",
         summary: "close an induction from p 0 and the quantified successor case",
     },
+    MacroInfo {
+        name: "unfold_pred",
+        arity: 3,
+        signature: "unfold_pred(@thm, p, x)",
+        expansion: "ax_eq_refl/ax_* + rewrite_at (p x = normal); rewrite(@eq, @thm)",
+        summary: "replace p x by its I/K/B/C/Φ normal form in a theorem",
+    },
+    MacroInfo {
+        name: "fold_pred",
+        arity: 3,
+        signature: "fold_pred(@thm, p, x)",
+        expansion: "normalize p x; ax_eq_sym; mp; rewrite(@normal_eq_px, @thm)",
+        summary: "replace the normal form of p x by p x in a theorem",
+    },
 ];
 
 /// Returns the arity of an axiom schema, or `None` if the name is unknown.
@@ -359,6 +373,8 @@ mod tests {
             "unfold_i" => vec!["@a", "x"],
             "rewrite_then_mp" => vec!["@a", "@b", "@c"],
             "nat_ind" => vec!["x", "@a", "@b"],
+            "unfold_pred" => vec!["@a", "x", "x"],
+            "fold_pred" => vec!["@a", "x", "x"],
             other => panic!("no sample arguments for {other}"),
         }
     }

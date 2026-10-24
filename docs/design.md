@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.3.0**:
+Status at **v0.4.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -15,6 +15,8 @@ Status at **v0.3.0**:
 | universal generalization | implemented | `Kernel::forall_intro` |
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
 | successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
+| λ surface syntax / bracket abstraction | implemented (untrusted, partial without `S`) | `crates/zeta-syntax/src/bracket.rs` |
+| predicate unfold/fold macros | implemented as proof-producing normalizers | `unfold_pred`, `fold_pred` in `crates/zeta-syntax/src/macros.rs` |
 | derived-rule macros | implemented, including `nat_ind` | `crates/zeta-syntax/src/macros.rs` |
 
 The next extension points are listed at the end of this document.
@@ -328,6 +330,8 @@ unfold_phi(@t, f, g, h, x)           =  ax_Phi(f, g, h, x); rewrite(@eq, @t)
 unfold_i(@t, x)                      =  ax_I(x); rewrite(@eq, @t)
 rewrite_then_mp(@eq, @premise, @imp) =  rewrite(@eq, @premise); mp(@rewritten, @imp)
 nat_ind(p, @base, @step)             =  ax_nat_ind(p); mp(@base, @ind); mp(@step, @ind2)
+unfold_pred(@thm, p, x)              =  normalize p x; rewrite(@eq, @thm)
+fold_pred(@thm, p, x)                =  normalize p x; ax_eq_sym; mp; rewrite(@normal_eq, @thm)
 ```
 
 The script executor records the expanded primitive steps
@@ -336,7 +340,92 @@ last one.  `examples/plus_zero_universal.zp` (macro form) and
 `examples/plus_zero_universal_primitive.zp` (primitive form) are the same
 proof; a test asserts that their checked traces are identical.  The M3 example
 is replayed with `nat_ind` and compared step-for-step with the primitive
-induction, including the expanded rule names and propositions.
+induction, including the expanded rule names and propositions.  The lambda +
+macro M3 example uses `unfold_pred` / `fold_pred`; §7.1 describes the
+proof-producing normalizer.
+
+## 7.1 Bracket abstraction and predicate normalizers (v0.4.0)
+
+### Lambda surface syntax
+
+The kernel has no binder syntax.  `term_text.rs` accepts `λx. body` (and the
+ASCII `\x. body`) and elaborates it with standard bracket abstraction in
+`bracket.rs`:
+
+```text
+[x] x          = I
+[x] M          = K M                       if x ∉ M
+[x] (M N)      = C ([x] M) N               if x ∈ M, x ∉ N
+[x] (M N)      = B M ([x] N)               if x ∉ M, x ∈ N
+[x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
+```
+
+For an application whose head and earlier arguments do not mention `x`, the
+optimized rule
+
+```text
+[x] (h a1 … an) = Φ (h a1 … a_{n-2}) ([x] a_{n-1}) ([x] a_n)
+```
+
+produces the canonical forms used by the milestone proofs, e.g.
+
+```text
+λn. ((0 n +) n =)   ⟹   Φ(=, (+ 0), I)   = (= (0 +) I Φ)
+λn. ((n succ) $p)   ⟹   B p succ
+λn. ((n $p) ((n succ) $p) →)  ⟹  Φ(→, p, B p succ)
+```
+
+The elaborator also η-reduces `B M I` to `M`.  It renames bound variables to
+internal atoms such as `n#0`; `#` starts a script comment, so these atoms cannot
+be captured by surface syntax, and the abstraction result is checked to be free
+of the bound atom.
+
+The lambda result is an untrusted term; the kernel's sort gate validates it
+when it is used in a theorem.
+
+### Limitation: no `S`
+
+`Φ` has the specialized signature
+
+```text
+Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
+```
+
+so it can duplicate a variable at the **proposition** level, but not at the
+natural-number level.  Predicates such as `λn. n = n` and
+`λn. p n → p n` elaborate; `λn. n + n = n` produces an ill-sorted term and is
+rejected by the sort gate.  A complete bracket abstraction needs `S`, which is
+deliberately not in the current combinator basis.
+
+### Proof-producing normalizer
+
+`unfold_pred(@thm, p, x)` and `fold_pred(@thm, p, x)` are untrusted macros in
+`macros.rs`.  They compute the normal form of `p x` under the exact-arity
+combinator equations
+
+```text
+I x = x,  K x y = x,  B f g x = f (g x),
+C f x y = f y x,  Φ f g h x = f (g x) (h x)
+```
+
+and produce a proof of `p x = normal` using only primitive calls:
+
+1. if `p x` is itself a head redex, start with its `ax_*` equation; otherwise
+   start with `ax_eq_refl(p x)`;
+2. find the first exact-arity redex in the right-hand side (root-first);
+3. add its `ax_*` equation and `rewrite_at` it into the current equation at
+   path `[1] ++ redex_path`;
+4. repeat until no redex remains.
+
+`unfold_pred` then rewrites `@thm` with `p x = normal`; `fold_pred` applies
+`ax_eq_sym` + `mp` to get `normal = p x` and rewrites with that.  The
+normalizer only handles exact-arity redexes because the flat application spine
+has no subterm for a prefix like `B f g x` inside `B f g x y`.
+
+The lambda + macro M3 example (`examples/zero_plus_universal_short.zp`) uses
+18 source steps and expands to 47 primitive steps.  The base case's `P0 0`
+chain is normalized with `unfold_pred`, the induction step is stated in
+unfolded-equation form, and `fold_pred` maps it back to `step_pred x`.
 
 ## 8. Explicit next extension points
 
@@ -344,11 +433,14 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
 
 1. **Negation and primitive falsity**, needed before consistency can even be
    stated.
-2. **Bracket abstraction** from named-variable surface syntax into `B`, `C`,
-   `Φ`, so goal terms can be written with binders and elaborated away.
-3. **Quantified Peano lemmas** (associativity, commutativity, distributivity,
-   …) and a larger induction library, now that deduction and
-   `ax_plus_succ` exist.
-4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
+2. **Complete bracket abstraction**: add `S` (or explicitly delimit the
+   supported fragment) so Nat-valued duplication such as `λn. n + n = n`
+   elaborates; also add a display layer that turns combinators back into
+   binders.
+3. **Lemma import / theorem library**, so closed lemmas such as
+   `zero_plus_zero` are reused instead of re-proved inline.
+4. **Quantified Peano lemmas** (associativity, commutativity, distributivity,
+   …) and a larger induction library.
+5. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
    core.
-5. **Parallel checking** of the explicit dependency DAG.
+6. **Parallel checking** of the explicit dependency DAG.

@@ -91,6 +91,18 @@ pub enum Call {
         base: String,
         step: String,
     },
+    /// `unfold_pred(@thm, p, x)`
+    UnfoldPred {
+        target: String,
+        pred: TermExpr,
+        arg: TermExpr,
+    },
+    /// `fold_pred(@thm, p, x)`
+    FoldPred {
+        target: String,
+        pred: TermExpr,
+        arg: TermExpr,
+    },
     /// An axiom-schema instantiation.
     Axiom { rule: String, terms: Vec<TermExpr> },
 }
@@ -110,6 +122,8 @@ impl Call {
             Call::UnfoldI { .. } => "unfold_i",
             Call::RewriteThenMp { .. } => "rewrite_then_mp",
             Call::NatInd { .. } => "nat_ind",
+            Call::UnfoldPred { .. } => "unfold_pred",
+            Call::FoldPred { .. } => "fold_pred",
             Call::Axiom { rule, .. } => rule,
         }
     }
@@ -520,6 +534,22 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 step: step_reference(args[2], line)?,
             })
         }
+        "unfold_pred" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::UnfoldPred {
+                target: step_reference(args[0], line)?,
+                pred: parse_term_at(args[1], line, "predicate of `unfold_pred`")?,
+                arg: parse_term_at(args[2], line, "argument of `unfold_pred`")?,
+            })
+        }
+        "fold_pred" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::FoldPred {
+                target: step_reference(args[0], line)?,
+                pred: parse_term_at(args[1], line, "predicate of `fold_pred`")?,
+                arg: parse_term_at(args[2], line, "argument of `fold_pred`")?,
+            })
+        }
         _ => {
             let expected = axiom_arity(rule).expect("known rule has an arity");
             require_arity(rule, args, expected, line)?;
@@ -851,6 +881,22 @@ fn run_step(
             let step = lookup_thm(thm_env, step)?;
             let expansion = macros::nat_ind(kernel, pred, base, step)
                 .map_err(|err| format!("nat_ind: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::UnfoldPred { target, pred, arg } => {
+            let target = lookup_thm(thm_env, target)?;
+            let pred = intern_term(kernel, term_env, pred)?;
+            let arg = intern_term(kernel, term_env, arg)?;
+            let expansion = macros::unfold_pred(kernel, target, pred, arg)
+                .map_err(|err| format!("unfold_pred: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::FoldPred { target, pred, arg } => {
+            let target = lookup_thm(thm_env, target)?;
+            let pred = intern_term(kernel, term_env, pred)?;
+            let arg = intern_term(kernel, term_env, arg)?;
+            let expansion = macros::fold_pred(kernel, target, pred, arg)
+                .map_err(|err| format!("fold_pred: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::InstantiateMp { univ, pred, x } => {

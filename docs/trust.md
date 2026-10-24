@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.3.0 prototype.
+and what is explicitly **not** claimed by the v0.4.0 prototype.
 
 ## Trusted computing base
 
@@ -19,13 +19,17 @@ Trusted:
 
 Not trusted:
 
-* `crates/zeta-syntax` — term parser, display, proof-script parser and executor.
+* `crates/zeta-syntax` — term/λ parser, bracket abstraction, display, proof-script
+  parser, derived macros and executor.
 * `crates/zeta-cli` — argument handling, file I/O, text and JSON reports.
 * `examples/`, tests and any user-supplied proof script.
 
 The untrusted layers do call the kernel, but the kernel rechecks every step.  A
-bug in the parser or executor can make the tool reject a valid proof or report a
-wrong message; it cannot make the kernel accept an invalid theorem.
+bug in the parser, bracket elaborator, macro normalizer or executor can make the
+tool reject a valid proof or report a wrong message; it cannot make the kernel
+accept an invalid theorem.  Bracket abstraction only builds terms, and
+`unfold_pred` / `fold_pred` only emit primitive `ax_*` / `rewrite*` / `mp`
+calls, so neither can bypass the sort gate.
 
 `zeta-core` has no dependencies, no file or network I/O, no threads and no
 `unsafe` code (`#![forbid(unsafe_code)]`).
@@ -66,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.3.0 |
+| prototype hole | v0.4.0 |
 |----------------|------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -245,6 +249,20 @@ the dependency on assumptions machine-visible.  The script executor applies the
 same closure condition to the final step, so a `.zp` proof cannot report an
 open derivation as a theorem.
 
+### Bracket abstraction and predicate macros (untrusted)
+
+`term_text.rs` accepts `λx. body` and `bracket.rs` compiles it to
+`I/K/B/C/Φ`.  This is *term construction only*: it never creates a `Thm`.  The
+resulting term still has to pass the kernel's sort gate when it is used in a
+theorem.  Bound variables are renamed to internal atoms (`n#0`, …) and the
+elaborator rejects a result that still contains the bound atom.
+
+`unfold_pred` / `fold_pred` are proof-producing normalizers.  They reduce
+exact-arity `I/K/B/C/Φ` redexes with the corresponding `ax_*` equations and
+`rewrite_at`, then apply `rewrite` / `ax_eq_sym` / `mp`.  Every emitted step is
+a primitive kernel call, so a bug can only produce a different (or rejected)
+proof, not an unsound theorem.
+
 ## What is assumed
 
 1. **Consistency of the axioms** in the intended model.  This is a standard
@@ -263,7 +281,7 @@ open derivation as a theorem.
 
 * A proof of consistency.  We do not prove the axiom set consistent here;
   Gödel's incompleteness theorems would apply to any sufficiently strong
-  extension.  In fact v0.3.0 has no primitive falsity or negation, so it cannot
+  extension.  In fact v0.4.0 has no primitive falsity or negation, so it cannot
   even state consistency.
 * Completeness or decidability.
 * General type soundness beyond the fixed signature environment; the sort checker is not a type theory.
@@ -287,12 +305,15 @@ open derivation as a theorem.
   set is part of every `Thm`, and only `close` accepts `Γ = ∅`.
 * **No negation or primitive falsity.**  The kernel cannot state `False` or `¬p`,
   so consistency and contradiction reasoning are future work.
-* **No sections or bracket abstraction.**  Partial application must be expressed
-  with `B`, `C`, `Φ`.
+* **Bracket abstraction is partial.**  `λx. body` is elaborated to
+  `I/K/B/C/Φ`, but the combinator basis has no `S` and `Φ` only returns `Prop`.
+  Nat-valued duplication such as `λn. n + n = n` is rejected by the sort gate;
+  only proposition-level duplication is supported.  There is no inverse
+  display layer that turns combinators back into binders, and no sections.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.3.0 does not do so.
+  in parallel, but v0.4.0 does not do so.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
   repeated proof steps are not yet factored into lemmas.
 

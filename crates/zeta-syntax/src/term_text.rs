@@ -29,6 +29,13 @@ pub enum TermExpr {
     Ref(String),
     /// An application list; the **last** element is the head/operator.
     List(Vec<TermExpr>),
+    /// A lambda abstraction `λx. body`, elaborated by bracket abstraction.
+    Lambda {
+        /// The bound variable name.
+        param: String,
+        /// The body expression.
+        body: Box<TermExpr>,
+    },
 }
 
 impl TermExpr {
@@ -59,6 +66,10 @@ fn render_into(expr: &TermExpr, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 render_into(item, f)?;
             }
             f.write_str(")")
+        }
+        TermExpr::Lambda { param, body } => {
+            write!(f, "λ{param}. ")?;
+            render_into(body, f)
         }
     }
 }
@@ -142,6 +153,9 @@ impl Parser {
             return Err(self.error("term nesting is too deep"));
         }
         self.skip_whitespace();
+        if matches!(self.peek(), Some('λ') | Some('\\')) {
+            return self.parse_lambda(depth);
+        }
         match self.peek() {
             Some('(') => {
                 self.bump();
@@ -183,6 +197,31 @@ impl Parser {
         }
     }
 
+    fn parse_lambda(&mut self, depth: usize) -> Result<TermExpr, TermParseError> {
+        self.bump(); // `λ` or `\`
+        self.skip_whitespace();
+        let start = self.pos;
+        while let Some(ch) = self.peek() {
+            if ch == '.' || ch.is_whitespace() || matches!(ch, '(' | ')' | '$' | '@' | ',') {
+                break;
+            }
+            self.pos += 1;
+        }
+        if self.pos == start {
+            return Err(self.error("expected a lambda variable after `λ`"));
+        }
+        let param: String = self.chars[start..self.pos].iter().collect();
+        self.skip_whitespace();
+        if self.bump() != Some('.') {
+            return Err(self.error(format!("expected `.` after lambda variable `{param}`")));
+        }
+        let body = self.parse_expr(depth + 1)?;
+        Ok(TermExpr::Lambda {
+            param,
+            body: Box::new(body),
+        })
+    }
+
     fn take_atom(&mut self) -> String {
         let start = self.pos;
         while let Some(ch) = self.peek() {
@@ -203,7 +242,25 @@ pub fn intern(
     env: &HashMap<String, TermId>,
     expr: &TermExpr,
 ) -> Result<TermId, String> {
-    intern_at(kernel, env, expr, 0)
+    let mut ctx = InternCtx {
+        next_var: 0,
+        scopes: Vec::new(),
+    };
+    intern_at(kernel, env, expr, 0, &mut ctx)
+}
+
+/// Mutable state for one term elaboration:
+///
+/// * `next_var` gives every lambda a fresh internal atom name;
+/// * `scopes` implements lexical shadowing for lambda-bound names.
+///
+/// A bound name is renamed to an internal atom such as `n#0`.  The `#` cannot
+/// appear in a script atom because `#` starts a comment, so the internal name
+/// cannot be captured by user surface syntax.  `$name` references are already
+/// interned, so they are not affected by the lambda scope.
+struct InternCtx {
+    next_var: u32,
+    scopes: Vec<HashMap<String, TermId>>,
 }
 
 fn intern_at(
@@ -211,12 +268,20 @@ fn intern_at(
     env: &HashMap<String, TermId>,
     expr: &TermExpr,
     depth: usize,
+    ctx: &mut InternCtx,
 ) -> Result<TermId, String> {
     if depth > MAX_DEPTH {
         return Err("term nesting is too deep".to_owned());
     }
     match expr {
-        TermExpr::Atom(name) => Ok(kernel.atom(name)),
+        TermExpr::Atom(name) => {
+            for scope in ctx.scopes.iter().rev() {
+                if let Some(term) = scope.get(name) {
+                    return Ok(*term);
+                }
+            }
+            Ok(kernel.atom(name))
+        }
         TermExpr::Ref(name) => env
             .get(name)
             .copied()
@@ -227,10 +292,23 @@ fn intern_at(
             };
             let mut arg_ids = Vec::with_capacity(args.len());
             for arg in args {
-                arg_ids.push(intern_at(kernel, env, arg, depth + 1)?);
+                arg_ids.push(intern_at(kernel, env, arg, depth + 1, ctx)?);
             }
-            let head = intern_at(kernel, env, head, depth + 1)?;
+            let head = intern_at(kernel, env, head, depth + 1, ctx)?;
             Ok(kernel.app(head, &arg_ids))
+        }
+        TermExpr::Lambda { param, body } => {
+            let fresh_name = format!("{param}#{}", ctx.next_var);
+            ctx.next_var += 1;
+            let fresh = kernel.atom(&fresh_name);
+            let mut scope = HashMap::new();
+            scope.insert(param.clone(), fresh);
+            ctx.scopes.push(scope);
+            let body_result = intern_at(kernel, env, body, depth + 1, ctx);
+            ctx.scopes.pop();
+            let body_term = body_result?;
+            crate::bracket::abstract_over(kernel, fresh, body_term)
+                .map_err(|message| format!("in λ{param}. body: {message}"))
         }
     }
 }
@@ -315,5 +393,75 @@ mod tests {
 
         let from_text = intern(&mut k, &env, &parse_ok("(0 (→ natp A Φ))")).unwrap();
         assert_eq!(from_text, applied);
+    }
+
+    #[test]
+    fn parses_lambda_syntax() {
+        match parse_ok("λn. ((0 n +) n =)") {
+            TermExpr::Lambda { param, body } => {
+                assert_eq!(param, "n");
+                assert_eq!(*body, parse_ok("((0 n +) n =)"));
+            }
+            other => panic!("expected a lambda, got {other:?}"),
+        }
+
+        // ASCII `\` is accepted too, and the variable may be separated by
+        // whitespace before the dot.
+        match parse_ok(r"λ n . (n natp)") {
+            TermExpr::Lambda { param, body } => {
+                assert_eq!(param, "n");
+                assert_eq!(*body, parse_ok("(n natp)"));
+            }
+            other => panic!("expected a lambda, got {other:?}"),
+        }
+
+        assert!(parse_term("λ. 0").is_err());
+        assert!(parse_term("λn 0").is_err());
+    }
+
+    #[test]
+    fn bracket_abstraction_compiles_the_zero_plus_identity() {
+        let mut k = Kernel::new();
+        let env = HashMap::new();
+        let term = intern(&mut k, &env, &parse_ok("λn. ((0 n +) n =)")).unwrap();
+        assert_eq!(k.rpn(term), "(= (0 +) I Φ)");
+        // The internal fresh atom must not leak into the result.
+        assert!(!k.rpn(term).contains('#'));
+    }
+
+    #[test]
+    fn bracket_abstraction_eta_reduces() {
+        let mut k = Kernel::new();
+        let env = HashMap::new();
+        let natp = intern(&mut k, &env, &parse_ok("λn. (n natp)")).unwrap();
+        assert_eq!(k.rpn(natp), "natp");
+
+        let i = intern(&mut k, &env, &parse_ok("λn. n")).unwrap();
+        assert_eq!(k.rpn(i), "I");
+
+        let k0 = intern(&mut k, &env, &parse_ok("λn. 0")).unwrap();
+        assert_eq!(k.rpn(k0), "(0 K)");
+    }
+
+    #[test]
+    fn bracket_abstraction_uses_a_lexical_scope() {
+        let mut k = Kernel::new();
+        let env = HashMap::new();
+        // The inner lambda shadows the outer binding; the outer body sees the
+        // inner result, and neither fresh atom survives.
+        let term = intern(&mut k, &env, &parse_ok("λn. λn. (n natp)")).unwrap();
+        assert_eq!(k.rpn(term), "(natp K)");
+    }
+
+    #[test]
+    fn bracket_abstraction_reports_unsupported_nat_level_duplication() {
+        let mut k = Kernel::new();
+        let env = HashMap::new();
+        let lambda = intern(&mut k, &env, &parse_ok("λn. ((n n +) n =)")).unwrap();
+        let applied = k.app(lambda, &[k.consts().zero]);
+        // The kernel has no S combinator, so the generated Φ for `n + n` is
+        // ill-sorted when the predicate is applied to a natural.
+        let err = k.ensure_prop(applied).expect_err("Φ cannot return Nat");
+        assert_eq!(err.kind(), zeta_core::ErrorKind::IllSorted);
     }
 }

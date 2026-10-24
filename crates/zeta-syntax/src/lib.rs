@@ -6,9 +6,14 @@
 //! [`script::execute`], and the derived-rule macros in [`macros`] are thin
 //! expansions of the same primitive calls.  This crate can only *call* the
 //! kernel; it cannot construct a theorem.
+//!
+//! Bracket abstraction ([`term_text`]'s `λx. body` surface syntax) is also
+//! untrusted elaboration: it compiles a lambda into `I`, `K`, `B`, `C`, `Φ`
+//! terms before the kernel ever sees them.
 
 #![forbid(unsafe_code)]
 
+mod bracket;
 pub mod display;
 pub mod macros;
 pub mod rules;
@@ -16,7 +21,10 @@ pub mod script;
 pub mod term_text;
 
 pub use display::pretty;
-pub use macros::{instantiate_mp, rewrite_then_mp, unfold_i, unfold_phi, Expansion, PrimitiveCall};
+pub use macros::{
+    fold_pred, instantiate_mp, nat_ind, rewrite_then_mp, unfold_i, unfold_phi, unfold_pred,
+    Expansion, PrimitiveCall,
+};
 pub use rules::{
     axiom_arity, is_inference_rule, is_known_rule, is_macro, rule_arity, rule_kind, AxiomInfo,
     InferenceInfo, MacroInfo, RuleKind, AXIOMS, INFERENCE_RULES, MACROS,

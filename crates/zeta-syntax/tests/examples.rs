@@ -10,6 +10,8 @@ const PLUS_ZERO_UNIVERSAL: &str = include_str!("../../../examples/plus_zero_univ
 const PLUS_ZERO_UNIVERSAL_PRIMITIVE: &str =
     include_str!("../../../examples/plus_zero_universal_primitive.zp");
 const ZERO_PLUS_UNIVERSAL: &str = include_str!("../../../examples/zero_plus_universal.zp");
+const ZERO_PLUS_UNIVERSAL_SHORT: &str =
+    include_str!("../../../examples/zero_plus_universal_short.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -128,6 +130,42 @@ fn checks_the_universal_zero_plus() {
     assert!(open.contains(&"step_body_thm"));
     assert!(!open.contains(&"step_at_x"));
     assert!(!open.contains(&"goal"));
+}
+
+#[test]
+fn checks_the_lambda_and_macro_version_of_zero_plus() {
+    let (kernel, execution) = run(ZERO_PLUS_UNIVERSAL_SHORT);
+
+    assert_eq!(execution.steps.len(), 47);
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp (= (0 +) I Φ) Φ) ∀)"
+    );
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ((0 + n) = n))"
+    );
+
+    // The lambda elaborator and the macros are both exercised.
+    let props: Vec<String> = execution
+        .steps
+        .iter()
+        .map(|step| kernel.rpn(step.prop))
+        .collect();
+    assert!(props.contains(&"((0 x +) x =)".to_owned()));
+    assert!(props.contains(&"((0 (x succ) +) (x succ) =)".to_owned()));
+    assert!(props.contains(&"((0 0 +) 0 =)".to_owned()));
+    assert!(execution.conclusion.is_closed());
+}
+
+#[test]
+fn lambda_and_primitive_m3_prove_the_same_theorem() {
+    let (primitive_kernel, primitive_execution) = run(ZERO_PLUS_UNIVERSAL);
+    let (short_kernel, short_execution) = run(ZERO_PLUS_UNIVERSAL_SHORT);
+    assert_eq!(
+        primitive_kernel.rpn(primitive_execution.conclusion.prop()),
+        short_kernel.rpn(short_execution.conclusion.prop())
+    );
 }
 
 #[test]

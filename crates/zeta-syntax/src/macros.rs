@@ -104,6 +104,173 @@ pub fn nat_ind(
     Ok(expansion)
 }
 
+/// Returns the right-hand side of a proved equation.
+fn equation_rhs(kernel: &Kernel, thm: &Thm) -> Result<TermId, String> {
+    let Some((head, args)) = kernel.as_app(thm.prop()) else {
+        return Err(format!(
+            "expected an equation, got {}",
+            kernel.rpn(thm.prop())
+        ));
+    };
+    if kernel.atom_name(head) != "=" || args.len() != 2 {
+        return Err(format!(
+            "expected an equation, got {}",
+            kernel.rpn(thm.prop())
+        ));
+    }
+    Ok(args[1])
+}
+
+/// If `term` is an exact-arity combinator redex, returns its axiom name and
+/// arguments.
+///
+/// The kernel's application nodes are curried spines, so a redex with *extra*
+/// arguments (`B f g x y`) is not a subterm of the flat node.  The normalizer
+/// deliberately ignores those; bracket abstraction only produces exact-arity
+/// redexes for the predicates used here.
+fn as_redex(kernel: &Kernel, term: TermId) -> Option<(&'static str, Vec<TermId>)> {
+    let (head, args) = kernel.as_app(term)?;
+    let (rule, arity) = match kernel.atom_name(head) {
+        "I" => ("ax_I", 1),
+        "K" => ("ax_K", 2),
+        "B" => ("ax_B", 3),
+        "C" => ("ax_C", 3),
+        "Φ" => ("ax_Phi", 4),
+        _ => return None,
+    };
+    if args.len() != arity {
+        return None;
+    }
+    Some((rule, args.to_vec()))
+}
+
+/// Builds the axiom instance for one exact-arity redex.
+fn redex_axiom(kernel: &mut Kernel, rule: &str, args: &[TermId]) -> Result<Thm, String> {
+    let result = match rule {
+        "ax_I" => kernel.ax_i(args[0]),
+        "ax_K" => kernel.ax_k(args[0], args[1]),
+        "ax_B" => kernel.ax_b(args[0], args[1], args[2]),
+        "ax_C" => kernel.ax_c(args[0], args[1], args[2]),
+        "ax_Phi" => kernel.ax_phi(args[0], args[1], args[2], args[3]),
+        other => return Err(format!("unknown combinator axiom `{other}`")),
+    };
+    result.map_err(|err| format!("{rule}: {err}"))
+}
+
+/// Finds the first exact-arity combinator redex in `term`, root-first.
+fn find_redex(
+    kernel: &Kernel,
+    term: TermId,
+    path: &mut Vec<u32>,
+) -> Option<(Vec<u32>, &'static str, Vec<TermId>)> {
+    if let Some((rule, args)) = as_redex(kernel, term) {
+        return Some((path.clone(), rule, args));
+    }
+    let (_, args) = kernel.as_app(term)?;
+    for (index, arg) in args.iter().enumerate() {
+        path.push(index as u32);
+        if let Some(found) = find_redex(kernel, *arg, path) {
+            return Some(found);
+        }
+        path.pop();
+    }
+    None
+}
+
+/// Computes a proof of `pred x = normal_form(pred x)`.
+///
+/// The proof is produced with primitive kernel calls only: an optional root
+/// axiom, then `ax_*` + `rewrite_at` for each nested redex.  Returns the
+/// expansion, the instance `pred x`, and the normal form.
+fn normalize_predicate(
+    kernel: &mut Kernel,
+    pred: TermId,
+    arg: TermId,
+) -> Result<(Expansion, TermId, TermId), String> {
+    let instance = kernel.app(pred, &[arg]);
+    let mut expansion = Expansion { calls: Vec::new() };
+
+    let mut equation = if let Some((rule, args)) = as_redex(kernel, instance) {
+        let axiom = redex_axiom(kernel, rule, &args)?;
+        expansion.push(rule, axiom);
+        axiom
+    } else {
+        let refl = kernel
+            .ax_eq_refl(instance)
+            .map_err(|err| format!("ax_eq_refl: {err}"))?;
+        expansion.push("ax_eq_refl", refl);
+        refl
+    };
+
+    // The rewrite system has no fixed-point combinator, so it terminates for
+    // well-sorted terms; the limit only protects against a malformed term.
+    for _ in 0..10_000 {
+        let current = equation_rhs(kernel, &equation)?;
+        let Some((redex_path, rule, args)) = find_redex(kernel, current, &mut Vec::new()) else {
+            let normal = equation_rhs(kernel, &equation)?;
+            return Ok((expansion, instance, normal));
+        };
+        let axiom = redex_axiom(kernel, rule, &args)?;
+        expansion.push(rule, axiom);
+
+        let mut path = Vec::with_capacity(redex_path.len() + 1);
+        path.push(1); // the right-hand side of the equation
+        path.extend(redex_path);
+        equation = kernel
+            .rewrite_at(&axiom, &equation, &path)
+            .map_err(|err| format!("rewrite_at: {err}"))?;
+        expansion.push("rewrite_at", equation);
+    }
+
+    Err("predicate normalization did not terminate".to_owned())
+}
+
+/// `unfold_pred(@thm, p, x)` replaces `p x` by its combinator normal form in
+/// `@thm`, producing a proof of the rewritten proposition.
+///
+/// The equation `p x = normal` is produced by repeated `ax_*` / `rewrite_at`
+/// steps; the final `rewrite` applies it to `@thm`.  All steps are primitive
+/// kernel calls.
+pub fn unfold_pred(
+    kernel: &mut Kernel,
+    target: &Thm,
+    pred: TermId,
+    arg: TermId,
+) -> Result<Expansion, String> {
+    let (mut expansion, _instance, _normal) = normalize_predicate(kernel, pred, arg)?;
+    let equation = expansion.result();
+    let result = kernel
+        .rewrite(&equation, target)
+        .map_err(|err| format!("rewrite: {err}"))?;
+    expansion.push("rewrite", result);
+    Ok(expansion)
+}
+
+/// `fold_pred(@thm, p, x)` replaces the combinator normal form of `p x` by
+/// `p x` in `@thm`, producing a proof of the rewritten proposition.
+pub fn fold_pred(
+    kernel: &mut Kernel,
+    target: &Thm,
+    pred: TermId,
+    arg: TermId,
+) -> Result<Expansion, String> {
+    let (mut expansion, instance, normal) = normalize_predicate(kernel, pred, arg)?;
+    let equation = expansion.result();
+    let sym = kernel
+        .ax_eq_sym(instance, normal)
+        .map_err(|err| format!("ax_eq_sym: {err}"))?;
+    expansion.push("ax_eq_sym", sym);
+    let reversed = kernel
+        .mp(&equation, &sym)
+        .map_err(|err| format!("mp: {err}"))?;
+    expansion.push("mp", reversed);
+    let result = kernel
+        .rewrite(&reversed, target)
+        .map_err(|err| format!("rewrite: {err}"))?;
+    expansion.push("rewrite", result);
+    Ok(expansion)
+}
+
 /// `rewrite_then_mp(@a_eq_b, @premise, @implication)` expands to
 /// `rewrite(@a_eq_b, @premise); mp(@rewritten, @implication)`.
 pub fn rewrite_then_mp(
@@ -189,6 +356,76 @@ mod tests {
         assert_eq!(m3.calls.len(), 2);
         assert_eq!(m3.calls[0].rule, "ax_I");
         assert_eq!(m3.result().prop(), expanded3.prop());
+    }
+
+    #[test]
+    fn unfold_pred_normalizes_a_point_free_predicate() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let p = k.zero_plus_pred();
+        let instance = k.app(p, &[x]);
+        let normal = {
+            let sum = k.app(c.plus, &[c.zero, x]);
+            k.app(c.eq, &[sum, x])
+        };
+
+        // The target is `p x = p x`; unfolding replaces the first occurrence
+        // (the left-hand side) by the normal form.
+        let refl = k.ax_eq_refl(instance).expect("p x = p x");
+        let expansion = unfold_pred(&mut k, &refl, p, x).expect("unfold_pred");
+        assert_eq!(expansion.result().prop(), k.app(c.eq, &[normal, instance]));
+
+        // On an open derivation whose proposition is exactly `p x`, the
+        // result is the normal form.
+        let open = k.assume(instance).expect("assume p x");
+        let expansion = unfold_pred(&mut k, &open, p, x).expect("unfold_pred on open");
+        assert_eq!(expansion.result().prop(), normal);
+        assert_eq!(
+            k.hypotheses(&expansion.result()).expect("hypotheses"),
+            &[instance][..]
+        );
+    }
+
+    #[test]
+    fn fold_pred_folds_the_normal_form_back() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let p = k.zero_plus_pred();
+        let instance = k.app(p, &[x]);
+        let normal = {
+            let sum = k.app(c.plus, &[c.zero, x]);
+            k.app(c.eq, &[sum, x])
+        };
+
+        let refl = k.ax_eq_refl(normal).expect("normal = normal");
+        let expansion = fold_pred(&mut k, &refl, p, x).expect("fold_pred");
+        assert_eq!(expansion.result().prop(), k.app(c.eq, &[instance, normal]));
+
+        let open = k.assume(normal).expect("assume normal");
+        let expansion = fold_pred(&mut k, &open, p, x).expect("fold_pred on open");
+        assert_eq!(expansion.result().prop(), instance);
+    }
+
+    #[test]
+    fn unfold_pred_handles_c_and_i_redexes() {
+        // The base `P0 0` chain of the plus-zero axiom needs Φ, C and I.
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let p0 = k.plus_zero_pred();
+        let instance = k.app(p0, &[c.zero]);
+
+        let natp0 = k.app(c.natp, &[c.zero]);
+        let zero_plus_zero = {
+            let sum = k.app(c.plus, &[c.zero, c.zero]);
+            k.app(c.eq, &[sum, c.zero])
+        };
+        let normal = k.app(c.imp, &[natp0, zero_plus_zero]);
+
+        let refl = k.ax_eq_refl(instance).expect("P0 0 = P0 0");
+        let expansion = unfold_pred(&mut k, &refl, p0, c.zero).expect("unfold_pred");
+        assert_eq!(expansion.result().prop(), k.app(c.eq, &[normal, instance]));
     }
 
     #[test]

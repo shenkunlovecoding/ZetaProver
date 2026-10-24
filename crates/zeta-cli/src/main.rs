@@ -252,6 +252,13 @@ fn print_rules() {
     println!("  step = deduct(@proof, $natp_x)      # ⊢ natp x → P");
     println!("  goal = nat_ind($p, @base, @step)    # macro: ax_nat_ind + mp + mp");
     println!("The final derivation must be closed (Γ = ∅).");
+    println!();
+    println!("Lambdas are bracket-abstracted; predicate folds are proof-producing macros.");
+    println!("  term p = λn. ((0 n +) n =)          # ⟹ (= (0 +) I Φ)");
+    println!("  eq00 = ...                          # ⊢ 0 + 0 = 0");
+    println!("  base = fold_pred(@eq00, $p, 0)      # ⊢ p 0");
+    println!("  h = assume((x $p))");
+    println!("  u = unfold_pred(@h, $p, x)          # ⊢ 0 + x = x");
 }
 
 // ---------------------------------------------------------------------------

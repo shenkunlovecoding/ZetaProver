@@ -97,6 +97,8 @@ fn rules_lists_the_action_space() {
         "unfold_i",
         "rewrite_then_mp",
         "nat_ind",
+        "unfold_pred",
+        "fold_pred",
         "ax_plus_0",
         "ax_plus_succ",
         "ax_Phi",
@@ -136,6 +138,16 @@ fn checks_the_universal_zero_plus_induction() {
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("52 steps"), "{stdout}");
+    assert!(stdout.contains("∀n. (natp(n) → ((0 + n) = n))"), "{stdout}");
+    assert!(stdout.contains("((→ natp (= (0 +) I Φ) Φ) ∀)"), "{stdout}");
+}
+
+#[test]
+fn checks_the_lambda_and_macro_version() {
+    let output = run(&["check", &example("zero_plus_universal_short.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("47 steps"), "{stdout}");
     assert!(stdout.contains("∀n. (natp(n) → ((0 + n) = n))"), "{stdout}");
     assert!(stdout.contains("((→ natp (= (0 +) I Φ) Φ) ∀)"), "{stdout}");
 }
