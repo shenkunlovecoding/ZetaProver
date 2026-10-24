@@ -97,6 +97,29 @@ cargo run -q -- rules
   rpn: ((→ natp (= (0 +) I Φ) Φ) ∀)
 ```
 
+## 提交纪律：每个里程碑自动提交
+
+里程碑完成须同时满足：
+
+1. 目标定理有可执行的 `.zp` 示例并检查通过；
+2. 相关 kernel / script / CLI 测试通过；
+3. `docs/trust.md`、`docs/design.md`、`SPEC.md`、`GOAL.md`、`README.md`
+   与实现一致；
+4. `cargo test` 通过，必要时 `cargo clippy --all-targets` clean。
+
+满足后，**必须在本次工作中自动执行 `git commit`，不要等待用户再次提醒**。
+
+具体要求：
+
+- 提交前用 `git status --short` 检查，确认没有把 `target/`、临时文件、
+  日志或未完成的实验带进提交；
+- 一个里程碑对应一个 commit；提交信息写清目标定理与新增规则；
+- 同一里程碑内的多个中间修复可以合并进该 commit，不做无意义拆分；
+- 若仓库未初始化 git，或缺少 `user.name` / `user.email`，先做仓库局部
+  配置再提交；
+- 提交后报告 commit hash、分支和 `git status` 结果；
+- 若验证失败或文档未同步，不得用“里程碑提交”掩盖，先修复再提交。
+
 ## 新增规则 / 公理时的检查清单
 
 1. 在 `zeta-core` 实现并做 sort check；失败必须回滚 sort bindings。
@@ -107,7 +130,8 @@ cargo run -q -- rules
 5. 增加 kernel 级测试、script 级测试、CLI/rules 测试。
 6. 若改变 `Thm` / trust boundary / 证明格式，同步更新
    `docs/trust.md`、`docs/design.md`、`SPEC.md`、`GOAL.md`、`README.md`。
-7. 里程碑完成时更新 `Cargo.toml` 版本与本文件的状态段。
+7. 里程碑完成时更新 `Cargo.toml` 版本与本文件的状态段，并按上面的
+   “提交纪律”自动执行 `git commit`。
 
 ## 当前限制与下一步
 
