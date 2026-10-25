@@ -146,6 +146,15 @@ fn checks_the_universal_zero_plus_induction() {
 }
 
 #[test]
+fn checks_imported_lemma_example() {
+    let output = run(&["check", &example("imported_zero.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(0 (0 0 +) =)"), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"import/mp\""), "{stdout}");
+}
+
+#[test]
 fn checks_the_lambda_and_macro_version() {
     let output = run(&["check", &example("zero_plus_universal_short.zp")]);
     assert!(output.status.success(), "{output:?}");

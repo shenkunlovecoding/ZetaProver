@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.6.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.7.0 (implemented)**.
 
-Milestone status at v0.6.0:
+Milestone status at v0.7.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -14,7 +14,7 @@ Milestone status at v0.6.0:
 | False / defined negation / ex falso | implemented | `examples/not_false.zp`, `examples/double_negation_intro.zp` |
 | deduction / implication introduction | implemented with explicit hypothesis sets | §8, `docs/design.md` |
 
-The v0.6.0 implementation covers the trusted core, the sort gate, universal
+The v0.7.0 implementation covers the trusted core, the sort gate, universal
 generalization, Hilbert deduction, all three milestones, λ/bracket abstraction
 and the `unfold_pred` / `fold_pred` derived macros, plus primitive falsity and
 defined negation.
@@ -228,6 +228,16 @@ check ($P ∀)
 The current script language supports:
 
 ```text
+import NAME = "relative/path.zp"
+```
+
+An import replays the referenced script in the same kernel, requires a closed
+final derivation, binds its theorem under `@NAME`, and prefixes its primitive
+trace as `NAME::...`. Paths are resolved relative to the importing file; nested
+imports are capped at 32 levels.
+
+
+```text
 term NAME = TERM
 NAME = RULE(...)
 check TERM
@@ -380,7 +390,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.6.0; the texts below state the results
+All three milestones are checked at v0.7.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`

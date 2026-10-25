@@ -22,12 +22,24 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 use zeta_core::{Kernel, TermId, Thm};
 
 use crate::macros;
 use crate::rules::{axiom_arity, is_known_rule, rule_arity};
 use crate::term_text::{self, TermExpr};
+
+/// A checked theorem-script import (`import NAME = "path.zp"`).
+#[derive(Debug, Clone)]
+pub struct ImportDef {
+    /// Name bound to the imported closed theorem.
+    pub name: String,
+    /// Source path, resolved relative to the current process directory.
+    pub path: String,
+    /// One-based source line.
+    pub line: usize,
+}
 
 /// A named term definition (`term NAME = ...`).
 #[derive(Debug, Clone)]
@@ -155,6 +167,8 @@ pub struct Check {
 /// A parsed proof script.
 #[derive(Debug, Clone, Default)]
 pub struct Script {
+    /// Imported closed theorem scripts, in source order.
+    pub imports: Vec<ImportDef>,
     /// Term definitions, in source order.
     pub terms: Vec<TermDef>,
     /// Proof steps, in source order.
@@ -195,6 +209,16 @@ pub fn parse_script(source: &str) -> Result<Script, ParseError> {
 
         let (first, rest) = split_first_word(line);
         match first {
+            "import" => {
+                let import = parse_import_def(rest, line_no)?;
+                if !step_names.insert(import.name.clone()) {
+                    return Err(ParseError {
+                        line: line_no,
+                        message: format!("duplicate imported theorem name `{}`", import.name),
+                    });
+                }
+                script.imports.push(import);
+            }
             "term" => {
                 let def = parse_term_def(rest, line_no)?;
                 if !term_names.insert(def.name.clone()) {
@@ -253,6 +277,41 @@ fn split_first_word(line: &str) -> (&str, &str) {
         Some(index) => (&line[..index], line[index..].trim_start()),
         None => (line, ""),
     }
+}
+
+fn parse_import_def(rest: &str, line: usize) -> Result<ImportDef, ParseError> {
+    let Some(eq_index) = find_top_level_eq(rest) else {
+        return Err(ParseError {
+            line,
+            message: "expected `import NAME = \"path.zp\"`".to_owned(),
+        });
+    };
+    let name = rest[..eq_index].trim();
+    if !is_identifier(name) {
+        return Err(ParseError {
+            line,
+            message: format!("invalid import name `{name}`"),
+        });
+    }
+    let path = rest[eq_index + 1..].trim();
+    if path.len() < 2 || !path.starts_with('"') || !path.ends_with('"') {
+        return Err(ParseError {
+            line,
+            message: "import path must be a quoted string".to_owned(),
+        });
+    }
+    let path = &path[1..path.len() - 1];
+    if path.is_empty() || path.contains('\0') {
+        return Err(ParseError {
+            line,
+            message: "import path cannot be empty".to_owned(),
+        });
+    }
+    Ok(ImportDef {
+        name: name.to_owned(),
+        path: path.to_owned(),
+        line,
+    })
 }
 
 fn parse_term_def(rest: &str, line: usize) -> Result<TermDef, ParseError> {
@@ -718,6 +777,35 @@ impl std::error::Error for ExecError {}
 
 /// Executes a script against a kernel, stopping at the first rejected step.
 pub fn execute(script: &Script, kernel: &mut Kernel) -> Result<Execution, ExecError> {
+    let base = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    execute_with_base(script, kernel, &base)
+}
+
+/// Executes a script while resolving imports relative to `base_dir`.
+pub fn execute_with_base(
+    script: &Script,
+    kernel: &mut Kernel,
+    base_dir: &Path,
+) -> Result<Execution, ExecError> {
+    execute_at_depth(script, kernel, base_dir, 0)
+}
+
+const MAX_IMPORT_DEPTH: usize = 32;
+
+fn execute_at_depth(
+    script: &Script,
+    kernel: &mut Kernel,
+    base_dir: &Path,
+    depth: usize,
+) -> Result<Execution, ExecError> {
+    if depth > MAX_IMPORT_DEPTH {
+        return Err(ExecError {
+            line: 1,
+            step: None,
+            message: format!("import nesting exceeds {MAX_IMPORT_DEPTH} levels"),
+            completed: 0,
+        });
+    }
     let mut term_env: HashMap<String, TermId> = HashMap::new();
     for def in &script.terms {
         let term =
@@ -731,8 +819,45 @@ pub fn execute(script: &Script, kernel: &mut Kernel) -> Result<Execution, ExecEr
     }
 
     let mut thm_env: HashMap<String, Thm> = HashMap::new();
-    let mut executed = Vec::with_capacity(script.steps.len());
-    let mut last_thm: Option<Thm> = None;
+    let mut executed = Vec::with_capacity(script.imports.len() + script.steps.len());
+    for import in &script.imports {
+        let import_path = base_dir.join(&import.path);
+        let source = std::fs::read_to_string(&import_path).map_err(|err| ExecError {
+            line: import.line,
+            step: Some(format!("import {}", import.name)),
+            message: format!("cannot read imported proof `{}`: {err}", import.path),
+            completed: executed.len(),
+        })?;
+        let imported = parse_script(&source).map_err(|err| ExecError {
+            line: import.line,
+            step: Some(format!("import {}", import.name)),
+            message: format!("cannot parse imported proof `{}`: {err}", import.path),
+            completed: executed.len(),
+        })?;
+        let imported_base = import_path.parent().unwrap_or(base_dir);
+        let imported_execution = execute_at_depth(&imported, kernel, imported_base, depth + 1)
+            .map_err(|err| ExecError {
+                line: import.line,
+                step: Some(format!("import {}", import.name)),
+                message: format!("imported proof `{}` failed: {err}", import.path),
+                completed: executed.len(),
+            })?;
+        for step in &imported_execution.steps {
+            executed.push(ExecutedStep {
+                name: format!("{}::{}", import.name, step.name),
+                rule: format!("import/{}", step.rule),
+                prop: step.prop,
+                hypotheses: step.hypotheses.clone(),
+                line: import.line,
+            });
+        }
+        let imported_conclusion = imported_execution.conclusion;
+        thm_env.insert(import.name.clone(), imported_conclusion);
+    }
+    let mut last_thm: Option<Thm> = script
+        .imports
+        .last()
+        .and_then(|import| thm_env.get(&import.name).copied());
 
     for step in &script.steps {
         let parts =

@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.6.0 prototype.
+and what is explicitly **not** claimed by the v0.7.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.6.0 |
+| prototype hole | v0.7.0 |
 |----------------|------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -271,6 +271,18 @@ the dependency on assumptions machine-visible.  The script executor applies the
 same closure condition to the final step, so a `.zp` proof cannot report an
 open derivation as a theorem.
 
+### Checked lemma imports
+
+`import NAME = "path.zp"` is an executor convenience, not a trusted rule. The
+executor parses the referenced source and invokes the same primitive executor
+with the same `Kernel`; therefore sort checks, kernel ownership, hypothesis
+union and final closure are replayed. Only a closed imported `Thm` is inserted
+into the caller's theorem environment. Imported trace entries are retained with
+an `import/` prefix, so omission or substitution cannot hide a proof step from
+JSON/verbose audit output. Relative nested paths and a 32-level cap are parser /
+executor resource policy, not logical assumptions. No `Thm` fields cross a file
+boundary.
+
 ### Polymorphic S
 
 `S : (A → B → C) → (A → B) → A → C` denotes the function
@@ -355,7 +367,9 @@ different (or rejected) proof, not an unsound theorem.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.6.0 does not do so.
+  in parallel, but v0.7.0 does not do so.
+* **Imports are source replay, not a portable theorem binary.** Paths must be
+  available to the checker and imports run sequentially in one kernel.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
   repeated proof steps are not yet factored into lemmas.
 

@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.6.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.7.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -318,7 +318,24 @@ result = forall_intro($p, x, @instance)
 check ($p ∀)
 ```
 
-Run `cargo run -q -- check examples/double_reflexivity.zp --json` to see the
+Run `cargo run -q -- check examples/double_reflexivity.zp --json`
+
+### Checked lemma imports
+
+A proof can replay another `.zp` file in the same kernel with:
+
+```text
+import zero = "plus_0_0.zp"
+sym = ax_eq_sym((0 0 +), 0)
+result = mp(@zero, @sym)
+```
+
+Imports are untrusted file orchestration only: the imported script is parsed and
+executed again, every primitive step is checked, its final derivation must be
+closed, and only that checked `Thm` is bound in the importing script. Nested
+imports resolve relative to their containing file and are bounded to 32 levels.
+The imported primitive trace is included in `--verbose` and `--json` output.
+See [examples/imported_zero.zp](examples/imported_zero.zp). to see the
 primitive `ax_S` / `ax_I` / `ax_Phi` expansion. `λn. n + n` now elaborates to
 `S + I`, while existing compact M3 terms and its 47-step trace are preserved.
 
@@ -609,7 +626,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.6.0 checker replays them sequentially.
+   possible, but the v0.7.0 checker replays them sequentially.
 
 ---
 
@@ -636,15 +653,14 @@ ZetaProver is designed around a finite action space and immediate local feedback
 
 ### Current expressive limits
 
-The v0.6.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.7.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, discharge explicit hypotheses, run genuine induction
 proofs, and elaborate `λx. body` into point-free combinators.  It cannot yet:
 
 * **eliminate double negation classically** — `¬P` is `P → False`, and no
   excluded-middle or double-negation-elimination axiom is supplied;
-* **import lemmas / reuse a theorem library** — `zero_plus_zero` is still
-  re-proved inline in the short M3 script;
+
 * **provide a large arithmetic library** — M3 proves one induction theorem;
   associativity, commutativity and distributivity are future work;
 * **compress repeated sub-derivations** — GVN/lemma extraction is planned.
@@ -672,7 +688,7 @@ notes.md               design notes
 Near term:
 
 1. Peano successor separation: nonzero and injectivity.
-2. More readable general function display and reusable abstraction tooling.
+2. Checked theorem-library organization and source aliases.
 3. Lemma import / a theorem library (`zero_plus_zero`, `zero_plus_succ`, …).
 4. More Peano arithmetic: associativity, commutativity, distributivity and a
    reusable induction lemma library.

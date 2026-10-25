@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.6.0**:
+Status at **v0.7.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -346,7 +346,7 @@ induction, including the expanded rule names and propositions.  The lambda +
 macro M3 example uses `unfold_pred` / `fold_pred`; §7.1 describes the
 proof-producing normalizer.
 
-## 7.1 Bracket abstraction and predicate normalizers (v0.6.0)
+## 7.1 Bracket abstraction and predicate normalizers (v0.7.0)
 
 ### Lambda surface syntax
 
@@ -466,7 +466,21 @@ ex-falso instance. Script tests compare negation with its explicit implication
 trace and exercise lambda predicates, first-class negation and aliases through
 `fold_pred` / `unfold_pred`.
 
-## 7.3 Deep structural display
+## 7.3 Checked lemma imports
+
+The script layer accepts `import NAME = "path.zp"`. This is not a serialized
+`Thm` interchange format: the untrusted executor reads and parses the file,
+then replays every declaration and primitive rule against the caller's existing
+`Kernel`. The imported script's final derivation must be closed. Its `Thm` is
+then the sole value bound to `@NAME`; imported steps are copied into the parent
+trace with `NAME::` names and `import/` rule prefixes for auditability.
+
+Resolution is relative to the containing file's directory, so nested theorem
+files are relocatable as a tree. A 32-level recursion cap prevents cycles or
+malicious nesting from exhausting the host stack. The kernel's `Thm` remains
+opaque and kernel-tagged; no theorem fields are deserialized or fabricated.
+
+## 7.4 Deep structural display
 
 Before building a recursive display view, an explicit stack checks depth and
 node count. Inputs exceeding depth 128 or 20,000 visited nodes use an iterative

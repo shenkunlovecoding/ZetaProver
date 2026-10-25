@@ -30,7 +30,7 @@ pub use rules::{
     InferenceInfo, MacroInfo, RuleKind, AXIOMS, INFERENCE_RULES, MACROS,
 };
 pub use script::{
-    execute, parse_script, Call, Check, ExecError, ExecutedStep, Execution, ParseError, Script,
-    Step, TermDef,
+    execute, execute_with_base, parse_script, Call, Check, ExecError, ExecutedStep, Execution,
+    ImportDef, ParseError, Script, Step, TermDef,
 };
 pub use term_text::{intern, parse_term, TermExpr, TermParseError};

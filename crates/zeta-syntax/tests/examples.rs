@@ -1,7 +1,9 @@
 //! End-to-end tests for the bundled example proof scripts.
 
+use std::path::Path;
 use zeta_core::Kernel;
-use zeta_syntax::{execute, parse_script, Execution};
+
+use zeta_syntax::{execute, execute_with_base, parse_script, Execution};
 
 const PLUS_0_0: &str = include_str!("../../../examples/plus_0_0.zp");
 const ONE_PLUS_0: &str = include_str!("../../../examples/one_plus_0.zp");
@@ -12,11 +14,17 @@ const PLUS_ZERO_UNIVERSAL_PRIMITIVE: &str =
 const ZERO_PLUS_UNIVERSAL: &str = include_str!("../../../examples/zero_plus_universal.zp");
 const ZERO_PLUS_UNIVERSAL_SHORT: &str =
     include_str!("../../../examples/zero_plus_universal_short.zp");
+const IMPORTED_ZERO: &str = include_str!("../../../examples/imported_zero.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
     let mut kernel = Kernel::new();
-    let execution = execute(&script, &mut kernel).expect("script checks");
+    let execution = if source.contains("import ") {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        execute_with_base(&script, &mut kernel, &base).expect("script checks")
+    } else {
+        execute(&script, &mut kernel).expect("script checks")
+    };
     (kernel, execution)
 }
 
@@ -675,4 +683,54 @@ r = deduct(@u, (x natp))
     assert_eq!(e.steps[e.steps.len() - 2].hypotheses.len(), 1);
     assert!(e.conclusion.is_closed());
     assert_eq!(k.rpn(e.conclusion.prop()), "((x natp) (x natp) →)");
+}
+
+#[test]
+fn imports_replay_a_closed_script_in_the_same_kernel() {
+    let (kernel, execution) = run(IMPORTED_ZERO);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(0 (0 0 +) =)");
+    assert!(execution.steps.iter().any(|s| s.name == "zero::goal"));
+    assert!(execution.steps.iter().any(|s| s.rule == "import/mp"));
+    assert_eq!(execution.steps.len(), 15);
+}
+
+#[test]
+fn imports_reject_open_and_missing_proofs() {
+    let open = "import bad = \"../../examples/open_import.zp\"\nresult = ax_eq_refl(0)";
+    std::fs::write("../../examples/open_import.zp", "h = assume((0 natp))\n")
+        .expect("write fixture");
+    let result = execute(&parse_script(open).unwrap(), &mut Kernel::new());
+    std::fs::remove_file("../../examples/open_import.zp").expect("remove fixture");
+    assert!(result.unwrap_err().message.contains("not closed"));
+
+    let missing = parse_script("import missing = \"examples/no_such_file.zp\"").unwrap();
+    let result = execute(&missing, &mut Kernel::new());
+    assert!(result
+        .unwrap_err()
+        .message
+        .contains("cannot read imported proof"));
+}
+
+#[test]
+fn import_depth_is_bounded() {
+    let fixture = (0..34)
+        .map(|i| format!("import p{i} = \"import_depth_{}.zp\"\n", i + 1))
+        .collect::<String>();
+    for i in 0..34 {
+        let source = if i == 33 {
+            "p = ax_eq_refl(0)\n".to_owned()
+        } else {
+            fixture.lines().nth(i).unwrap().to_owned()
+        };
+        std::fs::write(format!("../../examples/import_depth_{i}.zp"), source).unwrap();
+    }
+    let result = execute(
+        &parse_script("import p = \"../../examples/import_depth_0.zp\"").unwrap(),
+        &mut Kernel::new(),
+    );
+    for i in 0..34 {
+        std::fs::remove_file(format!("../../examples/import_depth_{i}.zp")).unwrap();
+    }
+    assert!(result.unwrap_err().message.contains("nesting exceeds"));
 }

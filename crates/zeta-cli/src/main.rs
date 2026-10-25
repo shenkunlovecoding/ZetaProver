@@ -8,11 +8,12 @@
 
 use std::fs;
 use std::io::{self, Read};
+use std::path::Path;
 use std::process;
 
 use zeta_core::Kernel;
 use zeta_syntax::rules::{AXIOMS, INFERENCE_RULES, MACROS};
-use zeta_syntax::{execute, parse_script, pretty};
+use zeta_syntax::{execute_with_base, parse_script, pretty};
 
 const USAGE: &str = "\
 ZetaProver — a flat, point-free theorem prover for AI
@@ -127,7 +128,8 @@ fn check(file: &str, verbose: bool, json: bool) -> i32 {
 
     let started = std::time::Instant::now();
     let mut kernel = Kernel::new();
-    let execution = match execute(&script, &mut kernel) {
+    let base = Path::new(file).parent().unwrap_or_else(|| Path::new("."));
+    let execution = match execute_with_base(&script, &mut kernel, base) {
         Ok(execution) => execution,
         Err(err) => {
             if json {

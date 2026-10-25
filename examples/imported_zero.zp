@@ -1,0 +1,5 @@
+# Replays the imported script in this process's Kernel, then reuses its theorem.
+import zero = "plus_0_0.zp"
+sym = ax_eq_sym((0 0 +), 0)
+result = mp(@zero, @sym)
+check (0 (0 0 +) =)

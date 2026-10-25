@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.6.0`（Cargo workspace version）。
+- 版本：`v0.7.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -52,7 +52,9 @@ Lean / Gentzen 风格：
   `(P False →)`，bare `¬` 为 `(→ False C)`；矛盾与否定引入复用 `mp` / `deduct`。
 - v0.6.0：多态 `S` + `ax_S`；支持 Nat/Prop/函数层复制和嵌套 λ；应用头通过
   `atom_term` 保留身份，Φ 优化只用于已推断出的 Nat→Prop；深层 display 迭代输出。
-- 当前验证状态（v0.6.0）：默认栈 `cargo test` 138 passed，0 failed（含 doctest）；
+- v0.7.0：`import NAME = "path.zp"` 在同一 Kernel 中重放并检查外部脚本；
+  导入 theorem 必须 closed，trace 以 `NAME::` / `import/` 保留审计信息，嵌套上限 32。
+- 当前验证状态（v0.7.0）：默认栈 `cargo test` 142 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -173,8 +175,7 @@ cargo run -q -- rules
   其他 parser/kernel/normalizer 的全局资源上限尚未保证；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，
   这是保守行为；
-- 没有 lemma import / 定理库，`zero_plus_universal_short.zp` 仍内联重证
-  `0 + 0 = 0`；
+- 目前只有 source replay import，还没有索引化 theorem library / 参数化别名；
 - 算术库很小，只有 M3 一个归纳定理；
 - `rewrite` 只替换第一个 root-first、left-to-right occurrence；
 - 顺序检查，没有并行；没有 proof compression / GVN。
@@ -183,7 +184,7 @@ cargo run -q -- rules
 
 1. Peano 后继非零与单射公理／引理；
 2. 通用函数项 display 与抽象工具易用性；
-3. lemma import / 定理库，复用 `zero_plus_zero`、`zero_plus_succ`；
+3. theorem library 组织与参数化 lemma 复用；
 4. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用；
 5. proof compression / GVN；
 6. 依赖 DAG 的并行检查；

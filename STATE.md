@@ -5,7 +5,7 @@ full bracket abstraction, checked lemma imports, and a reusable arithmetic libra
 Acceptance: executable closed proofs, primitive checked traces, synchronized trust
 and language documentation, and committed verified milestones.
 
-Stable anchor: v0.6.0 S abstraction milestone, based on 34419cc on main.
+Stable anchor: v0.7.0 checked lemma import milestone, based on 7f835e1 on main.
 - Added polymorphic `S` / `ax_S(f,g,x) : S f g x = f x (g x)` with transactional
   sort checking and reserved-constant freshness protection.
 - Bracket abstraction now uses S for general variable duplication and guarded Φ
@@ -14,14 +14,18 @@ Stable anchor: v0.6.0 S abstraction milestone, based on 34419cc on main.
 - Added `examples/double_reflexivity.zp`: `∀n. n + n = n + n` in 3 source steps.
 - Deep display checks depth/node budgets iteratively and falls back to iterative
   structural rendering; 2,000-level term and quantified variant pass default stack.
-- Local validation: `cargo test` passed 138 tests including doctest; `cargo clippy
+- Local validation: `cargo test` passed 142 tests including doctest; `cargo clippy
   --all-targets` passed. Targeted S trace comparison also passed.
-- README, SPEC, GOAL, design, trust and AGENTS synchronized for v0.6.0.
+- Added `import NAME = "path.zp"`; imported scripts replay in the same Kernel,
+  require closed conclusions, and retain prefixed primitive traces.
+- `examples/imported_zero.zp` reuses `plus_0_0.zp`; nested paths are relative to
+  each containing file and capped at 32 levels.
+- README, SPEC, GOAL, design, trust and AGENTS synchronized for v0.7.0.
 
 Validation channel: local only. Reuse the evidence above while executable inputs
 remain unchanged; documentation/version changes do not need repetition.
 
-Next continuation: add checked same-kernel lemma imports, then successor nonzero
-and injectivity axioms/lemmas, followed by a reusable Peano arithmetic library.
+Next continuation: organize a theorem library and parameterized aliases, then add
+successor nonzero/injectivity axioms and a reusable Peano arithmetic library.
 Imports must replay/check in the owning kernel; never deserialize Thm. The overall
 goal remains active and must not be marked complete yet.

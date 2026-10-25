@@ -2,7 +2,7 @@
 
 ## Current Objective
 
-**Current version: v0.6.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.7.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  This phase adds the
 three ingredients the induction proof needs:
 
@@ -27,7 +27,7 @@ negation `(P ¬) = (P False →)`. Checked examples prove `¬False` in 2 steps a
 `mp` and `deduct`, preserving the explicit hypothesis discipline. Classical
 double-negation elimination is not provided.
 
-v0.6.0 adds polymorphic S abstraction, including Nat/Prop/function duplication
+v0.7.0 adds polymorphic S abstraction, including Nat/Prop/function duplication
 and nested binders. `examples/double_reflexivity.zp` proves
 `∀n. n + n = n + n` in three source proof steps. S prefix normalization is
 compared step-for-step with primitive calls, including hypothesis sets. The
@@ -35,7 +35,11 @@ existing M3 proof keeps its compact representation and 47-step trace. Deep
 structural display now uses an explicit stack and passes its 2,000-level
 regression at the default thread-stack size.
 
-The overall usability objective remains open: checked lemma imports,
+v0.7.0 adds checked same-kernel lemma imports with audited primitive traces and
+relative nested paths. `examples/imported_zero.zp` reuses the checked `0 + 0 = 0`
+theorem from another script instead of rebuilding it.
+
+The overall usability objective remains open:
 successor separation axioms, and reusable
 Peano arithmetic lemmas (including associativity and commutativity).
 
@@ -284,7 +288,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.6.0)
+## Status (v0.7.0)
 
 All Definition-of-Done items above are met:
 
