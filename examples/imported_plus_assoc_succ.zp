@@ -1,0 +1,15 @@
+# Reuse the checked associativity successor component from the library.
+import assocs = "plus_assoc_succ.zp"
+a = assume((a natp))
+b = assume((b natp))
+c = assume((c natp))
+ih = assume((((a b +) c +) (a (b c +) +) =))
+with_ih = mp(@ih, @assocs)
+with_a = mp(@a, @with_ih)
+with_b = mp(@b, @with_a)
+with_c = mp(@c, @with_b)
+close_c = deduct(@with_c, (c natp))
+close_b = deduct(@close_c, (b natp))
+close_a = deduct(@close_b, (a natp))
+result = deduct(@close_a, (((a b +) c +) (a (b c +) +) =))
+check ((((a b +) c +) (a (b c +) +) =) ((a natp) ((b natp) ((c natp) (((a b +) (c succ) +) (a (b (c succ) +) +) =) →) →) →) →)

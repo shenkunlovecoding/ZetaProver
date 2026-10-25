@@ -160,6 +160,18 @@ fn checks_imported_plus_assoc_zero_composition() {
 }
 
 #[test]
+fn checks_imported_plus_assoc_succ_composition() {
+    let output = run(&["check", &example("imported_plus_assoc_succ.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("\"rule\": \"import/ax_plus_succ\""),
+        "{stdout}"
+    );
+    assert!(stdout.contains("assocs::closed"), "{stdout}");
+}
+
+#[test]
 fn checks_plus_assoc_succ_component() {
     let output = run(&["check", &example("plus_assoc_succ.zp"), "--json"]);
     assert!(output.status.success(), "{output:?}");
