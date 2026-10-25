@@ -1,0 +1,16 @@
+# Unified arithmetic-library entrypoint for associativity components.
+import base = "plus_assoc_zero.zp"
+import succ = "plus_assoc_succ.zp"
+a = assume((a natp))
+b = assume((b natp))
+c = assume((c natp))
+ih = assume((((a b +) c +) (a (b c +) +) =))
+step_ih = mp(@ih, @succ)
+step_a = mp(@a, @step_ih)
+step_b = mp(@b, @step_a)
+step_c = mp(@c, @step_b)
+close_c = deduct(@step_c, (c natp))
+close_b = deduct(@close_c, (b natp))
+close_a = deduct(@close_b, (a natp))
+result = deduct(@close_a, (((a b +) c +) (a (b c +) +) =))
+check ((((a b +) c +) (a (b c +) +) =) ((a natp) ((b natp) ((c natp) (((a b +) (c succ) +) (a (b (c succ) +) +) =) →) →) →) →)
