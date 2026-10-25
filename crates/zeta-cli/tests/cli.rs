@@ -100,6 +100,7 @@ fn rules_lists_the_action_space() {
         "nat_ind",
         "unfold_pred",
         "fold_pred",
+        "ax_false_elim",
         "ax_plus_0",
         "ax_plus_succ",
         "ax_Phi",
@@ -255,4 +256,17 @@ fn reads_a_script_from_stdin() {
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("13 steps"), "{stdout}");
+}
+
+#[test]
+fn checks_negation_examples_and_json_hypotheses() {
+    let output = run(&["check", &example("not_false.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("¬False"));
+    let output = run(&["check", &example("double_negation_intro.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"step_count\": 5"), "{stdout}");
+    assert!(stdout.contains("\"hypotheses\""), "{stdout}");
+    assert!(stdout.contains("False"), "{stdout}");
 }

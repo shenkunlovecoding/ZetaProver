@@ -1,0 +1,4 @@
+# ¬False, by discharging the only assumption.
+h = assume(False)
+result = deduct(@h, False)
+check (False ¬)

@@ -144,6 +144,9 @@ fn render(value: &View, budget: &mut Budget) -> String {
                 render(&args[0], budget),
                 render(&args[1], budget)
             ),
+            ("→", 2) if matches!(&args[1], View::Atom(name) if name == "False") => {
+                format!("¬{}", render(&args[0], budget))
+            }
             ("→", 2) => format!(
                 "({} → {})",
                 render(&args[0], budget),

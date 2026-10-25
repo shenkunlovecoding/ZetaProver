@@ -79,6 +79,8 @@ static NEXT_KERNEL_ID: AtomicU64 = AtomicU64::new(1);
 /// term by itself proves nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Consts {
+    /// `False`, the uninhabited proposition.
+    pub falsity: TermId,
     /// `0`
     pub zero: TermId,
     /// `succ`
@@ -164,7 +166,7 @@ pub struct Kernel {
     id: u64,
     arena: Arena,
     consts: Consts,
-    builtin_atoms: [AtomId; 12],
+    builtin_atoms: [AtomId; 13],
     sort: SortCtx,
     param_sorts: HashMap<AtomId, Ty>,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
@@ -183,6 +185,7 @@ impl Kernel {
     /// Creates an empty kernel with the standard vocabulary interned.
     pub fn new() -> Self {
         let mut arena = Arena::new();
+        let falsity = arena.atom("False");
         let zero = arena.atom("0");
         let succ = arena.atom("succ");
         let plus = arena.atom("+");
@@ -199,6 +202,7 @@ impl Kernel {
         let eq_head = arena.as_atom(eq).expect("`=` is atomic");
         let imp_head = arena.as_atom(imp).expect("`→` is atomic");
         let consts = Consts {
+            falsity,
             zero,
             succ,
             plus,
@@ -215,6 +219,7 @@ impl Kernel {
             imp_head,
         };
         let builtin_atoms = [
+            arena.as_atom(falsity).expect("atom"),
             arena.as_atom(zero).expect("atom"),
             arena.as_atom(succ).expect("atom"),
             arena.as_atom(plus).expect("atom"),
@@ -504,8 +509,11 @@ impl Kernel {
     /// persistent sort variable per kernel.
     fn atom_type(&mut self, atom: AtomId) -> Ty {
         // Order matches the construction of `builtin_atoms` in `new`.
-        let [zero, succ, plus, eq, imp, forall, natp, i, k, b, c, phi] = self.builtin_atoms;
-        if atom == zero {
+        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, phi] =
+            self.builtin_atoms;
+        if atom == falsity {
+            Ty::Prop
+        } else if atom == zero {
             Ty::Nat
         } else if atom == succ {
             Ty::arrow(Ty::Nat, Ty::Nat)
@@ -728,7 +736,7 @@ impl Kernel {
     ///
     /// 1. `param` is an atom,
     /// 2. `param` is not one of the reserved constants (`0`, `succ`, `+`, `=`,
-    ///    `→`, `∀`, `natp`, `I`, `K`, `B`, `C`, `Φ`),
+    ///    `→`, `∀`, `natp`, `I`, `K`, `B`, `C`, `Φ`, `False`),
     /// 3. `pred(param)` is exactly the theorem's proposition,
     /// 4. `param` does not occur in `pred` (the eigenvariable condition), and
     /// 5. `param` does not occur in any undischarged hypothesis of the
@@ -983,6 +991,12 @@ impl Kernel {
         let ac = self.eq_term(a, c);
         let inner = self.imp(bc, ac);
         let prop = self.imp(ab, inner);
+        self.make(prop)
+    }
+
+    /// `⊢ False → p` (ex falso). No theorem of `False` is introduced.
+    pub fn ax_false_elim(&mut self, p: TermId) -> Result<Thm, Error> {
+        let prop = self.imp(self.consts.falsity, p);
         self.make(prop)
     }
 

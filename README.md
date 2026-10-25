@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.4.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.5.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -95,6 +95,37 @@ Every `Thm` comes out of a kernel rule.  The full direct proofs are in
 [`crates/zeta-core/tests/induction.rs`](crates/zeta-core/tests/induction.rs).
 
 ---
+
+## False and negation
+
+`False` is a proposition; `(P ¬)` is surface syntax for `(P False →)`. Negation
+introduction and contradiction use the existing flat proof rules:
+
+```text
+term P = (0 natp)
+h = assume($P)
+not_p = assume(($P ¬))
+contradiction = mp(@h, @not_p)
+double_negation = deduct(@contradiction, ($P ¬))
+result = deduct(@double_negation, $P)
+check ($P (($P ¬) ¬) →)
+```
+
+This proves `P → ¬¬P` in five primitive steps. To derive a proposition Q from
+a contradiction, apply `ax_false_elim(Q)` with `mp`. Every open hypothesis is
+retained until explicitly discharged. Bare `¬` can also be composed with
+predicates and used in lambda bodies; the kernel only sees combinators and
+implication. No classical double-negation-elimination axiom is assumed.
+
+```console
+cargo run -q -- check examples/not_false.zp
+cargo run -q -- check examples/double_negation_intro.zp --json
+RUST_MIN_STACK=8388608 cargo test
+```
+
+The 8 MiB test-thread stack accommodates the existing 2,000-level recursive
+display test on the current local toolchain. A plain `cargo test` hit stack
+overflow there; bounded-depth display is still follow-up work.
 
 ## The calculus
 
@@ -561,7 +592,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.4.0 checker replays them sequentially.
+   possible, but the v0.5.0 checker replays them sequentially.
 
 ---
 
@@ -588,13 +619,13 @@ ZetaProver is designed around a finite action space and immediate local feedback
 
 ### Current expressive limits
 
-The v0.4.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.5.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, discharge explicit hypotheses, run genuine induction
 proofs, and elaborate `λx. body` into point-free combinators.  It cannot yet:
 
-* **state falsity or negation** — there is no `False`, `¬` or contradiction
-  rule;
+* **eliminate double negation classically** — `¬P` is `P → False`, and no
+  excluded-middle or double-negation-elimination axiom is supplied;
 * **duplicate a Nat-valued variable in bracket abstraction** — there is no `S`
   combinator, so `λn. n + n = n` is rejected by the sort gate; proposition-level
   duplication works;
@@ -626,7 +657,7 @@ notes.md               design notes
 
 Near term:
 
-1. Negation and primitive falsity.
+1. Peano successor separation: nonzero and injectivity.
 2. Complete bracket abstraction: add `S`, or explicitly delimit the supported
    fragment; also add a display layer that turns combinators back into binders.
 3. Lemma import / a theorem library (`zero_plus_zero`, `zero_plus_succ`, …).

@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.4.0`（Cargo workspace version）。
+- 版本：`v0.5.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -47,7 +47,9 @@ Lean / Gentzen 风格：
   - 脚本结尾强制 closed（`Γ = ∅`），否则 fail-stop；
   - `--verbose` 和 `--json` 输出每步的 hypotheses；
   - derived macro `nat_ind(p, @base, @step)`。
-- 当前验证状态（v0.4.0）：`cargo test` 122 passed，0 failed；
+- v0.5.0：`False : Prop`、`ax_false_elim(P) : False → P`；表面 `(P ¬)` 编译为
+  `(P False →)`，bare `¬` 为 `(→ False C)`；矛盾与否定引入复用 `mp` / `deduct`。
+- 当前验证状态（v0.5.0）：`RUST_MIN_STACK=8388608 cargo test` 129 passed，0 failed；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -163,7 +165,9 @@ cargo run -q -- rules
 
 已知限制：
 
-- 没有 negation / primitive falsity，无法陈述一致性或做反证；
+- 否定定义为 `P → False`；没有经典双重否定消去或排中律；
+- 2000 层 display 测试在默认线程栈上溢出；全套本地验证使用 8 MiB 栈，
+  后续应修复 display 的深度资源限制；
 - bracket abstraction 没有 `S`：`λn. n + n` 这类需要在 Nat 层复制变量的项
   仍会被 sort gate 拒绝；当前只支持在 Prop 层复制的谓词；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，
@@ -176,7 +180,7 @@ cargo run -q -- rules
 
 建议下一步（按优先级）：
 
-1. negation / `False` / 矛盾规则；
+1. Peano 后继非零与单射公理／引理；
 2. 完整 bracket abstraction：增加 `S` 或限制/扩展的组合子基；
 3. lemma import / 定理库，复用 `zero_plus_zero`、`zero_plus_succ`；
 4. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用；

@@ -2,7 +2,7 @@
 
 ## Current Objective
 
-**Current version: v0.4.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.5.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  This phase adds the
 three ingredients the induction proof needs:
 
@@ -20,6 +20,16 @@ v0.4.0 adds the tooling layer on top:
   between a point-free predicate and its combinator normal form;
 - `examples/zero_plus_universal_short.zp`, the lambda + macro version of M3
   (18 source steps / 47 primitive checked steps).
+
+v0.5.0 adds `False : Prop`, `ax_false_elim(P) : False → P`, and defined
+negation `(P ¬) = (P False →)`. Checked examples prove `¬False` in 2 steps and
+`P → ¬¬P` in 5 primitive steps. Contradiction and negation introduction reuse
+`mp` and `deduct`, preserving the explicit hypothesis discipline. Classical
+double-negation elimination is not provided.
+
+The overall usability objective remains open: complete Nat-valued bracket
+abstraction, checked lemma imports, successor separation axioms, and reusable
+Peano arithmetic lemmas (including associativity and commutativity).
 
 The project's core design remains unchanged:
 
@@ -248,7 +258,7 @@ calls and is tested against the hand-expanded proof.
 - RL training or beam search;
 - parallel proof checking;
 - aggressive proof compression;
-- negation or primitive falsity;
+- classical double-negation elimination or excluded middle;
 - additional combinators beyond `I`, `K`, `B`, `C`, `Φ`.
 
 ## Definition of Done
@@ -266,7 +276,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.4.0)
+## Status (v0.5.0)
 
 All Definition-of-Done items above are met:
 
@@ -284,7 +294,9 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (122 tests), `cargo clippy --all-targets` is clean, and
+5. `RUST_MIN_STACK=8388608 cargo test` passes (129 tests). The default stack
+   overflowed in the 2,000-level display test; this resource limitation is open.
+   `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /
    `examples/zero_plus_universal_short.zp` print
    `∀n. (natp(n) → ((0 + n) = n))`.
@@ -292,7 +304,7 @@ All Definition-of-Done items above are met:
    end in `examples/zero_plus_universal_short.zp`.  Regressions cover
    prefix redexes with extra spine arguments (`congr`), type-safe η, and
    same-named free atoms; the missing-`S` limitation is documented.
-7. The next extension points (negation/falsity, complete bracket abstraction
+7. The next extension points (Peano separation axioms, complete bracket abstraction
    with `S`, lemma import, a larger arithmetic library, proof compression) are
    separate roadmap items.
 

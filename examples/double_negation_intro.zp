@@ -1,0 +1,8 @@
+# P → ¬¬P, with P = natp 0. All steps are primitive kernel calls.
+term P = (0 natp)
+h = assume($P)
+not_p = assume(($P ¬))
+contradiction = mp(@h, @not_p)
+double_negation = deduct(@contradiction, ($P ¬))
+result = deduct(@double_negation, $P)
+check ($P (($P ¬) ¬) →)

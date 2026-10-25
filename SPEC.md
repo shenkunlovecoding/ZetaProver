@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.4.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.5.0 (implemented)**.
 
-Milestone status at v0.4.0:
+Milestone status at v0.5.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -11,12 +11,13 @@ Milestone status at v0.4.0:
 | M2 `∀n. natp n → n + 0 = n` | checked | `examples/plus_zero_universal.zp` (and the primitive twin) |
 | M3 `∀n. natp n → 0 + n = n` | checked | `examples/zero_plus_universal.zp` |
 | λ + bracket abstraction + predicate macros | implemented (untrusted elaboration) | `examples/zero_plus_universal_short.zp`, §4.1 |
+| False / defined negation / ex falso | implemented | `examples/not_false.zp`, `examples/double_negation_intro.zp` |
 | deduction / implication introduction | implemented with explicit hypothesis sets | §8, `docs/design.md` |
 
-The v0.4.0 implementation covers the trusted core, the sort gate, universal
+The v0.5.0 implementation covers the trusted core, the sort gate, universal
 generalization, Hilbert deduction, all three milestones, λ/bracket abstraction
-and the `unfold_pred` / `fold_pred` derived macros.  Negation and primitive
-falsity remain specified-but-unimplemented.
+and the `unfold_pred` / `fold_pred` derived macros, plus primitive falsity and
+defined negation.
 
 This document describes the intended calculus and the current implementation boundary. The proof targets are:
 
@@ -82,6 +83,23 @@ The arena hash-conses terms, so structurally equal terms have the same `TermId`.
 The final item in an application is its head; preceding items are arguments. Parentheses delimit an application tree. This is an AST surface format, not a Forth-style mutable stack language.
 
 There are no `term`, `unop` or `binop` tags. Construction produces an AST directly. Sort discipline is checked by signatures rather than encoded as syntax wrappers.
+
+## 3.1 Falsity and negation
+
+`False` is a reserved atom with fixed sort `Prop`. The primitive axiom schema
+`ax_false_elim(P)` accepts one proposition and returns `False → P`; ill-sorted
+instances fail transactionally. False is not an admissible eigenparameter.
+
+The surface unary function `¬` denotes `(→ False C)`. Saturated `(P ¬)` and
+applications of a named alias of this function elaborate directly to `(P False →)`.
+RPN output contains only the primitive implication/combinator vocabulary.
+Display renders implications whose consequent is False as `¬P`.
+
+Contradiction elimination is existing `mp(@p, @not_p)`, negation introduction
+is `deduct(@contradiction, P)`, and ex falso applies the schema by `mp`.
+Hypothesis union/discharge and final closure rules are unchanged. No classical
+negation elimination is provided. The two closed examples are `¬False` and
+`P → ¬¬P`, in 2 and 5 primitive steps respectively.
 
 ## 4. Propositions and Point-Free Quantification
 
@@ -352,7 +370,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.4.0; the texts below state the results
+All three milestones are checked at v0.5.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`
@@ -492,7 +510,7 @@ It does not claim:
 
 - complete type/sort soundness beyond the fixed signature environment;
 - complete first-order logic;
-- negation or falsity;
+- classical double-negation elimination or excluded middle;
 - decidability or completeness;
 - import/export compatibility with Lean, Coq, Isabelle or Metamath.
 
@@ -510,12 +528,12 @@ phase:
 - parallel checking;
 - additional combinators (including `S`);
 - aggressive proof compression;
-- negation or primitive falsity.
+- classical double-negation elimination.
 
 The three quantified theorems are executable, the deduction layer is
 implemented without a mutable context, bracket abstraction and predicate
 normalization are available as untrusted elaboration, the key ill-sorted terms
 and malformed deductions are rejected, and the trusted kernel and flat proof
-format are intact.  The next implementation work is negation/falsity, complete
+format are intact. The next implementation work is complete
 bracket abstraction (with `S` or an explicit fragment), lemma import and a
 larger Peano lemma library (associativity, commutativity, `plus_succ`).

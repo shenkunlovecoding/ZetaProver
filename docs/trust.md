@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.4.0 prototype.
+and what is explicitly **not** claimed by the v0.5.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.4.0 |
+| prototype hole | v0.5.0 |
 |----------------|------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -120,6 +120,20 @@ substitution and the parameter-sort table, so a rejected theorem has no effect
 on later checks.  It is part of the trusted core because letting an ill-sorted
 instantiation through would defeat the intended-model reading of the axioms.
 Untrusted parsing and display are not involved.
+
+## Falsity and negation
+
+`False` is a reserved constant of sort `Prop`, interpreted as false. It cannot
+be generalized as an eigenparameter or used at sort `Nat` or as a function.
+`ax_false_elim(P)` constructs the sort-checked closed schema `False → P`, valid
+because its antecedent is false. It does not construct a theorem of `False`.
+
+Surface `(P ¬)` elaborates to `(P False →)`; bare `¬` elaborates to `(→ False C)`.
+The latter function application can be unfolded by `ax_C`. No negation
+constructor or reduction is added to the kernel. `mp` derives False from P and
+its negation, unioning both hypothesis sets; `deduct` discharges an assumption
+from a contradiction to prove its negation. Ex falso also uses ordinary `mp`
+and preserves every open hypothesis. `close` still rejects an open contradiction.
 
 ## Rule-by-rule justification
 
@@ -296,8 +310,8 @@ different (or rejected) proof, not an unsound theorem.
 
 * A proof of consistency.  We do not prove the axiom set consistent here;
   Gödel's incompleteness theorems would apply to any sufficiently strong
-  extension.  In fact v0.4.0 has no primitive falsity or negation, so it cannot
-  even state consistency.
+  extension. Falsity and negation enable object-level contradiction proofs,
+  but are not an internal encoding of proofs or a consistency theorem.
 * Completeness or decidability.
 * General type soundness beyond the fixed signature environment; the sort checker is not a type theory.
 * Correctness of the parser, display layer, CLI, JSON output or example scripts.
@@ -318,8 +332,8 @@ different (or rejected) proof, not an unsound theorem.
   `ax_imp_1` / `ax_imp_2` plus a syntactic induction, although the two
   presentations are equivalent for closed theorems.  The explicit hypothesis
   set is part of every `Thm`, and only `close` accepts `Γ = ∅`.
-* **No negation or primitive falsity.**  The kernel cannot state `False` or `¬p`,
-  so consistency and contradiction reasoning are future work.
+* **No classical negation elimination.** Negation means `P → False`; no
+  double-negation elimination or excluded-middle axiom is introduced.
 * **Bracket abstraction is partial.**  `λx. body` is elaborated to
   `I/K/B/C/Φ`, but the combinator basis has no `S` and `Φ` only returns `Prop`.
   Nat-valued duplication such as `λn. n + n = n` is rejected by the sort gate;
@@ -328,7 +342,7 @@ different (or rejected) proof, not an unsound theorem.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.4.0 does not do so.
+  in parallel, but v0.5.0 does not do so.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
   repeated proof steps are not yet factored into lemmas.
 
@@ -338,7 +352,7 @@ different (or rejected) proof, not an unsound theorem.
 cargo tree -p zeta-core          # no dependencies
 grep -rn "unsafe" crates/zeta-core/src
 cargo test -p zeta-core          # kernel rules, sorts and direct proofs
-cargo test                       # parser, macros, examples and CLI
+RUST_MIN_STACK=8388608 cargo test # parser, macros, examples and CLI
 ```
 
 The kernel's logical content is short enough to read in one sitting:
@@ -346,3 +360,8 @@ The kernel's logical content is short enough to read in one sitting:
 inference rules (`mp`, `rewrite`, `rewrite_at`, `forall_intro`, `assume`,
 `deduct`, `close`) and the axiom constructors;
 [`sort.rs`](../crates/zeta-core/src/sort.rs) contains the sort gate.
+
+The 2,000-level recursive display test overflows the default test-thread stack
+on the current local toolchain; the full-suite evidence uses an 8 MiB thread
+stack (`RUST_MIN_STACK=8388608`). This is a display resource limitation, not a
+logical validation bypass. Bounded-depth rendering remains follow-up work.

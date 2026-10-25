@@ -5,6 +5,7 @@
 //! the vocabulary:
 //!
 //! ```text
+//! False   : Prop
 //! 0       : Nat
 //! succ    : Nat -> Nat
 //! +       : Nat -> Nat -> Nat

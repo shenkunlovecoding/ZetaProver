@@ -998,6 +998,7 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
     }
 
     let result = match rule {
+        "ax_false_elim" => kernel.ax_false_elim(terms[0]),
         "ax_eq_refl" => kernel.ax_eq_refl(terms[0]),
         "ax_eq_sym" => kernel.ax_eq_sym(terms[0], terms[1]),
         "ax_eq_trans" => kernel.ax_eq_trans(terms[0], terms[1], terms[2]),

@@ -4,13 +4,14 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.4.0**:
+Status at **v0.5.0**:
 
 | item | status | where |
 |------|--------|-------|
 | M1 `∀n. natp n → natp n` | checked | `examples/universal_identity.zp` |
 | M2 `∀n. natp n → n + 0 = n` | checked | `examples/plus_zero_universal.zp` (+ primitive twin) |
 | M3 `∀n. natp n → 0 + n = n` | checked | `examples/zero_plus_universal.zp` |
+| falsity / negation | implemented | `False`, `ax_false_elim`, surface `¬` |
 | sort gate (`Signature validation`) | implemented, with rollback on failure | `crates/zeta-core/src/sort.rs` |
 | universal generalization | implemented | `Kernel::forall_intro` |
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
@@ -61,7 +62,7 @@ immutable data on each derivation node.
 There is no bound-variable syntax and no substitution in the kernel.  Instead:
 
 * The reserved atoms `0`, `succ`, `+`, `=`, `→`, `∀`, `natp`, `I`, `K`, `B`,
-  `C`, `Φ` are *constants* with fixed signatures.
+  `C`, `Φ`, `False` are *constants* with fixed signatures.
 * Every other atom is a **parameter**.  It is a schematic placeholder for one
   admissible, arbitrary value.  A parameter gets exactly one persistent sort per
   kernel instance (see §5), so `x` cannot silently be a `Nat` in one step and a
@@ -437,12 +438,34 @@ The lambda + macro M3 example (`examples/zero_plus_universal_short.zp`) uses
 chain is normalized with `unfold_pred`, the induction step is stated in
 unfolded-equation form, and `fold_pred` maps it back to `step_pred x`.
 
+## 7.2 Falsity and defined negation (v0.5.0)
+
+The trusted extension is one reserved constant `False : Prop` and the schema
+`ax_false_elim(P) : False → P`, checked with the existing transactional sort
+gate. Negation is defined in the untrusted surface layer: `(P ¬)` is exactly
+`(P False →)`, while bare `¬` is `(→ False C)` and may be composed with
+predicates. Saturated aliases of that same combinator also elaborate to the
+implication definition. Ordinary parameter and lambda binding rules still apply.
+
+`mp(@p, @not_p)` gives a contradiction carrying both hypotheses. Applying
+`ax_false_elim(Q)` by `mp` yields Q with the same hypotheses. `deduct(@false, H)`
+proves `¬H` after removing H, leaving all other hypotheses intact. This requires
+no new inference rule, theorem representation, tactic state or mutable context.
+No classical double-negation elimination is assumed.
+
+The executable examples prove `¬False` in two primitive steps and `P → ¬¬P`
+in five. Kernel tests cover hypothesis preservation, open-proof rejection,
+reserved-constant generalization, invalid sorts and rollback after a rejected
+ex-falso instance. Script tests compare negation with its explicit implication
+trace and exercise lambda predicates, first-class negation and aliases through
+`fold_pred` / `unfold_pred`.
+
 ## 8. Explicit next extension points
 
 These are separate tasks, not hidden shortcuts in the milestone proofs:
 
-1. **Negation and primitive falsity**, needed before consistency can even be
-   stated.
+1. **Peano separation axioms**: successor nonzero and injectivity, now
+   expressible using `False` and negation.
 2. **Complete bracket abstraction**: add `S` (or explicitly delimit the
    supported fragment) so Nat-valued duplication such as `λn. n + n = n`
    elaborates; also add a display layer that turns combinators back into

@@ -274,6 +274,10 @@ fn intern_at(
                     return Ok(*term);
                 }
             }
+            if name == "¬" {
+                let c = kernel.consts();
+                return Ok(kernel.app(c.comb_c, &[c.imp, c.falsity]));
+            }
             Ok(kernel.atom(name))
         }
         TermExpr::Ref(name) => env
@@ -289,6 +293,14 @@ fn intern_at(
                 arg_ids.push(intern_at(kernel, env, arg, depth + 1, ctx)?);
             }
             let head = intern_at(kernel, env, head, depth + 1, ctx)?;
+            let c = kernel.consts();
+            let negation = kernel.app(c.comb_c, &[c.imp, c.falsity]);
+            // Saturated negation elaborates to its implication definition,
+            // including named aliases, while respecting lexical bindings.
+            if head == negation && !arg_ids.is_empty() {
+                let negated = kernel.app(c.imp, &[arg_ids[0], c.falsity]);
+                return Ok(kernel.app(negated, &arg_ids[1..]));
+            }
             Ok(kernel.app(head, &arg_ids))
         }
         TermExpr::Lambda { param, body } => {

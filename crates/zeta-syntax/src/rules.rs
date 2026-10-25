@@ -61,6 +61,12 @@ pub enum RuleKind {
 /// The built-in axiom schemas.
 pub const AXIOMS: &[AxiomInfo] = &[
     AxiomInfo {
+        name: "ax_false_elim",
+        arity: 1,
+        signature: "ax_false_elim(p)",
+        summary: "False → p (ex falso)",
+    },
+    AxiomInfo {
         name: "ax_eq_refl",
         arity: 1,
         signature: "ax_eq_refl(a)",

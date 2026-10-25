@@ -526,6 +526,7 @@ fn every_advertised_axiom_is_dispatchable() {
     // incompatible sorts in `ax_Phi`.
     fn sample(name: &str) -> &'static str {
         match name {
+            "ax_false_elim" => "(0 natp)",
             "ax_eq_refl" => "0",
             "ax_eq_sym" => "0, (0 succ)",
             "ax_eq_trans" => "0, (0 succ), ((0 succ) succ)",
@@ -550,5 +551,56 @@ fn every_advertised_axiom_is_dispatchable() {
         let mut kernel = Kernel::new();
         execute(&script, &mut kernel)
             .unwrap_or_else(|err| panic!("{}: execution failed: {err}", axiom.name));
+    }
+}
+
+#[test]
+fn negation_examples_are_closed_and_have_primitive_traces() {
+    let (kernel, execution) = run(include_str!("../../../examples/not_false.zp"));
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(False False →)");
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "¬False"
+    );
+    let (kernel, execution) = run(include_str!("../../../examples/double_negation_intro.zp"));
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        execution
+            .steps
+            .iter()
+            .map(|s| s.rule.as_str())
+            .collect::<Vec<_>>(),
+        ["assume", "assume", "mp", "deduct", "deduct"]
+    );
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((0 natp) (((0 natp) False →) False →) →)"
+    );
+    let primitive = "h = assume((0 natp))\nn = assume(((0 natp) False →))\nf = mp(@h, @n)\nd = deduct(@f, ((0 natp) False →))\nr = deduct(@d, (0 natp))";
+    let (pk, pe) = run(primitive);
+    assert_eq!(trace(&kernel, &execution), trace(&pk, &pe));
+}
+
+#[test]
+fn negation_aliases_and_predicates_elaborate_and_normalize() {
+    let source = "term not = ¬\nterm P = (0 natp)\nterm N = ($P $not)\nh = assume($N)\nr = deduct(@h, ($P False →))\ncheck ($N $N →)";
+    run(source);
+    // Applying bare negation to a predicate remains proof-producing through C.
+    let source = "term N = (¬ natp B)\nh = assume(((x natp) ¬))\nf = fold_pred(@h, $N, x)\nu = unfold_pred(@f, $N, x)\nr = deduct(@u, (((x natp) False →)))\ncheck (((x natp) ¬) ((x natp) ¬) →)";
+    run(source);
+    let source = "term N = λn. ((n natp) ¬)\nh = assume(((x natp) ¬))\nf = fold_pred(@h, $N, x)\nu = unfold_pred(@f, $N, x)\nr = deduct(@u, ((x natp) ¬))";
+    run(source);
+}
+
+#[test]
+fn open_falsity_and_ill_sorted_negation_are_rejected() {
+    for source in [
+        "h = assume(False)",
+        "h = assume((0 ¬))",
+        "h = ax_false_elim(0)",
+    ] {
+        let script = parse_script(source).unwrap();
+        assert!(execute(&script, &mut Kernel::new()).is_err(), "{source}");
     }
 }
