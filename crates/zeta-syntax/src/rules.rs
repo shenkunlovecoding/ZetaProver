@@ -255,6 +255,13 @@ pub const MACROS: &[MacroInfo] = &[
         summary: "unfold I x = x in a theorem",
     },
     MacroInfo {
+        name: "exfalso",
+        arity: 2,
+        signature: "exfalso(@false, P)",
+        expansion: "ax_false_elim(P); mp(@false, @elim)",
+        summary: "derive any proposition from a checked False theorem",
+    },
+    MacroInfo {
         name: "deduct_mp",
         arity: 3,
         signature: "deduct_mp(@premise, @implication, H)",
@@ -406,6 +413,7 @@ mod tests {
             "forall_intro" => vec!["x", "x", "@a"],
             "assume" => vec!["(0 natp)"],
             "deduct" => vec!["@a", "(0 natp)"],
+            "exfalso" => vec!["@a", "(0 natp)"],
             "deduct_mp" => vec!["@a", "@b", "(0 natp)"],
             "instantiate_mp" => vec!["@a", "x", "x"],
             "unfold_phi" => vec!["@a", "x", "x", "x", "x"],

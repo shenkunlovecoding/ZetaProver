@@ -308,6 +308,20 @@ pub fn fold_pred(
     Ok(expansion)
 }
 
+/// `exfalso(@false, P)` expands to `ax_false_elim(P); mp`.
+pub fn exfalso(
+    kernel: &mut Kernel,
+    falsity: &Thm,
+    proposition: TermId,
+) -> Result<Expansion, Error> {
+    let elimination = kernel.ax_false_elim(proposition)?;
+    let result = kernel.mp(falsity, &elimination)?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("ax_false_elim", elimination);
+    expansion.push("mp", result);
+    Ok(expansion)
+}
+
 /// `deduct_mp(@premise, @implication, H)` expands to `mp; deduct`.
 pub fn deduct_mp(
     kernel: &mut Kernel,

@@ -32,7 +32,7 @@ Nat-to-Prop optimization. Macro normalization produces primitive proof steps and
 lifts prefix equations with congr. Deep display uses iterative structural output
 past depth 128 or 20,000 nodes.
 
-Validation is local for the current batch. cargo test passes 147 tests (including
+Validation is local for the current batch. cargo test passes 148 tests (including
 the doctest) at the default stack size; cargo clippy --all-targets is clean.
 
 Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an

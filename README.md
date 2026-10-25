@@ -351,7 +351,8 @@ executed again, every primitive step is checked, its final derivation must be
 closed, and only that checked `Thm` is bound in the importing script. Nested
 imports resolve relative to their containing file and are bounded to 32 levels.
 The imported primitive trace is included in `--verbose` and `--json` output.
-The `deduct_mp(@premise, @implication, H)` macro packages the common
+The `exfalso(@false, P)` macro packages False elimination, while
+`deduct_mp(@premise, @implication, H)` packages the common
 `mp`-then-`deduct` cancellation pattern and expands to exactly those two
 primitive steps.
 See [examples/imported_zero.zp](examples/imported_zero.zp). to see the

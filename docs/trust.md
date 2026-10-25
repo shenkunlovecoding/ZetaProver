@@ -279,6 +279,12 @@ all parameter sort constraints roll back when construction fails. The schemas
 add no inference power outside the declared Peano model and cannot construct a
 proof of `False` directly.
 
+### False elimination macro
+
+`exfalso` is untrusted elaboration only: it creates `ax_false_elim(P)` and
+passes the checked False theorem through `mp`. It cannot create False or bypass
+the sort gate.
+
 ### Deduction composition macro
 
 The executor macro `deduct_mp` emits two ordinary kernel calls, `mp` and

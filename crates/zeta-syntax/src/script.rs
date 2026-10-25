@@ -93,6 +93,11 @@ pub enum Call {
     },
     /// `unfold_i(@thm, x)`
     UnfoldI { target: String, x: TermExpr },
+    /// `exfalso(@false, P)`
+    Exfalso {
+        falsity: String,
+        proposition: TermExpr,
+    },
     /// `deduct_mp(@premise, @implication, H)`
     DeductMp {
         premise: String,
@@ -141,6 +146,7 @@ impl Call {
             Call::InstantiateMp { .. } => "instantiate_mp",
             Call::UnfoldPhi { .. } => "unfold_phi",
             Call::UnfoldI { .. } => "unfold_i",
+            Call::Exfalso { .. } => "exfalso",
             Call::DeductMp { .. } => "deduct_mp",
             Call::RewriteThenMp { .. } => "rewrite_then_mp",
             Call::NatInd { .. } => "nat_ind",
@@ -592,6 +598,13 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
             Ok(Call::UnfoldI {
                 target: step_reference(args[0], line)?,
                 x: parse_term_at(args[1], line, "argument of `unfold_i`")?,
+            })
+        }
+        "exfalso" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::Exfalso {
+                falsity: step_reference(args[0], line)?,
+                proposition: parse_term_at(args[1], line, "proposition of `exfalso`")?,
             })
         }
         "deduct_mp" => {
@@ -1080,6 +1093,16 @@ fn run_step(
             let x = intern_term(kernel, term_env, x)?;
             let expansion =
                 macros::unfold_i(kernel, target, x).map_err(|err| format!("unfold_i: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::Exfalso {
+            falsity,
+            proposition,
+        } => {
+            let falsity = lookup_thm(thm_env, falsity)?;
+            let proposition = intern_term(kernel, term_env, proposition)?;
+            let expansion = macros::exfalso(kernel, falsity, proposition)
+                .map_err(|err| format!("exfalso: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::DeductMp {

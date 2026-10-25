@@ -691,6 +691,16 @@ r = deduct(@u, (x natp))
 }
 
 #[test]
+fn exfalso_macro_expands_to_elimination_and_mp() {
+    let macro_source = "f = assume(False)\nr = exfalso(@f, (0 natp))\nresult = deduct(@r, False)";
+    let primitive_source = "f = assume(False)\ne = ax_false_elim((0 natp))\nr = mp(@f, @e)\nresult = deduct(@r, False)";
+    let (mk, me) = run(macro_source);
+    let (pk, pe) = run(primitive_source);
+    assert_eq!(trace(&mk, &me), trace(&pk, &pe));
+    assert_eq!(mk.rpn(me.conclusion.prop()), "(False (0 natp) →)");
+}
+
+#[test]
 fn deduct_mp_macro_expands_to_mp_and_deduct() {
     let macro_source = "h = assume(((0 succ) ((0 succ) succ) =))\ni = ax_succ_injective(0, (0 succ))\nr = deduct_mp(@h, @i, ((0 succ) ((0 succ) succ) =))";
     let primitive_source = "h = assume(((0 succ) ((0 succ) succ) =))\ni = ax_succ_injective(0, (0 succ))\nm = mp(@h, @i)\nr = deduct(@m, ((0 succ) ((0 succ) succ) =))";

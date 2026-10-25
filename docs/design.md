@@ -479,6 +479,12 @@ The concrete examples `succ_injective_zero_succ.zp` and
 closed specialization, import it in the same Kernel, then compose it with `mp`
 and `deduct`. General parameterized theorem instantiation remains future work.
 
+### False elimination macro
+
+`exfalso(@false,P)` emits `ax_false_elim(P)` followed by `mp(@false,@elim)`.
+It is the readable form for contradiction elimination and remains fully visible
+in the primitive trace.
+
 ### Deduction composition macro
 
 `deduct_mp(@premise, @implication, H)` is an untrusted derived macro that emits
