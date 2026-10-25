@@ -152,6 +152,38 @@ fn checks_the_universal_zero_plus_induction() {
 }
 
 #[test]
+fn checks_universal_associativity_and_compound_specialization() {
+    let output = run(&["check", &example("plus_assoc_universal.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("∀n. (natp(n) → ∀m. (natp(m) → ∀k."),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("\"rule\": \"import/ax_nat_ind\""),
+        "{stdout}"
+    );
+    let instance = run(&["check", &example("plus_assoc_instantiated.zp")]);
+    assert!(instance.status.success(), "{instance:?}");
+    let stdout = String::from_utf8_lossy(&instance.stdout);
+    assert!(
+        stdout.contains("((((0 + 0) + 0) + 0) = ((0 + 0) + (0 + 0)))"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn checks_plus_assoc_induct_c() {
+    let output = run(&["check", &example("plus_assoc_induct_c.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("∀n. (natp(n) →"), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"ax_nat_ind\""), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"deduct\""), "{stdout}");
+}
+
+#[test]
 fn checks_unified_plus_assoc_components_entrypoint() {
     let output = run(&["check", &example("plus_assoc_components.zp"), "--json"]);
     assert!(output.status.success(), "{output:?}");

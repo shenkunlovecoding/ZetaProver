@@ -1,0 +1,13 @@
+# Addition associativity, generalized over all three natural arguments.
+# Every imported proof is replayed in this kernel.
+import assoc_c = "plus_assoc_induct_c.zp"
+term by_b = λb. ((b natp) ((λc. ((c natp) (((a b +) c +) (a (b c +) +) =) →)) ∀) →)
+term by_a = λa. ((a natp) ((λb. ((b natp) ((λc. ((c natp) (((a b +) c +) (a (b c +) +) =) →)) ∀) →)) ∀) →)
+a_nat = assume((a natp))
+at_a = mp(@a_nat, @assoc_c)
+b_fold = fold_pred(@at_a, $by_b, b)
+all_b = forall_intro($by_b, b, @b_fold)
+a_closed = deduct(@all_b, (a natp))
+a_fold = fold_pred(@a_closed, $by_a, a)
+result = forall_intro($by_a, a, @a_fold)
+check ($by_a ∀)

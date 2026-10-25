@@ -497,7 +497,8 @@ while explicitly proposition-sorted arguments are rejected transactionally.
 The concrete examples `succ_injective_zero_succ.zp` and
 `succ_cancel_imported.zp` show the current source-level library pattern: export a
 closed specialization, import it in the same Kernel, then compose it with `mp`
-and `deduct`. General parameterized theorem instantiation remains future work.
+and `deduct`. Quantified theorems can be reused through `instantiate_mp` and `unfold_pred`;
+parameterized source aliases remain future work.
 
 ### False elimination macro
 
@@ -511,6 +512,27 @@ in the primitive trace.
 `mp(@premise,@implication)` then `deduct(@mp,H)`. It is useful immediately after
 importing a concrete lemma, but does not add kernel power or hide hypotheses.
 Its primitive trace is tested against the hand-written two-step script.
+
+### Universal addition associativity
+
+`plus_assoc_induct_c.zp` uses `P = λc. (a+b)+c = a+(b+c)`.
+The imported base equation is folded into `P 0`. The successor component is
+applied under explicit Nat and equality hypotheses; `deduct2` discharges the
+IH before `natp(c)` to obtain the exact induction-step implication order.
+`fold_pred` and `forall_intro` provide the step theorem while preserving
+`natp(a)` and `natp(b)`. `nat_ind` unions those hypotheses; both are subsequently
+discharged. This yields the 111-step closed induction-over-c theorem.
+
+`plus_assoc_universal.zp` then generalizes b under the sole hypothesis `natp(a)`,
+discharges that hypothesis, and generalizes a. Nested λ syntax compiles through
+bracket abstraction; all folds emit primitive equality proofs. The final 161-step
+theorem quantifies all three parameters. `plus_assoc_instantiated.zp` replays it
+and specializes a at `0+0`, proving that theorem reuse does not depend on the
+original free parameter names. No new trusted rule is needed.
+
+`deduct2(@thm,H1,H2)` emits two primitive deductions in that order; the resulting
+implication is `H2 → H1 → conclusion`. Each hypothesis must actually occur in
+the corresponding kernel theorem's hypothesis set.
 
 ## 7.5 Checked lemma imports
 
@@ -544,8 +566,8 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
 1. **General function display** and reusable abstraction tooling.
 2. **Indexed theorem library and parameterized aliases**: source-replay imports
    exist (`examples/imported_zero.zp`), but there is no theorem index or
-   parameterized lemma reuse yet.
-3. **Quantified Peano lemmas** (associativity, commutativity, distributivity,
+   parameterized source aliases yet; quantified theorem reuse is supported.
+3. **Further quantified Peano lemmas** (commutativity, distributivity,
    …) and a larger induction library.
 4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
    core.

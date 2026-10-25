@@ -17,10 +17,16 @@ trace labels.
 - `plus_assoc_components.zp` — unified entrypoint importing both components and
   composing the successor case.
 
-The next library step is a parameterized `nat_ind` wrapper that turns these
-components into the closed theorem over all natural `a`, `b`, and `c`. Until
-that wrapper exists, each component keeps its explicit hypotheses so every
-premise remains visible in the Hilbert proof DAG.
+The complete proof is now available:
+
+- `plus_assoc_induct_c.zp` — 111-step induction wrapper with explicit Nat
+  conditions on a,b and a universal conclusion over c.
+- `plus_assoc_universal.zp` — 161-step closed universal theorem over a,b,c.
+- `plus_assoc_instantiated.zp` — 221-step import and specialization at the
+  compound argument a=0+0, with b=c=0.
+
+All counts include source replay and macro expansion. No associativity axiom
+is added. The next arithmetic milestones are commutativity and distributivity.
 
 ## Earlier arithmetic sources
 

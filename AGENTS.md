@@ -61,8 +61,12 @@ Lean / Gentzen 风格：
   `¬(succ 0 = 0)` 与后继单射；`examples/succ_separation.zp` 可执行检查。
 - v0.9.0：`ax_natp_plus(x,y)` 提供 `natp x → natp y → natp (x + y)`，为
   结合律/交换律在复合和式上的引理实例化提供 Nat 闭包；`compound_plus_zero.zp`
-已用该闭包完成第一个复合和式闭合引理，并新增 nested-plus rewrite component 与 `plus_assoc_zero.zp` base component、`plus_assoc_succ.zp` successor component。
-- 当前验证状态（v0.9.0）：默认栈 `cargo test` 161 passed，0 failed（含 doctest）；
+  已用该闭包完成复合和式引理及结合律 base/successor components。
+- 完整结合律：`examples/plus_assoc_induct_c.zp`（111 primitive steps）通过
+  `nat_ind` 对 c 归纳；`examples/plus_assoc_universal.zp`（161 steps）进一步
+  泛化 a,b；`examples/plus_assoc_instantiated.zp`（221 steps）验证复合项实例化。
+  本批不新增 kernel 公理或规则。`deduct2` 按 H1,H2 顺序执行两次 primitive deduct。
+- 当前验证状态（v0.9.0）：默认栈 `cargo test` 173 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -186,14 +190,14 @@ cargo run -q -- rules
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，
   这是保守行为；
 - 目前只有 source replay import，还没有索引化 theorem library / 参数化别名；
-- 算术库很小，只有 M3 一个归纳定理；
+- 算术库已包含 M3 和完整三变量加法结合律；交换律、分配律尚未完成；
 - `rewrite` 只替换第一个 root-first、left-to-right occurrence；
 - 顺序检查，没有并行；没有 proof compression / GVN。
 
 建议下一步（按优先级）：
 
 1. theorem library 组织与参数化 lemma 复用；
-2. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用（`ax_natp_plus`
+2. Peano 引理库：交换律、分配律、`plus_succ` 复用（`ax_natp_plus`
    提供复合和式的 Nat 闭包）；
 3. 通用函数项 display 与抽象工具易用性；
 4. proof compression / GVN；

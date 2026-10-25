@@ -33,7 +33,7 @@ lifts prefix equations with congr. Addition preserves naturality through the
 checked ax_natp_plus schema. Deep display uses iterative structural output past
 depth 128 or 20,000 nodes.
 
-Validation is local for the current batch. cargo test passes 153 tests (including
+Validation is local for the current batch. cargo test passes 173 tests (including
 the doctest) at the default stack size; cargo clippy --all-targets is clean.
 
 Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an

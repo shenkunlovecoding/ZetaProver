@@ -322,7 +322,7 @@ pub fn exfalso(
     Ok(expansion)
 }
 
-/// `deduct_mp(@premise, @implication, H)` expands to `mp; deduct`.
+/// `deduct2(@thm, H1, H2)` discharges H1, then H2, using two `deduct` calls.
 pub fn deduct2(
     kernel: &mut Kernel,
     theorem: &Thm,
@@ -337,6 +337,7 @@ pub fn deduct2(
     Ok(expansion)
 }
 
+/// `deduct_mp(@premise, @implication, H)` expands to `mp; deduct`.
 pub fn deduct_mp(
     kernel: &mut Kernel,
     premise: &Thm,

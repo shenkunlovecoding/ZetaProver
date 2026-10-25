@@ -1,5 +1,15 @@
 # ZetaProver Goals
 
+## Checked associativity milestone
+
+`examples/plus_assoc_induct_c.zp` combines imported base and successor proofs
+with `nat_ind`. `examples/plus_assoc_universal.zp` generalizes the remaining
+parameters, proving universal addition associativity in 161 primitive steps:
+`∀a. natp(a) → ∀b. natp(b) → ∀c. natp(c) → (a+b)+c = a+(b+c)`.
+`examples/plus_assoc_instantiated.zp` demonstrates imported reuse at a compound
+argument in 221 steps. The kernel is unchanged. Commutativity, distributivity,
+and indexed/parameterized source aliases remain open.
+
 ## Current Objective
 
 **Current version: v0.9.0.**  The Rust baseline, the two universal milestones of

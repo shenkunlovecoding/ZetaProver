@@ -695,6 +695,19 @@ ZetaProver is designed around a finite action space and immediate local feedback
   A small fragment of Peano arithmetic.  No full predicate calculus, set theory
   or standard library yet.
 
+### Checked addition associativity
+
+`examples/plus_assoc_universal.zp` proves
+`∀a. natp(a) → ∀b. natp(b) → ∀c. natp(c) → (a+b)+c = a+(b+c)`.
+The 161-step primitive trace replays the base and successor proofs, performs
+`nat_ind` on `c`, then generalizes `b` and `a`. No new kernel axiom or rule is
+introduced. `examples/plus_assoc_induct_c.zp` is the 111-step induction wrapper.
+`examples/plus_assoc_instantiated.zp` imports the universal theorem and specializes
+it at `a = 0+0`, `b = 0`, `c = 0` in 221 primitive steps.
+
+`deduct2(@thm, H1, H2)` discharges H1 first, then H2, producing
+`H2 → (H1 → conclusion)` with two primitive `deduct` calls.
+
 ### Current expressive limits
 
 The v0.9.0 logic core can instantiate quantified axioms, chain them with `mp`,
@@ -706,8 +719,8 @@ lemmas from other scripts.  It cannot yet:
 * **eliminate double negation classically** — `¬P` is `P → False`, and no
   excluded-middle or double-negation-elimination axiom is supplied;
 
-* **provide a large arithmetic library** — M3 proves one induction theorem;
-  associativity, commutativity and distributivity are future work;
+* **provide a large arithmetic library** — universal addition associativity is
+  checked; commutativity and distributivity remain future work;
 * **compress repeated sub-derivations** — GVN/lemma extraction is planned.
 
 ---
@@ -735,7 +748,7 @@ notes.md               design notes
 Near term:
 
 1. Indexed theorem-library organization and parameterized aliases.
-2. More Peano arithmetic: associativity, commutativity, distributivity and a
+2. More Peano arithmetic: commutativity, distributivity and a
    reusable induction lemma library on top of `ax_natp_plus`.
 3. Proof compression by factoring repeated sub-derivations (GVN).
 4. Parallel step checking over the dependency DAG.

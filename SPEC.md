@@ -13,10 +13,11 @@ Milestone status at v0.9.0:
 | λ + bracket abstraction + predicate macros | implemented (untrusted elaboration) | `examples/zero_plus_universal_short.zp`, §4.1 |
 | False / defined negation / ex falso | implemented | `examples/not_false.zp`, `examples/double_negation_intro.zp` |
 | deduction / implication introduction | implemented with explicit hypothesis sets | §8, `docs/design.md` |
+| Universal addition associativity | checked by induction and generalization | `examples/plus_assoc_universal.zp`, `examples/plus_assoc_instantiated.zp` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
 | Peano successor separation | implemented | `examples/succ_separation.zp` |
 | checked same-kernel imports | implemented (source replay) | `examples/imported_zero.zp`, `examples/succ_cancel_imported.zp` |
-| `exfalso` / `deduct_mp` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
+| `exfalso` / `deduct_mp` / `deduct2` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
 The v0.9.0 implementation covers the trusted core, the sort gate, universal
 generalization, Hilbert deduction, all three milestones, λ/bracket abstraction,

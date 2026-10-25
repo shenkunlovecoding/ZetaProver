@@ -301,6 +301,19 @@ The executor macro `deduct_mp` emits two ordinary kernel calls, `mp` and
 `deduct`, and returns the latter. It cannot construct a theorem directly; the
 same hypothesis union and exact discharge checks apply.
 
+### Derived associativity and two-hypothesis deduction
+
+Addition associativity is proved from the existing arithmetic schemas,
+`ax_nat_ind`, equality rules and generalization. It is not a new axiom.
+The induction wrapper retains `natp(a)` and `natp(b)` until their explicit
+discharge. Generalizing b is permitted because b occurs in neither the
+abstracted predicate nor the remaining hypothesis `natp(a)`; generalizing a
+occurs after closure. Imported compound-term specialization uses ordinary
+`ax_forall_inst` and `mp`, with normalization justified by primitive equalities.
+
+`deduct2` is untrusted elaboration of two `deduct` calls. It inherits their exact
+hypothesis-membership checks and cannot silently remove additional assumptions.
+
 ### Checked lemma imports
 
 `import NAME = "path.zp"` is an executor convenience, not a trusted rule. The

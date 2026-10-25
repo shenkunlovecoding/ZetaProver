@@ -14,9 +14,9 @@ successor nonzero and injectivity, and `ax_natp_plus`.
 
 Validation channel: local. Reuse the evidence while executable inputs stay
 unchanged; documentation and version changes do not require repetition.
-- `cargo test` passes 153 tests including the doctest at the default stack size.
+- `cargo test` passes 173 tests including the doctest at the default stack size.
 - `cargo clippy --all-targets` is clean.
-- All 14 `examples/*.zp` scripts check, including the 47-step
+- All 24 `examples/*.zp` scripts check, including the 47-step
   `zero_plus_universal_short.zp` and the imported-lemma pair.
 
 Next continuation: organize the theorem library (index plus parameterized

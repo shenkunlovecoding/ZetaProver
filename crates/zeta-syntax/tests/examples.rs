@@ -27,6 +27,9 @@ const IMPORTED_PLUS_ASSOC_ZERO: &str =
 const IMPORTED_PLUS_ASSOC_SUCC: &str =
     include_str!("../../../examples/imported_plus_assoc_succ.zp");
 const PLUS_ASSOC_COMPONENTS: &str = include_str!("../../../examples/plus_assoc_components.zp");
+const PLUS_ASSOC_INDUCT_C: &str = include_str!("../../../examples/plus_assoc_induct_c.zp");
+const PLUS_ASSOC_UNIVERSAL: &str = include_str!("../../../examples/plus_assoc_universal.zp");
+const PLUS_ASSOC_INSTANTIATED: &str = include_str!("../../../examples/plus_assoc_instantiated.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -743,6 +746,52 @@ fn checks_imported_successor_cancellation() {
         .steps
         .iter()
         .any(|s| s.rule == "import/ax_succ_injective"));
+    assert!(execution.steps.iter().any(|s| s.rule == "deduct"));
+}
+
+#[test]
+fn checks_universal_plus_associativity() {
+    let (kernel, execution) = run(PLUS_ASSOC_UNIVERSAL);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ∀m. (natp(m) → ∀k. (natp(k) → (((n + m) + k) = (n + (m + k))))))"
+    );
+    assert!(execution
+        .steps
+        .iter()
+        .any(|s| s.rule == "import/ax_nat_ind"));
+    assert_eq!(execution.steps.last().unwrap().rule, "forall_intro");
+}
+
+#[test]
+fn instantiates_imported_associativity_at_a_compound_term() {
+    let (kernel, execution) = run(PLUS_ASSOC_INSTANTIATED);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((((0 0 +) 0 +) 0 +) ((0 0 +) (0 0 +) +) =)"
+    );
+    assert!(execution.steps.iter().any(|s| s.name == "assoc::result"));
+    assert_eq!(
+        execution
+            .steps
+            .iter()
+            .filter(|s| s.rule == "ax_forall_inst")
+            .count(),
+        3
+    );
+}
+
+#[test]
+fn checks_plus_assoc_induct_c() {
+    let (kernel, execution) = run(PLUS_ASSOC_INDUCT_C);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((a natp) ((b natp) ((→ natp (= ((a b +) +) ((a +) (b +) B) Φ) Φ) ∀) →) →)"
+    );
+    assert!(execution.steps.iter().any(|s| s.rule == "ax_nat_ind"));
     assert!(execution.steps.iter().any(|s| s.rule == "deduct"));
 }
 
