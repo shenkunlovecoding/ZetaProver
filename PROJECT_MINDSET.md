@@ -1,7 +1,7 @@
 # ZetaProver project model
 
 Last updated: 2026-10-25 03:25 UTC
-Basis: v0.7.0 checked lemma import worktree, based on 7f835e1
+Basis: v0.8.0 successor separation worktree, based on 7f835e1
 
 ZetaProver is a Rust workspace for machine-generated Hilbert proofs. Proofs are
 flat SSA dependency DAGs; canonical terms are hash-consed postfix application
@@ -37,5 +37,5 @@ the doctest) at the default stack size; cargo clippy --all-targets is clean.
 
 Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an
 automatic commit. See STATE.md for current continuation. Remaining main scope:
-complete abstraction, checked lemma imports, successor separation, arithmetic
+complete abstraction, checked lemma imports, arithmetic
 library. Imports replay/check in the owning kernel with a 32-level nested path cap; never deserialize Thm.

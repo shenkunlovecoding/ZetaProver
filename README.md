@@ -320,6 +320,19 @@ check ($p ∀)
 
 Run `cargo run -q -- check examples/double_reflexivity.zp --json`
 
+### Peano successor separation
+
+The kernel now exposes checked successor separation schemas:
+
+```text
+ax_succ_ne_zero()       : (succ 0 = 0) → False
+ax_succ_injective(x, y) : (succ x = succ y) → x = y
+```
+
+The executable [succ_separation.zp](examples/succ_separation.zp) checks both
+schemas while ending in the closed nonzero theorem. These are equality
+negations, since `succ 0 → False` would be ill-sorted in the fixed calculus.
+
 ### Checked lemma imports
 
 A proof can replay another `.zp` file in the same kernel with:

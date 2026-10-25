@@ -157,6 +157,18 @@ pub const AXIOMS: &[AxiomInfo] = &[
         summary: "natp x → natp y → x + succ y = succ (x + y)",
     },
     AxiomInfo {
+        name: "ax_succ_ne_zero",
+        arity: 0,
+        signature: "ax_succ_ne_zero()",
+        summary: "succ 0 → False (successor is nonzero)",
+    },
+    AxiomInfo {
+        name: "ax_succ_injective",
+        arity: 2,
+        signature: "ax_succ_injective(x, y)",
+        summary: "succ x = succ y → x = y",
+    },
+    AxiomInfo {
         name: "ax_nat_ind",
         arity: 1,
         signature: "ax_nat_ind(p)",

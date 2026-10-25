@@ -1139,6 +1139,8 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_natp_succ" => kernel.ax_natp_succ(),
         "ax_plus_0" => kernel.ax_plus_0(),
         "ax_plus_succ" => kernel.ax_plus_succ(terms[0], terms[1]),
+        "ax_succ_ne_zero" => kernel.ax_succ_ne_zero(),
+        "ax_succ_injective" => kernel.ax_succ_injective(terms[0], terms[1]),
         "ax_nat_ind" => kernel.ax_nat_ind(terms[0]),
         "ax_forall_inst" => kernel.ax_forall_inst(terms[0], terms[1]),
         _ => return Err(format!("unknown rule `{rule}`")),

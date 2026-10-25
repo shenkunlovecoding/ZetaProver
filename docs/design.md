@@ -466,7 +466,15 @@ ex-falso instance. Script tests compare negation with its explicit implication
 trace and exercise lambda predicates, first-class negation and aliases through
 `fold_pred` / `unfold_pred`.
 
-## 7.3 Checked lemma imports
+## 7.3 Peano successor separation
+
+`ax_succ_ne_zero()` and `ax_succ_injective(x,y)` are trusted, sort-checked
+axiom schemas. Nonzero is represented as `¬(succ 0 = 0)`, not `succ 0 → False`,
+because only propositions may be implication antecedents. Injectivity requires
+its arguments to infer as Nat; unknown parameters are allowed to unify to Nat,
+while explicitly proposition-sorted arguments are rejected transactionally.
+
+## 7.4 Checked lemma imports
 
 The script layer accepts `import NAME = "path.zp"`. This is not a serialized
 `Thm` interchange format: the untrusted executor reads and parses the file,
@@ -480,7 +488,7 @@ files are relocatable as a tree. A 32-level recursion cap prevents cycles or
 malicious nesting from exhausting the host stack. The kernel's `Thm` remains
 opaque and kernel-tagged; no theorem fields are deserialized or fabricated.
 
-## 7.4 Deep structural display
+## 7.5 Deep structural display
 
 Before building a recursive display view, an explicit stack checks depth and
 node count. Inputs exceeding depth 128 or 20,000 visited nodes use an iterative

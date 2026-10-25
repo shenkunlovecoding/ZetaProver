@@ -103,6 +103,8 @@ fn rules_lists_the_action_space() {
         "ax_false_elim",
         "ax_plus_0",
         "ax_plus_succ",
+        "ax_succ_ne_zero",
+        "ax_succ_injective",
         "ax_S",
         "ax_Phi",
         "ax_nat_ind",
@@ -143,6 +145,18 @@ fn checks_the_universal_zero_plus_induction() {
     assert!(stdout.contains("52 steps"), "{stdout}");
     assert!(stdout.contains("∀n. (natp(n) → ((0 + n) = n))"), "{stdout}");
     assert!(stdout.contains("((→ natp (= (0 +) I Φ) Φ) ∀)"), "{stdout}");
+}
+
+#[test]
+fn checks_successor_separation_example() {
+    let output = run(&["check", &example("succ_separation.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(((0 succ) 0 =) False →)"), "{stdout}");
+    assert!(
+        stdout.contains("\"rule\": \"ax_succ_injective\""),
+        "{stdout}"
+    );
 }
 
 #[test]

@@ -1,0 +1,4 @@
+# Peano successor separation axioms, instantiated at concrete naturals.
+injective = ax_succ_injective(0, (0 succ))
+nonzero = ax_succ_ne_zero()
+check (((0 succ) 0 =) False →)

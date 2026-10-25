@@ -1180,6 +1180,24 @@ impl Kernel {
         self.make(prop)
     }
 
+    /// `⊢ (succ 0 = 0) → False` (successor is nonzero).
+    pub fn ax_succ_ne_zero(&mut self) -> Result<Thm, Error> {
+        let succ_zero = self.app1(self.consts.succ, self.consts.zero);
+        let equality = self.eq_term(succ_zero, self.consts.zero);
+        let prop = self.imp(equality, self.consts.falsity);
+        self.make(prop)
+    }
+
+    /// `⊢ (succ x = succ y) → (x = y)` (successor is injective).
+    pub fn ax_succ_injective(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let sx = self.app1(self.consts.succ, x);
+        let sy = self.app1(self.consts.succ, y);
+        let premise = self.eq_term(sx, sy);
+        let conclusion = self.eq_term(x, y);
+        let prop = self.imp(premise, conclusion);
+        self.make(prop)
+    }
+
     // ------------------------------------------------------------------
     // point-free arithmetic formulas (safe term constructors)
     // ------------------------------------------------------------------

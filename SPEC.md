@@ -318,6 +318,8 @@ ax_natp_0()          ⊢ natp 0
 ax_natp_succ()       ⊢ ∀x. natp x → natp (succ x)
 ax_plus_0()           ⊢ ∀x. natp x → x + 0 = x
 ax_plus_succ(x,y)     ⊢ natp x → natp y → x + succ y = succ (x + y)
+ax_succ_ne_zero()      ⊢ (succ 0 = 0) → False
+ax_succ_injective(x,y)  ⊢ (succ x = succ y) → x = y
 ax_nat_ind(p)         ⊢ p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)
 ax_forall_inst(p,x)   ⊢ (∀p) → p x
 ```

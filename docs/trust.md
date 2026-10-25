@@ -271,6 +271,14 @@ the dependency on assumptions machine-visible.  The script executor applies the
 same closure condition to the final step, so a `.zp` proof cannot report an
 open derivation as a theorem.
 
+### Peano successor separation
+
+The kernel constructors `ax_succ_ne_zero` and `ax_succ_injective` build only
+sort-checked implications. Their equality terms are ordinary arena terms and
+all parameter sort constraints roll back when construction fails. The schemas
+add no inference power outside the declared Peano model and cannot construct a
+proof of `False` directly.
+
 ### Checked lemma imports
 
 `import NAME = "path.zp"` is an executor convenience, not a trusted rule. The

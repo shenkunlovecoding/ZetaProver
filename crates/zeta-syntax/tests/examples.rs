@@ -15,6 +15,7 @@ const ZERO_PLUS_UNIVERSAL: &str = include_str!("../../../examples/zero_plus_univ
 const ZERO_PLUS_UNIVERSAL_SHORT: &str =
     include_str!("../../../examples/zero_plus_universal_short.zp");
 const IMPORTED_ZERO: &str = include_str!("../../../examples/imported_zero.zp");
+const SUCC_SEPARATION: &str = include_str!("../../../examples/succ_separation.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -547,6 +548,8 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_Phi" => "→, natp, natp, 0",
             "ax_natp_0" | "ax_natp_succ" | "ax_plus_0" => "",
             "ax_plus_succ" => "0, (0 succ)",
+            "ax_succ_ne_zero" => "",
+            "ax_succ_injective" => "0, (0 succ)",
             "ax_nat_ind" => "(→ natp natp Φ)",
             "ax_forall_inst" => "(→ natp natp Φ), 0",
             other => panic!("no sample arguments for {other}"),
@@ -683,6 +686,21 @@ r = deduct(@u, (x natp))
     assert_eq!(e.steps[e.steps.len() - 2].hypotheses.len(), 1);
     assert!(e.conclusion.is_closed());
     assert_eq!(k.rpn(e.conclusion.prop()), "((x natp) (x natp) →)");
+}
+
+#[test]
+fn checks_successor_separation_example() {
+    let (kernel, execution) = run(SUCC_SEPARATION);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((0 succ) 0 =) False →)"
+    );
+    assert!(execution.steps.iter().any(|s| s.rule == "ax_succ_ne_zero"));
+    assert!(execution
+        .steps
+        .iter()
+        .any(|s| s.rule == "ax_succ_injective"));
 }
 
 #[test]
