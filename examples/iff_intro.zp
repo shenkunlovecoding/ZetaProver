@@ -1,0 +1,31 @@
+# ZetaProver — equivalence introduction:  natp 0 = natp (I 0)
+#
+# `ax_iff_intro(p, q)` is propositional extensionality:
+#
+#   ⊢ (p → q) → (q → p) → (p = q)
+#
+# Together with the existing `ax_iff_left` / `ax_iff_right` eliminators this
+# makes `=` on propositions a complete equivalence relation.  `↔` is accepted
+# as zero-cost surface sugar for the same proposition equality.
+
+term p = (0 natp)              # natp 0
+term q = ((0 I) natp)            # natp (I 0)
+
+i0 = ax_I(0)                   # ⊢ I 0 = 0
+sym = ax_eq_sym((0 I), 0)      # ⊢ (I 0 = 0) → (0 = I 0)
+zero_eq_i0 = mp(@i0, @sym)     # ⊢ 0 = I 0
+
+# p → q: rewrite 0 to I 0 inside natp 0.
+h_p = assume($p)                # {p} ⊢ p
+h_q = rewrite(@zero_eq_i0, @h_p)  # {p} ⊢ q
+p_imp_q = deduct(@h_q, $p)     # ⊢ p → q
+
+# q → p: rewrite I 0 to 0 inside natp (I 0).
+h_q2 = assume($q)               # {q} ⊢ q
+h_p2 = rewrite(@i0, @h_q2)     # {q} ⊢ p
+q_imp_p = deduct(@h_p2, $q)    # ⊢ q → p
+
+goal = iff_intro(@p_imp_q, @q_imp_p)  # ⊢ p = q
+
+# `↔` elaborates to `=`; either spelling checks the same term.
+check ($p $q ↔)

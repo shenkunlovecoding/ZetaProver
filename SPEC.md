@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.9.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.10.0 (implemented)**.
 
-Milestone status at v0.9.0:
+Milestone status at v0.10.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -14,16 +14,20 @@ Milestone status at v0.9.0:
 | False / defined negation / ex falso | implemented | `examples/not_false.zp`, `examples/double_negation_intro.zp` |
 | deduction / implication introduction | implemented with explicit hypothesis sets | §8, `docs/design.md` |
 | Universal addition associativity | checked by induction and generalization | `examples/plus_assoc_universal.zp`, `examples/plus_assoc_instantiated.zp` |
+| existential quantifier | implemented (`ax_ex_intro` + `ex_elim`) | `examples/exists_zero.zp`, `examples/exists_elim.zp` |
+| equivalence introduction | implemented (`ax_iff_intro` + `iff_intro`) | `examples/iff_intro.zp` |
+| primitive order `≤` / `<` | implemented with Peano axioms | `examples/order_basics.zp`, `examples/order_sugar.zp` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
 | Peano successor separation | implemented | `examples/succ_separation.zp` |
 | checked same-kernel imports | implemented (source replay) | `examples/imported_zero.zp`, `examples/succ_cancel_imported.zp` |
-| `exfalso` / `deduct_mp` / `deduct2` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
+| `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
-The v0.9.0 implementation covers the trusted core, the sort gate, universal
-generalization, Hilbert deduction, all three milestones, λ/bracket abstraction,
-the `unfold_pred` / `fold_pred` derived macros, primitive falsity and defined
-negation, Peano successor separation, `natp` addition closure and checked
-same-kernel lemma imports.
+The v0.10.0 implementation covers the trusted core, the sort gate, universal
+generalization and existential elimination, Hilbert deduction, all three M
+milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
+macros, primitive falsity and defined negation, Peano successor separation,
+`natp` addition closure, checked same-kernel lemma imports, propositional
+extensionality, and the primitive `≤` / `<` order relations.
 
 This document describes the intended calculus and the current implementation boundary. The proof targets are:
 
@@ -283,6 +287,7 @@ congr(@a_eq_b, x)                        Γ ⊢ a x = b x
 rewrite(@a_eq_b, @phi_a)                 Γ₁ ∪ Γ₂ ⊢ phi_b
 rewrite_at(@a_eq_b, @phi_a, path)        Γ₁ ∪ Γ₂ ⊢ phi_b at path
 forall_intro(p, x, @p_x)                 Γ ⊢ ∀p
+ex_elim(p, x, q, @∃p, @p_x_imp_q)        Γ₁ ∪ Γ₂ ⊢ q
 assume(P)                                {P} ⊢ P
 deduct(@d, H)                            Γ \ {H} ⊢ H → P
 close(d)                                 Thm, only when Γ = ∅
@@ -296,6 +301,12 @@ a non-reserved parameter atom, requires the premise to be exactly `p x`,
 requires `x` not to occur in `p` (the predicate eigenparameter condition), and
 requires `x` not to occur in any hypothesis in `Γ`.  Its conclusion is
 sort-checked, which forces `p : Nat → Prop`.
+
+`ex_elim` is the dual elimination rule.  Given `∃p` and `p x → q`, it concludes
+`q`; it requires `x` to be a non-reserved atom, the first premise to be exactly
+`∃p`, the second to be exactly `p x → q`, and `x` not to occur in `p`, in `q`,
+or in `Γ₁ ∪ Γ₂`.  It shares the eigenparameter predicate/hypothesis checks with
+`forall_intro` (`ensure_absent_from_term` / `ensure_absent_from_hyps`).
 
 `assume` sort-checks and records a temporary hypothesis.  `deduct` requires `H`
 to be present in the node's hypothesis set and removes exactly that one
@@ -313,6 +324,7 @@ ax_eq_sym(a, b)      ⊢ (a = b) → (b = a)
 ax_eq_trans(a,b,c)   ⊢ (a = b) → (b = c) → (a = c)
 ax_iff_left(p,q)     ⊢ (p = q) → (p → q)
 ax_iff_right(p,q)    ⊢ (p = q) → (q → p)
+ax_iff_intro(p,q)    ⊢ (p → q) → (q → p) → (p = q)
 
 ax_I(x)              ⊢ I x = x
 ax_K(x,y)             ⊢ K x y = x
@@ -330,6 +342,18 @@ ax_succ_ne_zero()      ⊢ (succ 0 = 0) → False
 ax_succ_injective(x,y)  ⊢ (succ x = succ y) → x = y
 ax_nat_ind(p)         ⊢ p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)
 ax_forall_inst(p,x)   ⊢ (∀p) → p x
+ax_ex_intro(p,x)      ⊢ p x → ∃p
+
+ax_le_refl(x)         ⊢ x ≤ x
+ax_le_zero(x)         ⊢ 0 ≤ x
+ax_le_succ(x)         ⊢ x ≤ succ x
+ax_le_trans(x,y,z)    ⊢ x ≤ y → y ≤ z → x ≤ z
+ax_le_antisym(x,y)    ⊢ x ≤ y → y ≤ x → x = y
+ax_le_succ_congr(x,y) ⊢ x ≤ y → succ x ≤ succ y
+ax_le_succ_reflect(x,y) ⊢ succ x ≤ succ y → x ≤ y
+ax_lt_le_succ(x,y)    ⊢ x < y → succ x ≤ y
+ax_le_succ_lt(x,y)    ⊢ succ x ≤ y → x < y
+ax_not_lt_zero(x)     ⊢ x < 0 → False
 ```
 
 `ax_plus_0` and `ax_plus_succ` are the two recursion equations of `+` on the
@@ -340,6 +364,17 @@ second argument.  The left-zero rules used by M3 are derived instances:
 
 `ax_natp_plus(x,y)` has shape `natp x → natp y → natp (x + y)` and is
 used to keep compound arithmetic terms inside the Nat fragment.
+
+`ax_iff_intro(p,q)` is propositional extensionality: together with
+`ax_iff_left`/`ax_iff_right` it makes `=` on propositions a complete
+equivalence.  The untrusted `iff_intro(@p_imp_q, @q_imp_p)` macro expands to
+`ax_iff_intro` plus two `mp` steps.  `↔` is surface sugar for `=`.
+
+`≤` and `<` are primitive `Nat → Nat → Prop` constants.  The order axioms give
+reflexivity, `0 ≤ x`, `x ≤ succ x`, transitivity, antisymmetry, successor
+congruence/reflection, the strict/weak bridge `x < y ↔ succ x ≤ y`, and
+`¬(x < 0)`.  `≥` and `>` are zero-cost surface sugar: `(a b ≥)` elaborates to
+`(b a ≤)` and `(a b >)` to `(b a <)`; neither is a kernel constant.
 
 The exact Rust signatures are authoritative for implementation. The executable
 examples also demonstrate importing a concrete successor-injectivity instance
@@ -359,6 +394,9 @@ natp    : Nat → Prop
 =       : A → A → Prop
 →       : Prop → Prop → Prop
 ∀       : (Nat → Prop) → Prop
+∃       : (Nat → Prop) → Prop
+≤       : Nat → Nat → Prop
+<       : Nat → Nat → Prop
 I       : A → A
 K       : A → B → A
 B       : (B → C) → (A → B) → A → C
@@ -396,6 +434,12 @@ Implemented:
 4. **Flat artifact.**  Generalization and deduction consume finished
    derivations and return finished derivations; the trace remains a flat
    dependency DAG.
+5. **Existential introduction and elimination.**  `ax_ex_intro(p, x)` proves
+   `p x → ∃p` at any witness `x`.  `ex_elim(p, x, q, @∃p, @(p x → q))` concludes
+   `q` when `x` is a non-reserved atom that does not occur in `p`, in `q`, or in
+   an open hypothesis.  The rule is the exact dual of `forall_intro` and shares
+   its freshness helpers; it is primitive because the combinator-encoded
+   predicate has no kernel normalizer to build the quantified premise from.
 
 No mutable tactic context is introduced by any of this.  The representation is
 `Thm { kernel, prop, hyps }`, where `hyps` is an index into an interned,
@@ -405,7 +449,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.9.0; the texts below state the results
+All three milestones are checked at v0.10.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`
@@ -540,16 +584,24 @@ The current kernel does claim:
 - application congruence (`congr`) and prefix combinator reduction (§6, §10);
 - three checked quantified Peano milestones, including a genuine induction
   proof (§9);
+- existential introduction / elimination with the shared eigenparameter
+  discipline (`ax_ex_intro`, `ex_elim`);
+- propositional extensionality (`ax_iff_intro`, `iff_intro`) and primitive
+  `≤` / `<` order relations with their Peano axioms;
+- zero-cost surface sugar for `≥`, `>` and `↔`;
 - untrusted λ elaboration / bracket abstraction and the `unfold_pred` /
   `fold_pred` normalizer macros (§4.1, §10);
 - the `natp` addition closure and Peano successor separation schemas (§6);
 - checked same-kernel source imports (§5);
-- `exfalso` / `deduct_mp` source macros that expand to primitive calls (§10).
+- `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros that expand
+  to primitive calls (§10).
 
 It does not claim:
 
 - complete type/sort soundness beyond the fixed signature environment;
-- complete first-order logic;
+- complete first-order logic (quantifiers range only over `Nat`);
+- a complete order theory (no trichotomy, addition monotonicity or
+  `x ≤ y ↔ ∃k. x + k = y`);
 - classical double-negation elimination or excluded middle;
 - decidability or completeness;
 - import/export compatibility with Lean, Coq, Isabelle or Metamath.
@@ -572,9 +624,10 @@ phase:
 
 The three quantified theorems are executable, the deduction layer is
 implemented without a mutable context, bracket abstraction and predicate
-normalization are available as untrusted elaboration, the key ill-sorted terms
-and malformed deductions are rejected, and the trusted kernel and flat proof
-format are intact. General S abstraction and deep structural display are
-implemented. The next implementation work is an indexed theorem library with
-parameterized aliases, and a larger Peano lemma library (associativity,
-commutativity, distributivity, `plus_succ` reuse).
+normalization are available as untrusted elaboration, existential elimination
+and primitive order reasoning are checked, the key ill-sorted terms and
+malformed deductions are rejected, and the trusted kernel and flat proof format
+are intact. General S abstraction and deep structural display are implemented.
+The next implementation work is an indexed theorem library with parameterized
+aliases, and a larger Peano lemma library (associativity, commutativity,
+distributivity, `plus_succ` reuse, and order/existential lemmas).

@@ -1,10 +1,10 @@
-# Calculus extension design: parameters, generalization, deduction
+# Calculus extension design: parameters, generalization, deduction, exists and order
 
 This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.9.0**:
+Status at **v0.10.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -14,14 +14,18 @@ Status at **v0.9.0**:
 | falsity / negation | implemented | `False`, `ax_false_elim`, surface `¬` |
 | sort gate (`Signature validation`) | implemented, with rollback on failure | `crates/zeta-core/src/sort.rs` |
 | universal generalization | implemented | `Kernel::forall_intro` |
+| existential introduction / elimination | implemented | `Kernel::ax_ex_intro`, `Kernel::ex_elim` |
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
 | successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
+| propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
+| primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
+| `≥` / `>` / `↔` surface sugar | implemented (untrusted, zero kernel cost) | `crates/zeta-syntax/src/term_text.rs` |
 | checked lemma imports | implemented (source replay) | `import NAME = "path.zp"` in `crates/zeta-syntax/src/script.rs` |
 | λ surface syntax / bracket abstraction | implemented (untrusted, general S basis) | `crates/zeta-syntax/src/bracket.rs` |
 | predicate unfold/fold macros | implemented as proof-producing normalizers | `unfold_pred`, `fold_pred` in `crates/zeta-syntax/src/macros.rs` |
-| derived-rule macros | implemented, including `nat_ind`, `exfalso`, `deduct_mp` | `crates/zeta-syntax/src/macros.rs` |
+| derived-rule macros | implemented, including `nat_ind`, `exfalso`, `deduct_mp`, `iff_intro` | `crates/zeta-syntax/src/macros.rs` |
 
 The next extension points are listed at the end of this document.
 
@@ -559,7 +563,94 @@ so construction, rendering and dropping the deep tree avoid stack recursion.
 The 2,000-level regression checks the complete output at default stack size.
 This is not a general resource-bound claim for all normalization or kernel APIs.
 
-## 8. Explicit next extension points
+## 8. Existential quantifier, equivalence introduction and order
+
+### 8.1 Why `ex_elim` is primitive
+
+`∃` has the same `(Nat → Prop) → Prop` signature as `∀`.  Introduction is a
+plain axiom schema:
+
+```text
+ax_ex_intro(p, x)   p x → ∃p
+```
+
+Elimination is the dual of `forall_intro`:
+
+```text
+ex_elim(p, x, q, @∃p, @(p x → q))   q
+  provided x is a non-reserved atom,
+           x ∉ p, x ∉ q, x ∉ Γ₁ ∪ Γ₂
+```
+
+The rule is primitive rather than an axiom plus a macro.  The natural axiom
+form is `(∃p) → (∀ λx. p x → q) → q`, but the kernel has no binder and no
+normalizer: the combinator-encoded predicate `Φ(→, p, K q)` is not
+syntactically `p x → q` after application.  A macro would have to normalize the
+open derivation and then generalize it, which is possible but adds many steps
+and moves the key side condition into untrusted code.  Making `ex_elim`
+primitive keeps the freshness check in the trusted kernel and gives it exactly
+the same `x ∉ p`, `x ∉ Γ` discipline as `forall_intro`.  Both rules call the
+shared `ensure_absent_from_term` / `ensure_absent_from_hyps` helpers.
+`ax_ex_intro` supplies the witness, and `ex_elim` consumes an *open*
+derivation of `p x → q`; the flat hypothesis sets make the eigenparameter
+condition checkable on the finished node.
+
+`examples/exists_zero.zp` exercises introduction.  `examples/exists_elim.zp`
+proves `(∃n. n = 0) → (∃n. 0 = n)` by assuming `∃p` and `p x`, normalizing
+`p x` with primitive equations, deriving `∃q`, discharging `p x`, and applying
+`ex_elim`.
+
+### 8.2 Equivalence introduction
+
+The existing `ax_iff_left` / `ax_iff_right` are the two elimination directions
+for `=` on propositions.  The missing introduction direction is propositional
+extensionality:
+
+```text
+ax_iff_intro(p, q)   (p → q) → (q → p) → (p = q)
+```
+
+This is an axiom because it is not derivable from the elimination directions.
+In the intended truth-value model of `Prop` it is valid.  The untrusted
+`iff_intro(@p_imp_q, @q_imp_p)` macro recovers `p` and `q` from the forward
+premise and emits `ax_iff_intro` plus two `mp` steps.  `examples/iff_intro.zp`
+proves `natp(0) = natp(I 0)` by rewriting both directions into implications.
+
+### 8.3 Primitive order and zero-cost sugar
+
+`≤` and `<` are `Nat → Nat → Prop` constants.  The axiom set is the standard
+Peano order basis:
+
+```text
+x ≤ x                                   ax_le_refl
+0 ≤ x                                   ax_le_zero
+x ≤ succ x                              ax_le_succ
+x ≤ y → y ≤ z → x ≤ z                   ax_le_trans
+x ≤ y → y ≤ x → x = y                   ax_le_antisym
+x ≤ y → succ x ≤ succ y                 ax_le_succ_congr
+succ x ≤ succ y → x ≤ y                 ax_le_succ_reflect
+x < y → succ x ≤ y                      ax_lt_le_succ
+succ x ≤ y → x < y                      ax_le_succ_lt
+x < 0 → False                           ax_not_lt_zero
+```
+
+The last two axioms define `<` relative to `≤`.  From them and
+`ax_le_refl(succ x)`, `x < succ x` is a two-step derivation; see
+`examples/order_basics.zp`.  The set is sound in the standard natural numbers
+but intentionally incomplete: no trichotomy, addition monotonicity or
+`∃`-based characterization is included.
+
+`≥` and `>` are **not** kernel constants.  `term_text::intern` sees an applied
+list `(a b ≥)` and builds the primitive `≤ b a` directly; `(a b >)` becomes
+`< b a`.  This is zero cost because it happens before the kernel and produces
+exactly the primitive term id.  A named alias such as `term ge = ≥` elaborates
+to the flipped-relation function `C ≤`, so applying it is a reducible
+combinator term; the direct application form is the one that stays
+syntactically primitive.  `↔` elaborates to `=`.  Display renders `≤`, `<`,
+`∀` and `∃`; it has no `≥`/`>` cases because those symbols never reach the
+kernel.
+
+## 9. Explicit next extension points
 
 These are separate tasks, not hidden shortcuts in the milestone proofs:
 

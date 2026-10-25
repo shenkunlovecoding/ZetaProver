@@ -1,0 +1,33 @@
+# ZetaProver — existential elimination:  (∃n. n = 0) → (∃n. 0 = n)
+#
+# This is the standard ∃-elimination pattern.  Under the open hypothesis
+# `∃p` we assume `p x` for a fresh parameter `x`, derive `∃q`, discharge
+# `p x` to get `p x → ∃q`, and finally eliminate:
+#
+#   ex_elim(p, x, ∃q, @∃p, @(p x → ∃q))  ⟹  ∃q
+#
+# The kernel checks `x ∉ p`, `x ∉ ∃q` and `x ∉ Γ`, reusing the same
+# eigenparameter condition as `forall_intro`.
+
+term p   = (= 0 C)             # λn. n = 0
+term q   = (0 =)               # λn. 0 = n
+term ex_p = ($p ∃)
+term ex_q = ($q ∃)
+term p_x = (x $p)
+term q_x = (x $q)
+
+h_ex = assume($ex_p)                 # {∃p} ⊢ ∃p
+h_px = assume($p_x)                  # {∃p, p x} ⊢ p x
+h_px_normal = unfold_pred(@h_px, $p, x)  # {∃p, p x} ⊢ x = 0
+
+sym = ax_eq_sym(x, 0)                # ⊢ x = 0 → 0 = x
+zero_eq_x = mp(@h_px_normal, @sym)   # {∃p, p x} ⊢ 0 = x   (this is q x)
+
+intro = ax_ex_intro($q, x)           # ⊢ q x → ∃q
+ex_q_proof = mp(@zero_eq_x, @intro)  # {∃p, p x} ⊢ ∃q
+
+body = deduct(@ex_q_proof, $p_x)     # {∃p} ⊢ p x → ∃q
+elim = ex_elim($p, x, $ex_q, @h_ex, @body)  # {∃p} ⊢ ∃q
+goal = deduct(@elim, $ex_p)          # ⊢ (∃p) → (∃q)
+
+check ($ex_p $ex_q →)

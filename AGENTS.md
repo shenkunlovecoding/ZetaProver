@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.9.0`（Cargo workspace version）。
+- 版本：`v0.10.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -66,7 +66,20 @@ Lean / Gentzen 风格：
   `nat_ind` 对 c 归纳；`examples/plus_assoc_universal.zp`（161 steps）进一步
   泛化 a,b；`examples/plus_assoc_instantiated.zp`（221 steps）验证复合项实例化。
   本批不新增 kernel 公理或规则。`deduct2` 按 H1,H2 顺序执行两次 primitive deduct。
-- 当前验证状态（v0.9.0）：默认栈 `cargo test` 173 passed，0 failed（含 doctest）；
+- v0.10.0：量化与序关系扩展。
+  - `∃ : (Nat → Prop) → Prop` 作为 builtin；`ax_ex_intro(p,x) : p x → ∃p`；
+    `ex_elim(p,x,q,@∃p,@(p x → q)) : q` 是 primitive inference rule，复用
+    `forall_intro` 的 freshness 检查（x ∉ p、x ∉ q、x ∉ Γ）。
+  - `ax_iff_intro(p,q) : (p→q) → (q→p) → (p = q)` 补齐命题等价引入；
+    `iff_intro(@p→q,@q→p)` 宏展开为 `ax_iff_intro` + 两次 `mp`。
+  - `≤` / `<` 作为 primitive `Nat → Nat → Prop` 关系，配套 10 条 Peano
+    序公理（refl/zero/succ/trans/antisym/succ congruence/reflection/
+    strict bridge/not-lt-zero）。
+  - `≥` / `>` / `↔` 是零成本表面糖：`(a b ≥)` 直接 elaborate 为 `(b a ≤)`，
+    `(a b >)` 为 `(b a <)`，`(p q ↔)` 为 `(p q =)`；kernel 无对应常量。
+  - 可执行示例：`exists_zero.zp`、`exists_elim.zp`、`iff_intro.zp`、
+    `order_basics.zp`、`order_sugar.zp`。
+- 当前验证状态（v0.10.0）：默认栈 `cargo test` 196 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -185,6 +198,9 @@ cargo run -q -- rules
 已知限制：
 
 - 否定定义为 `P → False`；没有经典双重否定消去或排中律；
+- `∀` / `∃` 只量化 Nat 个体；没有高阶量化、多类量词或 sorts 扩展；
+- `≤` / `<` 只给出一组 Peano 序公理；没有全序/三歧性、加法保序或
+  与 `∃` 的 `le = ∃k. a+k=b` 等价刻画；
 - 深层 display 超过 128 层或 20000 节点时输出结构表示，不解释量词；
   其他 parser/kernel/normalizer 的全局资源上限尚未保证；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，

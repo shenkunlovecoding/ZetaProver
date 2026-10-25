@@ -1,7 +1,7 @@
 # ZetaProver project model
 
-Last updated: 2026-10-25 04:55 UTC
-Basis: v0.9.0 Nat addition closure commit 8e316b7 on main
+Last updated: 2026-10-25 (v0.10.0)
+Basis: v0.10.0 existential / equivalence / order extension on main
 
 ZetaProver is a Rust workspace for machine-generated Hilbert proofs. Proofs are
 flat SSA dependency DAGs; canonical terms are hash-consed postfix application
@@ -33,11 +33,19 @@ lifts prefix equations with congr. Addition preserves naturality through the
 checked ax_natp_plus schema. Deep display uses iterative structural output past
 depth 128 or 20,000 nodes.
 
-Validation is local for the current batch. cargo test passes 173 tests (including
+Existential quantification is Nat-only and dual to forall: ax_ex_intro supplies
+a witness, while the primitive ex_elim rule consumes an open p x → q derivation
+and enforces x∉p, x∉q, x∉Γ through the same helpers as forall_intro.
+ax_iff_intro is propositional extensionality and completes the ax_iff_left/right
+eliminators; iff_intro is its untrusted macro. ≤ and < are primitive
+Nat→Nat→Prop relations with a ten-axiom Peano order basis; ≥, > and ↔ are
+zero-cost parser sugar and have no kernel constants.
+
+Validation is local for the current batch. cargo test passes 196 tests (including
 the doctest) at the default stack size; cargo clippy --all-targets is clean.
 
 Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an
 automatic commit. See STATE.md for current continuation. Remaining main scope:
 theorem-library organization with parameterized aliases, and a Peano lemma
-library. Imports replay/check in the owning kernel with a 32-level nested path
-cap; never deserialize Thm.
+library including order/existential lemmas. Imports replay/check in the owning
+kernel with a 32-level nested path cap; never deserialize Thm.

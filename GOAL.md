@@ -1,5 +1,19 @@
 # ZetaProver Goals
 
+## Checked quantifier and order milestone
+
+`examples/exists_zero.zp` proves `∃n. n = 0` through `ax_ex_intro`.
+`examples/exists_elim.zp` proves `(∃n. n = 0) → (∃n. 0 = n)` through the
+primitive `ex_elim` rule, which shares the eigenparameter discipline with
+`forall_intro` (`x ∉ p`, `x ∉ q`, `x ∉ Γ`).
+
+`examples/iff_intro.zp` proves `natp(0) = natp(I 0)` through `ax_iff_intro`
+(propositional extensionality) and the `iff_intro` macro, completing the
+`ax_iff_left` / `ax_iff_right` elimination pair.  `examples/order_basics.zp`
+derives `x < succ x` from the primitive `≤` / `<` axioms, and
+`examples/order_sugar.zp` checks `1 ≥ 0` as the zero-cost surface sugar for
+`0 ≤ 1`.  No `≥`, `>` or `↔` kernel constants are introduced.
+
 ## Checked associativity milestone
 
 `examples/plus_assoc_induct_c.zp` combines imported base and successor proofs
@@ -12,7 +26,7 @@ and indexed/parameterized source aliases remain open.
 
 ## Current Objective
 
-**Current version: v0.9.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.10.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -60,9 +74,23 @@ v0.9.0 adds the closed `compound_plus_zero.zp` and `compound_left_zero_congr.zp`
 and `plus_assoc_succ.zp` supplies the successor case from an induction hypothesis. It also adds the sort-checked `natp` addition closure schema, the prerequisite
 for applying arithmetic lemmas to compound sums.
 
+v0.10.0 adds the dual quantifier and the first non-equality relations:
+
+- `∃ : (Nat → Prop) → Prop`, the introduction axiom
+  `ax_ex_intro(p, x) : p x → ∃p`, and the primitive elimination rule
+  `ex_elim(p, x, q, @∃p, @(p x → q)) : q`, which reuses the `forall_intro`
+  eigenparameter checks.
+- `ax_iff_intro(p, q) : (p → q) → (q → p) → (p = q)` and the
+  `iff_intro(@p→q, @q→p)` macro, completing propositional equivalence.
+- Primitive `≤` / `<` relations with ten Peano order axioms
+  (reflexivity, zero, successor, transitivity, antisymmetry, successor
+  congruence/reflection, the strict/weak bridge, and `¬(x < 0)`).
+- Zero-cost surface sugar `(a b ≥) ↦ (b a ≤)`, `(a b >) ↦ (b a <)` and
+  `(p q ↔) ↦ (p q =)`; no new kernel constants back them.
+
 The remaining usability objective is reusable theorem-library organization
 with parameterized aliases, and a Peano arithmetic lemma library
-(associativity, commutativity, distributivity).
+(associativity, commutativity, distributivity, and order/existential lemmas).
 
 The project's core design remains unchanged:
 
@@ -312,7 +340,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.9.0)
+## Status (v0.10.0)
 
 All Definition-of-Done items above are met:
 
@@ -330,7 +358,7 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (153 tests, including the doctest) at default stack size.
+5. `cargo test` passes (196 tests, including the doctest) at default stack size.
    The 2,000-level display test and its quantified variant pass without an
    enlarged-stack workaround. `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /

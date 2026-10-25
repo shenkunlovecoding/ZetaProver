@@ -1,0 +1,12 @@
+# ZetaProver — `≥` is zero-cost surface sugar for the flipped `≤`
+#
+# There is no `≥` kernel constant.  The term parser elaborates `(a b ≥)` to
+# `C(≤, a, b)`, which reduces to `b ≤ a`; display and the kernel only ever see
+# the primitive `≤`.  The same mechanism gives `>` as flipped `<`.
+
+term one = (0 succ)              # 1
+
+le = ax_le_zero($one)            # ⊢ 0 ≤ 1
+
+# `(1 0 ≥)` elaborates to `0 ≤ 1`, so this checks the same theorem.
+check ($one 0 ≥)

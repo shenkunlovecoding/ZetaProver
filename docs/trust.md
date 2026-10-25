@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.9.0 prototype.
+and what is explicitly **not** claimed by the v0.10.0 prototype.
 
 ## Trusted computing base
 
@@ -70,8 +70,8 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.9.0 |
-|----------------|------|
+| prototype hole | v0.10.0 |
+|----------------|---------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
 | no whitelist of allowed rule calls | the Rust type system is the whitelist: only `zeta_core::kernel` can produce `Thm`, and it exposes only the checked rules |
@@ -87,11 +87,14 @@ before the `Thm` is created:
   propositions (two truth values).
 * Every atom has a simply typed signature, e.g. `0 : Nat`,
   `succ : Nat → Nat`, `+ : Nat → Nat → Nat`, `natp : Nat → Prop`,
-  `→ : Prop → Prop → Prop`, `∀ : (Nat → Prop) → Prop`.
+  `→ : Prop → Prop → Prop`, `∀ : (Nat → Prop) → Prop`,
+  `∃ : (Nat → Prop) → Prop`, `≤ : Nat → Nat → Prop`,
+  `< : Nat → Nat → Prop`.
 * Application is curried typed application; an atom is also allowed to be a
   function argument only when its type permits it.
 * `=` denotes identity (Leibniz equality); `→` is material implication and `∀`
-  is universal quantification over natural numbers.
+  / `∃` quantify over natural numbers.  On propositions, `=` is truth-value
+  equality, and `ax_iff_intro` assumes the corresponding extensionality.
 * The combinators denote the usual functions on the appropriate function spaces.
 
 Under this reading every axiom below is valid in the standard set-theoretic
@@ -112,7 +115,10 @@ Consequences:
 * an equality must compare two terms of the same sort;
 * one parameter cannot be used at two incompatible sorts in one kernel;
 * `∀ p` requires `p : Nat → Prop`, so universal quantification ranges over
-  naturals only.
+  naturals only;
+* `∃ p` has the same `(Nat → Prop) → Prop` signature, so existential
+  quantification also ranges over naturals only;
+* `≤` and `<` require two `Nat` arguments and produce a `Prop`.
 
 The checker can only reject; it never rewrites, normalises or infers a
 principal type.  Failed checks are transactional: the kernel rolls back the
@@ -183,6 +189,42 @@ These are the usual laws of identity.
 
 Read on propositions, equality of truth values implies both implications.
 
+### Equivalence introduction
+
+`(p → q) → (q → p) → (p = q)` is propositional extensionality.  In the intended
+model propositions are truth values, so two propositions with the same truth
+value are equal; both implications force exactly that.  This is an additional
+axiom, not a derivable theorem: the two elimination directions alone do not
+imply it.  It is consistent with the existing equality axioms and with
+`False`/`→`, and it makes `=` on propositions a complete equivalence.
+The `iff_intro` macro is untrusted elaboration of this axiom plus two `mp`
+steps; it cannot construct a theorem directly.
+
+### Order relations
+
+`≤` and `<` are primitive `Nat → Nat → Prop` constants with these axioms:
+
+```text
+x ≤ x
+0 ≤ x
+x ≤ succ x
+x ≤ y → y ≤ z → x ≤ z
+x ≤ y → y ≤ x → x = y
+x ≤ y → succ x ≤ succ y
+succ x ≤ succ y → x ≤ y
+x < y → succ x ≤ y
+succ x ≤ y → x < y
+x < 0 → False
+```
+
+They hold in the standard natural numbers with the usual order, so they add no
+inconsistency.  The two `<`/`≤` bridge axioms define `<` completely relative to
+`≤`; the remaining axioms are the standard Peano order facts.  `≥` and `>` are
+**not** kernel constants: the untrusted parser elaborates `(a b ≥)` to
+`(b a ≤)` and `(a b >)` to `(b a <)`, and the display layer only ever sees
+`≤` / `<`.  A bug in this sugar can only produce a different (or rejected)
+term, never a theorem the kernel did not check.
+
 ### Combinator axioms
 
 ```text
@@ -247,6 +289,37 @@ which is exactly `∀p`.  Binding a reserved constant (`0`, `succ`, …) is reje
 so that `natp 0` cannot be turned into `∀n. natp n`; a predicate or hypothesis
 mentioning `x` is rejected because it would capture the placeholder.  The full
 argument is in [design.md](design.md).
+
+### Existential introduction and elimination
+
+`ax_ex_intro(p, x)` proves `p x → ∃p`; any well-sorted term `x` is a witness.
+
+```text
+∃-intro:  Γ ⊢ p x        ⟹  Γ ⊢ ∃p
+∃-elim:   Γ₁ ⊢ ∃p,  Γ₂ ⊢ p x → q
+          ⟹  Γ₁ ∪ Γ₂ ⊢ q   provided x is a parameter,
+                                x does not occur in p,
+                                x does not occur in q,
+                                and x does not occur in Γ₁ ∪ Γ₂
+```
+
+`ex_elim` is the dual of `forall_intro`.  In the intended model, `∃p` gives a
+witness `w` with `p w`.  The second premise is a schematic derivation of
+`p x → q` at a parameter `x`; because `x` occurs in neither `p`, `q` nor the
+open hypotheses, the derivation can be instantiated at `w`, and modus ponens
+yields `q`.  The `x ∉ p` condition prevents capture in the predicate, `x ∉ q`
+keeps the conclusion independent of the witness, and the hypothesis check keeps
+an open derivation from smuggling a fact about one placeholder into the result.
+The rule is primitive because the combinator-encoded predicate has no kernel
+normalizer with which to build the quantified `∀` premise; keeping it primitive
+also means the same `ensure_absent_from_term` / `ensure_absent_from_hyps`
+helpers are shared with `forall_intro`.
+
+### Equivalence introduction and order
+
+These are described with the other equivalence and order axioms above.  The
+macro `iff_intro` is untrusted; `≤` / `<` are trusted axioms; `≥`, `>` and `↔`
+are untrusted surface/display sugar only.
 
 ### Assumptions and deduction
 
@@ -314,6 +387,15 @@ occurs after closure. Imported compound-term specialization uses ordinary
 `deduct2` is untrusted elaboration of two `deduct` calls. It inherits their exact
 hypothesis-membership checks and cannot silently remove additional assumptions.
 
+`iff_intro` is untrusted elaboration of `ax_iff_intro` plus two `mp` calls. It
+recovers the propositions from the forward premise and cannot construct a
+theorem directly. The axiom itself is trusted and assumed consistent with the
+truth-value reading of `Prop`.  The order axioms are ordinary sort-checked
+implications/equalities over the primitive `≤` / `<` constants; they are
+standard Peano facts and cannot construct `False` without an additional
+refutable premise.  `ex_elim` is a kernel rule, not a macro: the freshness
+checks run before `make_with`, so a failed attempt cannot return a theorem.
+
 ### Checked lemma imports
 
 `import NAME = "path.zp"` is an executor convenience, not a trusted rule. The
@@ -365,7 +447,9 @@ different (or rejected) proof, not an unsound theorem.
 ## What is assumed
 
 1. **Consistency of the axioms** in the intended model.  This is a standard
-   mathematical fact for the above axioms; it is not machine-checked here.
+   mathematical fact for the above axioms — including the Peano order axioms
+   and propositional extensionality (`ax_iff_intro`) read as truth-value
+   equality on a two-element `Prop`; it is not machine-checked here.
 2. **The declared signatures are the intended ones.**  The kernel enforces
    well-sortedness against `sort.rs`; it assumes those signatures (and the
    intended simply typed reading of the combinators) are the right model.
@@ -395,8 +479,18 @@ different (or rejected) proof, not an unsound theorem.
   signature environment above.  It is not a dependent type checker, has no
   user-declared types and no polymorphism beyond the built-in combinator
   schemas.
-* **No equivalence introduction.**  `ax_iff_left/right` eliminate an equality of
-  propositions; there is no `↔` introduction rule yet.
+* **Propositional extensionality is an axiom.**  `ax_iff_intro` is the only
+  introduction direction for `=` on propositions.  It is assumed, not derived;
+  the consistency argument is the truth-value reading of `Prop`.
+* **Quantifiers range over `Nat` only.**  `∀` and `∃` both have signature
+  `(Nat → Prop) → Prop`; there is no quantification over `Prop`, over function
+  spaces or over multiple sorts.
+* **The order theory is partial.**  The ten `≤` / `<` axioms do not include
+  trichotomy, addition monotonicity, or the `x ≤ y ↔ ∃k. x + k = y`
+  characterization.  They are sound in the standard model but not complete.
+* **`≥`, `>` and `↔` are untrusted sugar.**  They exist only in the parser and
+  display layer; no kernel constant or axiom names them.  A sugar bug can only
+  change or reject a term, never create an unchecked theorem.
 * **Deduction is primitive, not expanded to Hilbert A1/A2.**  `deduct` is a
   kernel rule justified by the deduction theorem.  It is not rewritten into
   `ax_imp_1` / `ax_imp_2` plus a syntactic induction, although the two
@@ -410,7 +504,7 @@ different (or rejected) proof, not an unsound theorem.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.9.0 does not do so.
+  in parallel, but v0.10.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker and imports run sequentially in one kernel.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
@@ -427,8 +521,8 @@ cargo test                       # parser, macros, examples and CLI
 
 The kernel's logical content is short enough to read in one sitting:
 [`kernel.rs`](../crates/zeta-core/src/kernel.rs) contains the opaque `Thm`, the
-inference rules (`mp`, `rewrite`, `rewrite_at`, `forall_intro`, `assume`,
-`deduct`, `close`) and the axiom constructors;
+inference rules (`mp`, `rewrite`, `rewrite_at`, `forall_intro`, `ex_elim`,
+`assume`, `deduct`, `close`) and the axiom constructors;
 [`sort.rs`](../crates/zeta-core/src/sort.rs) contains the sort gate.
 
 Deep inputs (depth over 128 or more than 20,000 visited nodes) bypass recursive

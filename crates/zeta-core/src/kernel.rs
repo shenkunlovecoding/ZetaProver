@@ -43,6 +43,9 @@
 //! * `rewrite_at(a = b, φ[a], path) = φ[b]` (explicit occurrence)
 //! * `forall_intro(p, x, p x) = ∀p` (eigenparameter `x` not occurring in `p`
 //!   or in an open hypothesis)
+//! * `ex_elim(p, x, q, ∃p, p x → q) = q` (eigenparameter `x` not occurring in
+//!   `p`, in `q` or in an open hypothesis; shares the freshness check with
+//!   `forall_intro`)
 //! * `assume(P) = {P} ⊢ P`
 //! * `deduct({P} ∪ Γ ⊢ Q, P) = Γ ⊢ P → Q`
 //! * `close(∅ ⊢ P) = ⊢ P`
@@ -50,12 +53,17 @@
 //! Axiom schemas:
 //!
 //! * equality: reflexivity, symmetry, transitivity
-//! * equivalence elimination: `(p = q) → (p → q)`, `(p = q) → (q → p)`
+//! * equivalence introduction and elimination:
+//!   `(p → q) → (q → p) → (p = q)`,
+//!   `(p = q) → (p → q)`, `(p = q) → (q → p)`
 //! * combinators: `I`, `K`, `B`, `C`, `S`, `Φ`
 //! * arithmetic: `natp 0`, `∀x. natp x → natp (succ x)`,
 //!   `∀x. natp x → x + 0 = x`, the successor recursion equation
 //!   `natp x → natp y → x + succ y = succ (x + y)`, and the induction schema
-//! * quantifier instantiation: `(∀p) → (p x)`
+//! * quantifier instantiation: `(∀p) → (p x)`; existential introduction:
+//!   `(p x) → (∃p)`
+//! * order: `≤` / `<` with reflexivity, zero, successor, transitivity,
+//!   antisymmetry, successor congruence/reflection and the strict/weak bridge
 //!
 //! Deduction is Hilbert-style but keeps the proof artifact flat: every
 //! [`Thm`] carries an immutable, explicitly interned hypothesis set `Γ`.  There
@@ -93,6 +101,12 @@ pub struct Consts {
     pub imp: TermId,
     /// `∀`
     pub forall: TermId,
+    /// `∃`
+    pub exists: TermId,
+    /// `≤`
+    pub le: TermId,
+    /// `<`
+    pub lt: TermId,
     /// `natp`
     pub natp: TermId,
     /// `I`
@@ -168,7 +182,7 @@ pub struct Kernel {
     id: u64,
     arena: Arena,
     consts: Consts,
-    builtin_atoms: [AtomId; 14],
+    builtin_atoms: [AtomId; 17],
     sort: SortCtx,
     param_sorts: HashMap<AtomId, Ty>,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
@@ -194,6 +208,9 @@ impl Kernel {
         let eq = arena.atom("=");
         let imp = arena.atom("→");
         let forall = arena.atom("∀");
+        let exists = arena.atom("∃");
+        let le = arena.atom("≤");
+        let lt = arena.atom("<");
         let natp = arena.atom("natp");
         let comb_i = arena.atom("I");
         let comb_k = arena.atom("K");
@@ -212,6 +229,9 @@ impl Kernel {
             eq,
             imp,
             forall,
+            exists,
+            le,
+            lt,
             natp,
             comb_i,
             comb_k,
@@ -237,6 +257,9 @@ impl Kernel {
             arena.as_atom(comb_c).expect("atom"),
             arena.as_atom(comb_s).expect("atom"),
             arena.as_atom(comb_phi).expect("atom"),
+            arena.as_atom(exists).expect("atom"),
+            arena.as_atom(le).expect("atom"),
+            arena.as_atom(lt).expect("atom"),
         ];
 
         Self {
@@ -493,6 +516,18 @@ impl Kernel {
         self.arena.app(self.consts.forall, &[p])
     }
 
+    fn exists(&mut self, p: TermId) -> TermId {
+        self.arena.app(self.consts.exists, &[p])
+    }
+
+    fn le_term(&mut self, a: TermId, b: TermId) -> TermId {
+        self.arena.app(self.consts.le, &[a, b])
+    }
+
+    fn lt_term(&mut self, a: TermId, b: TermId) -> TermId {
+        self.arena.app(self.consts.lt, &[a, b])
+    }
+
     fn app1(&mut self, f: TermId, x: TermId) -> TermId {
         self.arena.app(f, &[x])
     }
@@ -538,7 +573,7 @@ impl Kernel {
     /// persistent sort variable per kernel.
     fn atom_type(&mut self, atom: AtomId) -> Ty {
         // Order matches the construction of `builtin_atoms` in `new`.
-        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi] =
+        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt] =
             self.builtin_atoms;
         if atom == falsity {
             Ty::Prop
@@ -555,8 +590,10 @@ impl Kernel {
             Ty::arrow(a.clone(), Ty::arrow(a, Ty::Prop))
         } else if atom == imp {
             Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop))
-        } else if atom == forall {
+        } else if atom == forall || atom == exists {
             Ty::arrow(Ty::arrow(Ty::Nat, Ty::Prop), Ty::Prop)
+        } else if atom == le || atom == lt {
+            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Prop))
         } else if atom == i {
             let a = self.sort.fresh();
             Ty::arrow(a.clone(), a)
@@ -658,6 +695,57 @@ impl Kernel {
             None => self.arena.as_atom(term) == Some(atom),
             Some((head, args)) => head == atom || args.iter().any(|arg| self.occurs_in(*arg, atom)),
         }
+    }
+
+    /// The shared eigenparameter condition of the quantifier rules.
+    ///
+    /// `term` is the part of the conclusion that must not depend on the
+    /// generalized/witnessed parameter.  `forall_intro` and `ex_elim` both call
+    /// this helper (and [`Kernel::ensure_absent_from_hyps`]), so the rules
+    /// cannot drift apart.
+    fn ensure_absent_from_term(
+        &self,
+        rule: &str,
+        atom: AtomId,
+        term: TermId,
+        term_label: &str,
+    ) -> Result<(), Error> {
+        if self.occurs_in(term, atom) {
+            return Err(Error::new(
+                ErrorKind::NotFresh,
+                format!(
+                    "{rule}: the eigenparameter `{}` occurs in {term_label} {}",
+                    self.arena.atom_name(atom),
+                    self.arena.rpn(term)
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// The open-derivation half of the eigenparameter condition.
+    fn ensure_absent_from_hyps(
+        &self,
+        rule: &str,
+        atom: AtomId,
+        hyps: HypSetId,
+    ) -> Result<(), Error> {
+        if self.occurs_in_hyps(hyps, atom) {
+            let hypotheses = self
+                .hyps(hyps)
+                .iter()
+                .map(|hyp| self.arena.rpn(*hyp))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(Error::new(
+                ErrorKind::NotFresh,
+                format!(
+                    "{rule}: the eigenparameter `{}` occurs in an undischarged hypothesis\n  hypotheses: {hypotheses}",
+                    self.arena.atom_name(atom)
+                ),
+            ));
+        }
+        Ok(())
     }
 
     // ------------------------------------------------------------------
@@ -773,7 +861,8 @@ impl Kernel {
     ///
     /// 1. `param` is an atom,
     /// 2. `param` is not one of the reserved constants (`0`, `succ`, `+`, `=`,
-    ///    `→`, `∀`, `natp`, `I`, `K`, `B`, `C`, `S`, `Φ`, `False`),
+    ///    `→`, `∀`, `∃`, `≤`, `<`, `natp`, `I`, `K`, `B`, `C`, `S`, `Φ`,
+    ///    `False`),
     /// 3. `pred(param)` is exactly the theorem's proposition,
     /// 4. `param` does not occur in `pred` (the eigenvariable condition), and
     /// 5. `param` does not occur in any undischarged hypothesis of the
@@ -819,35 +908,99 @@ impl Kernel {
             ));
         }
 
-        if self.occurs_in(pred, atom) {
+        self.ensure_absent_from_term("forall_intro", atom, pred, "the predicate")?;
+        self.ensure_absent_from_hyps("forall_intro", atom, thm.hyps)?;
+
+        let prop = self.forall(pred);
+        self.make_with(prop, thm.hyps)
+    }
+
+    /// Existential elimination over an eigenparameter.
+    ///
+    /// From
+    ///
+    /// ```text
+    /// Γ₁ ⊢ ∃p          Γ₂ ⊢ p x → q
+    /// ```
+    ///
+    /// conclude `Γ₁ ∪ Γ₂ ⊢ q`, provided
+    ///
+    /// 1. `x` is an atom and not a reserved constant,
+    /// 2. `x` does not occur in `p` (the witness predicate is fixed),
+    /// 3. `x` does not occur in `q` (the conclusion is independent of the
+    ///    witness), and
+    /// 4. `x` does not occur in `Γ₁ ∪ Γ₂` (the open-derivation side
+    ///    condition).
+    ///
+    /// This is the dual of [`Kernel::forall_intro`]; both rules share
+    /// [`Kernel::ensure_absent_from_term`] and
+    /// [`Kernel::ensure_absent_from_hyps`].  It is the primitive form of the
+    /// usual Hilbert ∃-elimination schema: generalizing `p x → q` over the
+    /// eigenparameter `x` yields the `∀` premise, and two modus ponens steps
+    /// yield `q`.  Keeping it primitive avoids a kernel normalizer for the
+    /// combinator-encoded predicate.
+    pub fn ex_elim(
+        &mut self,
+        pred: TermId,
+        param: TermId,
+        conclusion: TermId,
+        exists: &Thm,
+        body: &Thm,
+    ) -> Result<Thm, Error> {
+        self.check(exists)?;
+        self.check(body)?;
+
+        let Some(atom) = self.arena.as_atom(param) else {
             return Err(Error::new(
-                ErrorKind::NotFresh,
+                ErrorKind::NotAParameter,
                 format!(
-                    "forall_intro: the eigenparameter `{}` occurs in the predicate {}",
-                    self.arena.atom_name(atom),
-                    self.arena.rpn(pred)
+                    "ex_elim: the witness argument {} is not an atom",
+                    self.arena.rpn(param)
                 ),
             ));
-        }
+        };
 
-        if self.occurs_in_hyps(thm.hyps, atom) {
-            let hypotheses = self
-                .hyps(thm.hyps)
-                .iter()
-                .map(|hyp| self.arena.rpn(*hyp))
-                .collect::<Vec<_>>()
-                .join(", ");
+        if self.is_builtin(atom) {
             return Err(Error::new(
-                ErrorKind::NotFresh,
+                ErrorKind::NotAParameter,
                 format!(
-                    "forall_intro: the eigenparameter `{}` occurs in an undischarged hypothesis\n  hypotheses: {hypotheses}",
+                    "ex_elim: cannot eliminate over the reserved constant `{}`",
                     self.arena.atom_name(atom)
                 ),
             ));
         }
 
-        let prop = self.forall(pred);
-        self.make_with(prop, thm.hyps)
+        let expected_exists = self.exists(pred);
+        if exists.prop != expected_exists {
+            return Err(Error::new(
+                ErrorKind::NotAnInstance,
+                format!(
+                    "ex_elim: the first premise is not the existential of the predicate\n  expected: {}\n  found:    {}",
+                    self.arena.rpn(expected_exists),
+                    self.arena.rpn(exists.prop)
+                ),
+            ));
+        }
+
+        let instance = self.app1(pred, param);
+        let expected_body = self.imp(instance, conclusion);
+        if body.prop != expected_body {
+            return Err(Error::new(
+                ErrorKind::NotAnInstance,
+                format!(
+                    "ex_elim: the second premise is not `p x → q`\n  expected: {}\n  found:    {}",
+                    self.arena.rpn(expected_body),
+                    self.arena.rpn(body.prop)
+                ),
+            ));
+        }
+
+        let hyps = self.union_hyps(exists.hyps, body.hyps);
+        self.ensure_absent_from_term("ex_elim", atom, pred, "the predicate")?;
+        self.ensure_absent_from_term("ex_elim", atom, conclusion, "the conclusion")?;
+        self.ensure_absent_from_hyps("ex_elim", atom, hyps)?;
+
+        self.make_with(conclusion, hyps)
     }
 
     // ------------------------------------------------------------------
@@ -1053,6 +1206,22 @@ impl Kernel {
         self.make(prop)
     }
 
+    /// Propositional extensionality: `⊢ (p → q) → ((q → p) → (p = q))`.
+    ///
+    /// This is the introduction counterpart of [`Kernel::ax_iff_left`] and
+    /// [`Kernel::ax_iff_right`].  The intended model reads `Prop` as a set of
+    /// truth values, so two propositions that imply each other are equal.
+    /// Together the three schemas make `=` on propositions a complete
+    /// equivalence: `p = q` iff both implications hold.
+    pub fn ax_iff_intro(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let pq = self.imp(p, q);
+        let qp = self.imp(q, p);
+        let eq = self.eq_term(p, q);
+        let inner = self.imp(qp, eq);
+        let prop = self.imp(pq, inner);
+        self.make(prop)
+    }
+
     // ------------------------------------------------------------------
     // combinator axioms (point-free abstraction)
     // ------------------------------------------------------------------
@@ -1188,6 +1357,107 @@ impl Kernel {
         let univ = self.forall(p);
         let instance = self.app1(p, x);
         let prop = self.imp(univ, instance);
+        self.make(prop)
+    }
+
+    /// Existential introduction: `⊢ (p x) → (∃ p)`.
+    ///
+    /// Any term `x` may serve as the witness.  The conclusion is the
+    /// existential over the predicate term `p : Nat → Prop`; the kernel does
+    /// not need a witness term stored in the proposition, because
+    /// [`Kernel::ex_elim`] consumes an explicit eigenparameter derivation.
+    pub fn ax_ex_intro(&mut self, pred: TermId, x: TermId) -> Result<Thm, Error> {
+        let instance = self.app1(pred, x);
+        let exists = self.exists(pred);
+        let prop = self.imp(instance, exists);
+        self.make(prop)
+    }
+
+    // ------------------------------------------------------------------
+    // primitive order relations
+    // ------------------------------------------------------------------
+
+    /// `⊢ x ≤ x`.
+    pub fn ax_le_refl(&mut self, x: TermId) -> Result<Thm, Error> {
+        let prop = self.le_term(x, x);
+        self.make(prop)
+    }
+
+    /// `⊢ 0 ≤ x`.
+    pub fn ax_le_zero(&mut self, x: TermId) -> Result<Thm, Error> {
+        let prop = self.le_term(self.consts.zero, x);
+        self.make(prop)
+    }
+
+    /// `⊢ x ≤ succ x`.
+    pub fn ax_le_succ(&mut self, x: TermId) -> Result<Thm, Error> {
+        let succ_x = self.app1(self.consts.succ, x);
+        let prop = self.le_term(x, succ_x);
+        self.make(prop)
+    }
+
+    /// `⊢ x ≤ y → y ≤ z → x ≤ z`.
+    pub fn ax_le_trans(&mut self, x: TermId, y: TermId, z: TermId) -> Result<Thm, Error> {
+        let xy = self.le_term(x, y);
+        let yz = self.le_term(y, z);
+        let xz = self.le_term(x, z);
+        let inner = self.imp(yz, xz);
+        let prop = self.imp(xy, inner);
+        self.make(prop)
+    }
+
+    /// `⊢ x ≤ y → y ≤ x → x = y`.
+    pub fn ax_le_antisym(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let xy = self.le_term(x, y);
+        let yx = self.le_term(y, x);
+        let eq = self.eq_term(x, y);
+        let inner = self.imp(yx, eq);
+        let prop = self.imp(xy, inner);
+        self.make(prop)
+    }
+
+    /// `⊢ x ≤ y → succ x ≤ succ y` (successor is monotone for `≤`).
+    pub fn ax_le_succ_congr(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let xy = self.le_term(x, y);
+        let sx = self.app1(self.consts.succ, x);
+        let sy = self.app1(self.consts.succ, y);
+        let sxsy = self.le_term(sx, sy);
+        let prop = self.imp(xy, sxsy);
+        self.make(prop)
+    }
+
+    /// `⊢ succ x ≤ succ y → x ≤ y` (successor is reflected by `≤`).
+    pub fn ax_le_succ_reflect(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let sx = self.app1(self.consts.succ, x);
+        let sy = self.app1(self.consts.succ, y);
+        let sxsy = self.le_term(sx, sy);
+        let xy = self.le_term(x, y);
+        let prop = self.imp(sxsy, xy);
+        self.make(prop)
+    }
+
+    /// `⊢ x < y → succ x ≤ y`.
+    pub fn ax_lt_le_succ(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let lt = self.lt_term(x, y);
+        let succ_x = self.app1(self.consts.succ, x);
+        let le = self.le_term(succ_x, y);
+        let prop = self.imp(lt, le);
+        self.make(prop)
+    }
+
+    /// `⊢ succ x ≤ y → x < y`.
+    pub fn ax_le_succ_lt(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let succ_x = self.app1(self.consts.succ, x);
+        let le = self.le_term(succ_x, y);
+        let lt = self.lt_term(x, y);
+        let prop = self.imp(le, lt);
+        self.make(prop)
+    }
+
+    /// `⊢ x < 0 → False` (no natural number is below zero).
+    pub fn ax_not_lt_zero(&mut self, x: TermId) -> Result<Thm, Error> {
+        let lt = self.lt_term(x, self.consts.zero);
+        let prop = self.imp(lt, self.consts.falsity);
         self.make(prop)
     }
 

@@ -91,6 +91,7 @@ fn rules_lists_the_action_space() {
         "rewrite",
         "rewrite_at",
         "forall_intro",
+        "ex_elim",
         "assume",
         "deduct",
         "exfalso",
@@ -101,6 +102,7 @@ fn rules_lists_the_action_space() {
         "unfold_i",
         "rewrite_then_mp",
         "nat_ind",
+        "iff_intro",
         "unfold_pred",
         "fold_pred",
         "ax_false_elim",
@@ -109,6 +111,14 @@ fn rules_lists_the_action_space() {
         "ax_plus_succ",
         "ax_succ_ne_zero",
         "ax_succ_injective",
+        "ax_ex_intro",
+        "ax_iff_intro",
+        "ax_le_refl",
+        "ax_lt_le_succ",
+        "ax_not_lt_zero",
+        "∃ :",
+        "≤ :",
+        "< :",
         "ax_S",
         "ax_Phi",
         "ax_nat_ind",
@@ -126,6 +136,36 @@ fn checks_the_universal_identity() {
     assert!(stdout.contains("8 steps"), "{stdout}");
     assert!(stdout.contains("∀n. (natp(n) → natp(n))"), "{stdout}");
     assert!(stdout.contains("((→ natp natp Φ) ∀)"), "{stdout}");
+}
+
+#[test]
+fn checks_existential_iff_and_order_examples() {
+    let output = run(&["check", &example("exists_zero.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("∃n. (n = 0)"), "{stdout}");
+    assert!(stdout.contains("((= 0 C) ∃)"), "{stdout}");
+
+    let output = run(&["check", &example("exists_elim.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"rule\": \"ex_elim\""), "{stdout}");
+
+    let output = run(&["check", &example("iff_intro.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(natp(0) = natp(I(0)))"), "{stdout}");
+
+    let output = run(&["check", &example("order_basics.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(x < succ(x))"), "{stdout}");
+
+    // `≥` is surface sugar: the CLI reports the primitive `≤` proposition.
+    let output = run(&["check", &example("order_sugar.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(0 ≤ succ(0))"), "{stdout}");
 }
 
 #[test]

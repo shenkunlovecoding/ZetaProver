@@ -1,0 +1,20 @@
+# ZetaProver — existential introduction:  ∃n. n = 0
+#
+# `p = C(=, 0) = λn. n = 0`.  The witness is `0`.
+#
+# `ax_ex_intro(p, 0)` is the schema `⊢ p 0 → ∃p`.  `fold_pred` first folds the
+# normal form `0 = 0` back into the combinator application `p 0`, so the
+# antecedent matches the instance produced by the axiom exactly.
+#
+# Canonical goal: `(∃ (C = 0))`.
+
+term p  = (= 0 C)              # λn. n = 0
+term p0 = (0 $p)               # p 0
+term ex = ($p ∃)               # ∃ p
+
+refl = ax_eq_refl(0)           # ⊢ 0 = 0
+p0_thm = fold_pred(@refl, $p, 0)  # ⊢ p 0
+intro = ax_ex_intro($p, 0)     # ⊢ p 0 → ∃ p
+goal = mp(@p0_thm, @intro)     # ⊢ ∃ p
+
+check ($p ∃)

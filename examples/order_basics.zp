@@ -1,0 +1,18 @@
+# ZetaProver — primitive order:  x < succ x
+#
+# `≤` and `<` are primitive `Nat -> Nat -> Prop` relations.  `<` is bridged to
+# `≤` by the two schemas
+#
+#   ax_lt_le_succ(x, y) : x < y → succ x ≤ y
+#   ax_le_succ_lt(x, y) : succ x ≤ y → x < y
+#
+# so `x < succ x` follows from `succ x ≤ succ x` (reflexivity).
+
+term sx = (x succ)               # succ x
+
+le_succ = ax_le_succ(x)          # ⊢ x ≤ succ x
+refl = ax_le_refl($sx)           # ⊢ succ x ≤ succ x
+bridge = ax_le_succ_lt(x, $sx)   # ⊢ succ x ≤ succ x → x < succ x
+lt_succ = mp(@refl, @bridge)     # ⊢ x < succ x
+
+check (x $sx <)

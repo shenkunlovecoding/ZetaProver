@@ -30,6 +30,11 @@ const PLUS_ASSOC_COMPONENTS: &str = include_str!("../../../examples/plus_assoc_c
 const PLUS_ASSOC_INDUCT_C: &str = include_str!("../../../examples/plus_assoc_induct_c.zp");
 const PLUS_ASSOC_UNIVERSAL: &str = include_str!("../../../examples/plus_assoc_universal.zp");
 const PLUS_ASSOC_INSTANTIATED: &str = include_str!("../../../examples/plus_assoc_instantiated.zp");
+const EXISTS_ZERO: &str = include_str!("../../../examples/exists_zero.zp");
+const EXISTS_ELIM: &str = include_str!("../../../examples/exists_elim.zp");
+const IFF_INTRO: &str = include_str!("../../../examples/iff_intro.zp");
+const ORDER_BASICS: &str = include_str!("../../../examples/order_basics.zp");
+const ORDER_SUGAR: &str = include_str!("../../../examples/order_sugar.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -541,6 +546,53 @@ check (0 natp)
 }
 
 #[test]
+fn checks_existential_introduction_and_elimination() {
+    let (kernel, execution) = run(EXISTS_ZERO);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∃n. (n = 0)"
+    );
+    assert!(execution.steps.iter().any(|s| s.rule == "ax_ex_intro"));
+
+    let (kernel, execution) = run(EXISTS_ELIM);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "(∃n. (n = 0) → ∃n. (0 = n))"
+    );
+    assert!(execution.steps.iter().any(|s| s.rule == "ex_elim"));
+    assert!(execution.steps.iter().any(|s| s.rule == "assume"));
+    assert!(execution.steps.iter().any(|s| s.rule == "deduct"));
+}
+
+#[test]
+fn checks_iff_introduction() {
+    let (kernel, execution) = run(IFF_INTRO);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "(natp(0) = natp(I(0)))"
+    );
+    assert!(execution.steps.iter().any(|s| s.rule == "ax_iff_intro"));
+    assert!(execution.steps.iter().filter(|s| s.rule == "mp").count() >= 2);
+    assert_eq!(execution.steps.last().unwrap().rule, "mp");
+}
+
+#[test]
+fn checks_order_basics_and_surface_sugar() {
+    let (kernel, execution) = run(ORDER_BASICS);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(x (x succ) <)");
+    assert!(execution.steps.iter().any(|s| s.rule == "ax_le_succ_lt"));
+
+    let (kernel, execution) = run(ORDER_SUGAR);
+    assert!(execution.conclusion.is_closed());
+    // `(1 0 ≥)` is elaborated as the primitive `0 ≤ 1`.
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(0 (0 succ) ≤)");
+}
+
+#[test]
 fn every_advertised_axiom_is_dispatchable() {
     use zeta_syntax::rules::AXIOMS;
 
@@ -553,7 +605,7 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_eq_refl" => "0",
             "ax_eq_sym" => "0, (0 succ)",
             "ax_eq_trans" => "0, (0 succ), ((0 succ) succ)",
-            "ax_iff_left" | "ax_iff_right" => "(0 natp), (0 natp)",
+            "ax_iff_left" | "ax_iff_right" | "ax_iff_intro" => "(0 natp), (0 natp)",
             "ax_I" => "0",
             "ax_K" => "0, (0 succ)",
             "ax_B" => "natp, succ, 0",
@@ -565,8 +617,13 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_plus_succ" => "0, (0 succ)",
             "ax_succ_ne_zero" => "",
             "ax_succ_injective" => "0, (0 succ)",
+            "ax_le_refl" | "ax_le_zero" | "ax_le_succ" | "ax_not_lt_zero" => "0",
+            "ax_le_trans" => "0, (0 succ), ((0 succ) succ)",
+            "ax_le_antisym" | "ax_le_succ_congr" | "ax_le_succ_reflect" | "ax_lt_le_succ"
+            | "ax_le_succ_lt" => "0, (0 succ)",
             "ax_nat_ind" => "(→ natp natp Φ)",
             "ax_forall_inst" => "(→ natp natp Φ), 0",
+            "ax_ex_intro" => "(→ natp natp Φ), 0",
             other => panic!("no sample arguments for {other}"),
         }
     }

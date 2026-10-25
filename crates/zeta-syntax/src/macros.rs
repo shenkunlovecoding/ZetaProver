@@ -104,6 +104,42 @@ pub fn nat_ind(
     Ok(expansion)
 }
 
+/// Returns the two sides of an implication `(→ p q)`.
+fn implication_parts(kernel: &Kernel, prop: TermId) -> Result<(TermId, TermId), String> {
+    let Some((head, args)) = kernel.as_app(prop) else {
+        return Err(format!("expected an implication, got {}", kernel.rpn(prop)));
+    };
+    if kernel.atom_name(head) != "→" || args.len() != 2 {
+        return Err(format!("expected an implication, got {}", kernel.rpn(prop)));
+    }
+    Ok((args[0], args[1]))
+}
+
+/// `iff_intro(@p_imp_q, @q_imp_p)` expands to
+/// `ax_iff_intro(p, q); mp(@p_imp_q, @iff); mp(@q_imp_p, @forward)`.
+///
+/// The two propositions are recovered from the forward implication; the
+/// backward premise is checked by the second `mp`.  The result is the
+/// propositional equality `p = q`, so it composes with the existing
+/// `ax_iff_left` / `ax_iff_right` eliminators.
+pub fn iff_intro(kernel: &mut Kernel, forward: &Thm, backward: &Thm) -> Result<Expansion, String> {
+    let (p, q) = implication_parts(kernel, forward.prop())?;
+    let axiom = kernel
+        .ax_iff_intro(p, q)
+        .map_err(|err| format!("ax_iff_intro: {err}"))?;
+    let after_forward = kernel
+        .mp(forward, &axiom)
+        .map_err(|err| format!("mp: {err}"))?;
+    let result = kernel
+        .mp(backward, &after_forward)
+        .map_err(|err| format!("mp: {err}"))?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("ax_iff_intro", axiom);
+    expansion.push("mp", after_forward);
+    expansion.push("mp", result);
+    Ok(expansion)
+}
+
 /// Returns the right-hand side of a proved equation.
 fn equation_rhs(kernel: &Kernel, thm: &Thm) -> Result<TermId, String> {
     let Some((head, args)) = kernel.as_app(thm.prop()) else {
@@ -376,6 +412,41 @@ mod tests {
     fn natp(k: &mut Kernel, t: TermId) -> TermId {
         let c = k.consts();
         k.app(c.natp, &[t])
+    }
+
+    #[test]
+    fn iff_intro_matches_the_expanded_proof() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let p = natp(&mut k, c.zero);
+
+        let refl = k.ax_eq_refl(p).expect("p = p");
+        let left = k.ax_iff_left(p, p).expect("iff left");
+        let right = k.ax_iff_right(p, p).expect("iff right");
+        let forward = k.mp(&refl, &left).expect("p → p");
+        let backward = k.mp(&refl, &right).expect("p → p");
+        assert_eq!(forward.prop(), backward.prop());
+
+        let expanded = {
+            let axiom = k.ax_iff_intro(p, p).expect("iff intro");
+            let after_forward = k.mp(&forward, &axiom).expect("(p → p) → p = p");
+            k.mp(&backward, &after_forward).expect("p = p")
+        };
+        let via_macro = iff_intro(&mut k, &forward, &backward).expect("macro");
+        assert_eq!(via_macro.calls.len(), 3);
+        assert_eq!(via_macro.calls[0].rule, "ax_iff_intro");
+        assert_eq!(via_macro.calls[1].rule, "mp");
+        assert_eq!(via_macro.calls[2].rule, "mp");
+        assert_eq!(via_macro.result().prop(), expanded.prop());
+    }
+
+    #[test]
+    fn iff_intro_rejects_a_non_implication() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let refl = k.ax_eq_refl(c.zero).expect("0 = 0");
+        let err = iff_intro(&mut k, &refl, &refl).unwrap_err();
+        assert!(err.contains("expected an implication"), "{err}");
     }
 
     #[test]

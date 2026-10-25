@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.9.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.10.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -14,6 +14,12 @@ before the kernel sees it.
 > ∀n. natp n → n + 0 = n
 > ∀n. natp n → 0 + n = n
 > ```
+>
+> v0.10.0 adds the existential quantifier (`ax_ex_intro` + `ex_elim`, sharing
+> the eigenparameter freshness check with `forall_intro`), propositional
+> extensionality (`ax_iff_intro` / `iff_intro`), and primitive `≤` / `<` order
+> relations with their Peano axioms.  `≥`, `>` and `↔` are zero-cost surface
+> sugar; no kernel constants back them.
 >
 > The kernel is untyped as an AST but **sort-checked** at the theorem boundary.
 > It has universal generalization (`forall_intro`) over admissible arbitrary
@@ -66,6 +72,11 @@ cargo run -q -- check examples/not_false.zp                  # ¬False
 cargo run -q -- check examples/double_negation_intro.zp      # P → ¬¬P
 cargo run -q -- check examples/succ_separation.zp            # Peano separation
 cargo run -q -- check examples/imported_zero.zp              # checked import
+cargo run -q -- check examples/exists_zero.zp                # ∃n. n = 0
+cargo run -q -- check examples/exists_elim.zp                # (∃n. n=0) → (∃n. 0=n)
+cargo run -q -- check examples/iff_intro.zp                  # natp 0 = natp (I 0)
+cargo run -q -- check examples/order_basics.zp               # x < succ x
+cargo run -q -- check examples/order_sugar.zp                # 1 ≥ 0 via surface sugar
 cargo run -q -- check examples/plus_0_0.zp --json           # machine-readable trace
 cargo run -q -- rules                                       # the rule/action vocabulary
 cargo test                                                  # kernel + sorts + parser + macros + CLI
@@ -464,6 +475,7 @@ congr(@a_eq_b, x)                from a = b, derive a x = b x
 rewrite(@a_eq_b, @thm)           rewrite the first occurrence of the equation's LHS
 rewrite_at(@a_eq_b, @thm, (0 1)) rewrite the subterm at an explicit application path
 forall_intro(p, x, @p_x)         generalize over a fresh parameter x
+ex_elim(p, x, q, @∃p, @p_x_imp_q) eliminate ∃p through a fresh eigenparameter x
 assume(P)                        {P} ⊢ P
 deduct(@d, H)                    from Γ ∪ {H} ⊢ Q, derive Γ ⊢ H → Q
 close(d)                         accept Γ ⊢ P as closed only when Γ = ∅
@@ -475,11 +487,12 @@ and these axiom schemas:
 |-------|--------|
 | falsity | `ax_false_elim` |
 | equality | `ax_eq_refl`, `ax_eq_sym`, `ax_eq_trans` |
-| equivalence | `ax_iff_left`, `ax_iff_right` |
+| equivalence | `ax_iff_left`, `ax_iff_right`, `ax_iff_intro` |
 | combinators | `ax_I`, `ax_K`, `ax_B`, `ax_C`, `ax_S`, `ax_Phi` |
 | arithmetic | `ax_natp_0`, `ax_natp_succ`, `ax_natp_plus`, `ax_plus_0`, `ax_plus_succ`, `ax_nat_ind` |
 | successor separation | `ax_succ_ne_zero`, `ax_succ_injective` |
-| quantifiers | `ax_forall_inst` |
+| order | `ax_le_refl`, `ax_le_zero`, `ax_le_succ`, `ax_le_trans`, `ax_le_antisym`, `ax_le_succ_congr`, `ax_le_succ_reflect`, `ax_lt_le_succ`, `ax_le_succ_lt`, `ax_not_lt_zero` |
+| quantifiers | `ax_forall_inst`, `ax_ex_intro` |
 
 A derivation value (`Thm`) has private fields, no public constructor and carries
 a kernel id plus an interned hypothesis-set index.  The kernel crate forbids
@@ -501,6 +514,7 @@ exfalso(@false, P)                   ax_false_elim; mp
 deduct_mp(@premise, @implication, H) mp; deduct
 rewrite_then_mp(@eq, @premise, @imp) rewrite; mp
 nat_ind(p, @base, @step)             ax_nat_ind; mp; mp
+iff_intro(@p_imp_q, @q_imp_p)        ax_iff_intro; mp; mp
 unfold_pred(@thm, p, x)              normalize p x; rewrite
 fold_pred(@thm, p, x)                normalize p x; ax_eq_sym; mp; rewrite
 ```
@@ -650,8 +664,9 @@ ZetaProver is designed around a finite action space and immediate local feedback
    occurrence is the Leibniz substitution principle, but avoids bookkeeping
    steps per redex.
 3. **`=` is term equality.**  `ax_iff_left`/`ax_iff_right` are the two
-   elimination directions for propositions viewed as boolean terms.  There is no
-   `iff_intro` yet.
+   elimination directions for propositions viewed as boolean terms, and
+   `ax_iff_intro` adds the introduction direction (propositional
+   extensionality), completing the equivalence.  `↔` is surface sugar for `=`.
 4. **`ax_nat_ind` is a predicate schema.**  It takes the predicate `p` as a
    parameter and builds the instance directly, rather than requiring the
    point-free encoding of `∀P` over predicates.
@@ -669,7 +684,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.9.0 checker replays them sequentially.
+   possible, but the v0.10.0 checker replays them sequentially.
 
 ---
 
@@ -708,17 +723,51 @@ it at `a = 0+0`, `b = 0`, `c = 0` in 221 primitive steps.
 `deduct2(@thm, H1, H2)` discharges H1 first, then H2, producing
 `H2 → (H1 → conclusion)` with two primitive `deduct` calls.
 
+### Existential quantifier, equivalence and order
+
+`∃ : (Nat → Prop) → Prop` is a built-in constant, dual to `∀`.
+`ax_ex_intro(p, x)` proves `p x → ∃p`; the elimination rule
+
+```text
+ex_elim(p, x, q, @∃p, @(p x → q))  ⟹  q
+```
+
+is a primitive inference rule with the same eigenparameter discipline as
+`forall_intro`: `x` must not occur in `p`, in `q`, or in an open hypothesis.
+`examples/exists_elim.zp` proves `(∃n. n = 0) → (∃n. 0 = n)` through exactly
+this pattern.
+
+`ax_iff_intro(p, q) : (p → q) → (q → p) → (p = q)` is propositional
+extensionality.  With the existing `ax_iff_left` / `ax_iff_right` it makes `=`
+on propositions a complete equivalence; `iff_intro(@p→q, @q→p)` is a macro over
+the axiom and two `mp` steps.
+
+`≤` and `<` are primitive `Nat → Nat → Prop` relations.  The axiom set gives
+reflexivity, `0 ≤ x`, `x ≤ succ x`, transitivity, antisymmetry, successor
+congruence and reflection, the two strict/weak bridges
+`x < y ↔ succ x ≤ y`, and `¬(x < 0)`.  `examples/order_basics.zp` derives
+`x < succ x`.
+
+`≥` and `>` are **zero-cost surface sugar**: `(a b ≥)` elaborates directly to
+the primitive `(b a ≤)`, and `(a b >)` to `(b a <)`.  `↔` elaborates to `=`.
+None of these has a kernel constant or an axiom.  `examples/order_sugar.zp`
+checks `1 ≥ 0` as the primitive `0 ≤ 1`.
+
 ### Current expressive limits
 
-The v0.9.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.10.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
-admissible parameter, discharge explicit hypotheses, run genuine induction
-proofs, elaborate `λx. body` into point-free combinators, and replay checked
-lemmas from other scripts.  It cannot yet:
+admissible parameter, eliminate existentials through a fresh parameter,
+discharge explicit hypotheses, run genuine induction proofs, elaborate
+`λx. body` into point-free combinators, use primitive order relations, and
+replay checked lemmas from other scripts.  It cannot yet:
 
 * **eliminate double negation classically** — `¬P` is `P → False`, and no
   excluded-middle or double-negation-elimination axiom is supplied;
-
+* **quantify beyond Nat** — `∀` and `∃` both range over the single base sort
+  `Nat`; there is no higher-order or many-sorted quantification;
+* **reason about order completely** — the order axioms do not include
+  trichotomy, addition monotonicity, or the `∃k. a + k = b` characterization;
 * **provide a large arithmetic library** — universal addition associativity is
   checked; commutativity and distributivity remain future work;
 * **compress repeated sub-derivations** — GVN/lemma extraction is planned.
@@ -732,7 +781,7 @@ crates/zeta-core/      trusted kernel (term arena, sort gate, Thm, rules, axioms
 crates/zeta-syntax/    untrusted parsing, display, bracket abstraction, macros, executor
   src/bracket.rs       λx. body  →  I/K/B/C/S/Φ
 crates/zeta-cli/       untrusted `zetaprover` binary
-examples/              checked proof scripts (M0-M3, tooling, imports, separation)
+examples/              checked proof scripts (M0-M3, tooling, imports, separation, exists, iff, order)
 docs/trust.md          trust model, soundness argument, limitations
 docs/design.md         parameters, generalization, deduction and the M3 induction
 SPEC.md                the design spec
@@ -750,9 +799,11 @@ Near term:
 1. Indexed theorem-library organization and parameterized aliases.
 2. More Peano arithmetic: commutativity, distributivity and a
    reusable induction lemma library on top of `ax_natp_plus`.
-3. Proof compression by factoring repeated sub-derivations (GVN).
-4. Parallel step checking over the dependency DAG.
-5. A stable JSON schema for training-data generation, including the
+3. Order and existential library: addition monotonicity, trichotomy, and the
+   `x ≤ y ↔ ∃k. x + k = y` characterization.
+4. Proof compression by factoring repeated sub-derivations (GVN).
+5. Parallel step checking over the dependency DAG.
+6. A stable JSON schema for training-data generation, including the
    `hypotheses` field introduced in v0.3.0.
 
 Longer term: full first-order logic, a set-theory or type-theory foundation, and

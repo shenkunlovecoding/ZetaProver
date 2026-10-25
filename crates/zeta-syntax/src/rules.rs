@@ -97,6 +97,12 @@ pub const AXIOMS: &[AxiomInfo] = &[
         summary: "(p = q) → (q → p)",
     },
     AxiomInfo {
+        name: "ax_iff_intro",
+        arity: 2,
+        signature: "ax_iff_intro(p, q)",
+        summary: "(p → q) → ((q → p) → (p = q)) (propositional extensionality)",
+    },
+    AxiomInfo {
         name: "ax_I",
         arity: 1,
         signature: "ax_I(x)",
@@ -175,6 +181,66 @@ pub const AXIOMS: &[AxiomInfo] = &[
         summary: "succ x = succ y → x = y",
     },
     AxiomInfo {
+        name: "ax_le_refl",
+        arity: 1,
+        signature: "ax_le_refl(x)",
+        summary: "x ≤ x",
+    },
+    AxiomInfo {
+        name: "ax_le_zero",
+        arity: 1,
+        signature: "ax_le_zero(x)",
+        summary: "0 ≤ x",
+    },
+    AxiomInfo {
+        name: "ax_le_succ",
+        arity: 1,
+        signature: "ax_le_succ(x)",
+        summary: "x ≤ succ x",
+    },
+    AxiomInfo {
+        name: "ax_le_trans",
+        arity: 3,
+        signature: "ax_le_trans(x, y, z)",
+        summary: "x ≤ y → y ≤ z → x ≤ z",
+    },
+    AxiomInfo {
+        name: "ax_le_antisym",
+        arity: 2,
+        signature: "ax_le_antisym(x, y)",
+        summary: "x ≤ y → y ≤ x → x = y",
+    },
+    AxiomInfo {
+        name: "ax_le_succ_congr",
+        arity: 2,
+        signature: "ax_le_succ_congr(x, y)",
+        summary: "x ≤ y → succ x ≤ succ y",
+    },
+    AxiomInfo {
+        name: "ax_le_succ_reflect",
+        arity: 2,
+        signature: "ax_le_succ_reflect(x, y)",
+        summary: "succ x ≤ succ y → x ≤ y",
+    },
+    AxiomInfo {
+        name: "ax_lt_le_succ",
+        arity: 2,
+        signature: "ax_lt_le_succ(x, y)",
+        summary: "x < y → succ x ≤ y",
+    },
+    AxiomInfo {
+        name: "ax_le_succ_lt",
+        arity: 2,
+        signature: "ax_le_succ_lt(x, y)",
+        summary: "succ x ≤ y → x < y",
+    },
+    AxiomInfo {
+        name: "ax_not_lt_zero",
+        arity: 1,
+        signature: "ax_not_lt_zero(x)",
+        summary: "x < 0 → False",
+    },
+    AxiomInfo {
         name: "ax_nat_ind",
         arity: 1,
         signature: "ax_nat_ind(p)",
@@ -185,6 +251,12 @@ pub const AXIOMS: &[AxiomInfo] = &[
         arity: 2,
         signature: "ax_forall_inst(p, x)",
         summary: "(∀p) → (p x)",
+    },
+    AxiomInfo {
+        name: "ax_ex_intro",
+        arity: 2,
+        signature: "ax_ex_intro(p, x)",
+        summary: "(p x) → (∃p)",
     },
 ];
 
@@ -219,6 +291,12 @@ pub const INFERENCE_RULES: &[InferenceInfo] = &[
         arity: 3,
         signature: "forall_intro(p, x, @p_x)",
         summary: "generalize a proof of p x over a fresh parameter x",
+    },
+    InferenceInfo {
+        name: "ex_elim",
+        arity: 5,
+        signature: "ex_elim(p, x, q, @exists_p, @p_x_imp_q)",
+        summary: "eliminate ∃p through a fresh eigenparameter x (x∉p, x∉q, x∉Γ)",
     },
     InferenceInfo {
         name: "assume",
@@ -294,6 +372,13 @@ pub const MACROS: &[MacroInfo] = &[
         signature: "nat_ind(p, @base, @step)",
         expansion: "ax_nat_ind(p); mp(@base, @ind); mp(@step, @base_imp)",
         summary: "close an induction from p 0 and the quantified successor case",
+    },
+    MacroInfo {
+        name: "iff_intro",
+        arity: 2,
+        signature: "iff_intro(@p_imp_q, @q_imp_p)",
+        expansion: "ax_iff_intro(p, q); mp(@p_imp_q, @iff); mp(@q_imp_p, @forward)",
+        summary: "combine both implications into a proposition equality p = q",
     },
     MacroInfo {
         name: "unfold_pred",
@@ -424,6 +509,7 @@ mod tests {
             "rewrite" => vec!["@a", "@b"],
             "rewrite_at" => vec!["@a", "@b", "(0)"],
             "forall_intro" => vec!["x", "x", "@a"],
+            "ex_elim" => vec!["x", "x", "(0 natp)", "@a", "@b"],
             "assume" => vec!["(0 natp)"],
             "deduct" => vec!["@a", "(0 natp)"],
             "exfalso" => vec!["@a", "(0 natp)"],
@@ -434,6 +520,7 @@ mod tests {
             "unfold_i" => vec!["@a", "x"],
             "rewrite_then_mp" => vec!["@a", "@b", "@c"],
             "nat_ind" => vec!["x", "@a", "@b"],
+            "iff_intro" => vec!["@a", "@b"],
             "unfold_pred" => vec!["@a", "x", "x"],
             "fold_pred" => vec!["@a", "x", "x"],
             other => panic!("no sample arguments for {other}"),

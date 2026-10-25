@@ -73,6 +73,14 @@ pub enum Call {
         pred: TermExpr,
         param: TermExpr,
     },
+    /// `ex_elim(p, x, q, @exists_p, @p_x_imp_q)`
+    ExElim {
+        pred: TermExpr,
+        param: TermExpr,
+        conclusion: TermExpr,
+        exists: String,
+        body: String,
+    },
     /// `assume(P)`
     Assume { prop: TermExpr },
     /// `deduct(@d, H)`
@@ -122,6 +130,8 @@ pub enum Call {
         base: String,
         step: String,
     },
+    /// `iff_intro(@p_imp_q, @q_imp_p)`
+    IffIntro { forward: String, backward: String },
     /// `unfold_pred(@thm, p, x)`
     UnfoldPred {
         target: String,
@@ -147,6 +157,7 @@ impl Call {
             Call::Rewrite { .. } => "rewrite",
             Call::RewriteAt { .. } => "rewrite_at",
             Call::ForallIntro { .. } => "forall_intro",
+            Call::ExElim { .. } => "ex_elim",
             Call::Assume { .. } => "assume",
             Call::Deduct { .. } => "deduct",
             Call::InstantiateMp { .. } => "instantiate_mp",
@@ -157,6 +168,7 @@ impl Call {
             Call::DeductMp { .. } => "deduct_mp",
             Call::RewriteThenMp { .. } => "rewrite_then_mp",
             Call::NatInd { .. } => "nat_ind",
+            Call::IffIntro { .. } => "iff_intro",
             Call::UnfoldPred { .. } => "unfold_pred",
             Call::FoldPred { .. } => "fold_pred",
             Call::Axiom { rule, .. } => rule,
@@ -569,6 +581,16 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 thm: step_reference(args[2], line)?,
             })
         }
+        "ex_elim" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::ExElim {
+                pred: parse_term_at(args[0], line, "predicate of `ex_elim`")?,
+                param: parse_term_at(args[1], line, "eigenparameter of `ex_elim`")?,
+                conclusion: parse_term_at(args[2], line, "conclusion of `ex_elim`")?,
+                exists: step_reference(args[3], line)?,
+                body: step_reference(args[4], line)?,
+            })
+        }
         "assume" => {
             require_arity(rule, args, arity, line)?;
             Ok(Call::Assume {
@@ -644,6 +666,13 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 pred: parse_term_at(args[0], line, "predicate of `nat_ind`")?,
                 base: step_reference(args[1], line)?,
                 step: step_reference(args[2], line)?,
+            })
+        }
+        "iff_intro" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::IffIntro {
+                forward: step_reference(args[0], line)?,
+                backward: step_reference(args[1], line)?,
             })
         }
         "unfold_pred" => {
@@ -1046,6 +1075,23 @@ fn run_step(
                 .map_err(|err| format!("forall_intro: {err}"))?;
             Ok(vec![("forall_intro".to_owned(), result)])
         }
+        Call::ExElim {
+            pred,
+            param,
+            conclusion,
+            exists,
+            body,
+        } => {
+            let pred = intern_term(kernel, term_env, pred)?;
+            let param = intern_term(kernel, term_env, param)?;
+            let conclusion = intern_term(kernel, term_env, conclusion)?;
+            let exists = lookup_thm(thm_env, exists)?;
+            let body = lookup_thm(thm_env, body)?;
+            let result = kernel
+                .ex_elim(pred, param, conclusion, exists, body)
+                .map_err(|err| format!("ex_elim: {err}"))?;
+            Ok(vec![("ex_elim".to_owned(), result)])
+        }
         Call::Assume { prop } => {
             let prop = intern_term(kernel, term_env, prop)?;
             let thm = kernel
@@ -1067,6 +1113,13 @@ fn run_step(
             let step = lookup_thm(thm_env, step)?;
             let expansion = macros::nat_ind(kernel, pred, base, step)
                 .map_err(|err| format!("nat_ind: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::IffIntro { forward, backward } => {
+            let forward = lookup_thm(thm_env, forward)?;
+            let backward = lookup_thm(thm_env, backward)?;
+            let expansion = macros::iff_intro(kernel, forward, backward)
+                .map_err(|err| format!("iff_intro: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::UnfoldPred { target, pred, arg } => {
@@ -1215,8 +1268,20 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_plus_succ" => kernel.ax_plus_succ(terms[0], terms[1]),
         "ax_succ_ne_zero" => kernel.ax_succ_ne_zero(),
         "ax_succ_injective" => kernel.ax_succ_injective(terms[0], terms[1]),
+        "ax_le_refl" => kernel.ax_le_refl(terms[0]),
+        "ax_le_zero" => kernel.ax_le_zero(terms[0]),
+        "ax_le_succ" => kernel.ax_le_succ(terms[0]),
+        "ax_le_trans" => kernel.ax_le_trans(terms[0], terms[1], terms[2]),
+        "ax_le_antisym" => kernel.ax_le_antisym(terms[0], terms[1]),
+        "ax_le_succ_congr" => kernel.ax_le_succ_congr(terms[0], terms[1]),
+        "ax_le_succ_reflect" => kernel.ax_le_succ_reflect(terms[0], terms[1]),
+        "ax_lt_le_succ" => kernel.ax_lt_le_succ(terms[0], terms[1]),
+        "ax_le_succ_lt" => kernel.ax_le_succ_lt(terms[0], terms[1]),
+        "ax_not_lt_zero" => kernel.ax_not_lt_zero(terms[0]),
         "ax_nat_ind" => kernel.ax_nat_ind(terms[0]),
         "ax_forall_inst" => kernel.ax_forall_inst(terms[0], terms[1]),
+        "ax_ex_intro" => kernel.ax_ex_intro(terms[0], terms[1]),
+        "ax_iff_intro" => kernel.ax_iff_intro(terms[0], terms[1]),
         _ => return Err(format!("unknown rule `{rule}`")),
     };
     result.map_err(|err| format!("{rule}: {err}"))

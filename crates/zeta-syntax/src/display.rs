@@ -3,14 +3,17 @@
 //! Display is a convenience layer only.  It never feeds back into the kernel;
 //! canonical RPN remains the authoritative serialisation.
 //!
-//! Ordinary terms are printed structurally.  Only a universally quantified
-//! predicate is *interpreted*: the renderer applies the body to a fresh display
-//! variable and evaluates the combinator equations `I`, `K`, `B`, `C`, `S`, `Φ`, so
+//! Ordinary terms are printed structurally.  Quantified predicates are
+//! *interpreted*: the renderer applies the body to a fresh display variable and
+//! evaluates the combinator equations `I`, `K`, `B`, `C`, `S`, `Φ`, so
 //!
 //! ```text
 //! (∀ (→ natp (= (+ 0 C) I Φ) Φ))
 //!     displays as
 //! ∀n. (natp(n) → ((n + 0) = n))
+//! (∃ (C = 0))
+//!     displays as
+//! ∃n. (n = 0)
 //! ```
 //!
 //! The interpretation proves nothing; it is bounded, and if the budget is
@@ -75,7 +78,7 @@ fn structural(kernel: &Kernel, term: TermId) -> String {
         if head == "→" && args.len() == 2 && args[1] == kernel.consts().falsity {
             out.push('¬');
             pending.push(Task::Term(args[0]));
-        } else if matches!(head, "=" | "→" | "+") && args.len() == 2 {
+        } else if matches!(head, "=" | "→" | "+" | "≤" | "<") && args.len() == 2 {
             out.push('(');
             pending.push(Task::Text(")"));
             pending.push(Task::Term(args[1]));
@@ -233,7 +236,18 @@ fn render(value: &View, budget: &mut Budget) -> String {
                 render(&args[0], budget),
                 render(&args[1], budget)
             ),
-            ("∀", 1) => render_forall(&args[0], budget),
+            ("≤", 2) => format!(
+                "({} ≤ {})",
+                render(&args[0], budget),
+                render(&args[1], budget)
+            ),
+            ("<", 2) => format!(
+                "({} < {})",
+                render(&args[0], budget),
+                render(&args[1], budget)
+            ),
+            ("∀", 1) => render_quantifier("∀", &args[0], budget),
+            ("∃", 1) => render_quantifier("∃", &args[0], budget),
             _ => {
                 let mut out = head.clone();
                 if !args.is_empty() {
@@ -252,7 +266,7 @@ fn render(value: &View, budget: &mut Budget) -> String {
     }
 }
 
-fn render_forall(body: &View, budget: &mut Budget) -> String {
+fn render_quantifier(symbol: &str, body: &View, budget: &mut Budget) -> String {
     let variable = fresh_variable(body);
     let mut normalize_budget = Budget::new();
     let normalized = normalize(body.clone(), &mut normalize_budget);
@@ -260,8 +274,8 @@ fn render_forall(body: &View, budget: &mut Budget) -> String {
     match normalized
         .and_then(|body| apply(body, vec![View::Atom(variable.clone())], display_budget))
     {
-        Some(instance) => format!("∀{variable}. {}", render(&instance, budget)),
-        None => format!("∀ {}", render(body, budget)),
+        Some(instance) => format!("{symbol}{variable}. {}", render(&instance, budget)),
+        None => format!("{symbol} {}", render(body, budget)),
     }
 }
 
@@ -345,6 +359,19 @@ mod tests {
         );
         let quantified = k.app(c.forall, &[term]);
         assert_eq!(pretty(&k, quantified), format!("∀({rendered})"));
+    }
+
+    #[test]
+    fn displays_existential_and_order_relations() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let p = k.app(c.comb_c, &[c.eq, c.zero]);
+        let ex = k.app(c.exists, &[p]);
+        assert_eq!(pretty(&k, ex), "∃n. (n = 0)");
+        let le = k.app(c.le, &[c.zero, c.zero]);
+        assert_eq!(pretty(&k, le), "(0 ≤ 0)");
+        let lt = k.app(c.lt, &[c.zero, c.zero]);
+        assert_eq!(pretty(&k, lt), "(0 < 0)");
     }
 
     #[test]

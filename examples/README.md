@@ -1,4 +1,4 @@
-# ZetaProver arithmetic proof sources
+# ZetaProver checked proof sources
 
 These scripts are checked proof sources, not trusted shortcuts. `import` replays
 all source steps in the caller's kernel and preserves `NAME::` / `import/`
@@ -27,6 +27,19 @@ The complete proof is now available:
 
 All counts include source replay and macro expansion. No associativity axiom
 is added. The next arithmetic milestones are commutativity and distributivity.
+
+## Existential, equivalence and order sources
+
+- `exists_zero.zp` — `∃n. n = 0`, built with `ax_ex_intro` and `fold_pred`.
+- `exists_elim.zp` — `(∃n. n = 0) → (∃n. 0 = n)`, the canonical
+  `ex_elim` pattern with an explicit eigenparameter and `deduct`.
+- `iff_intro.zp` — `natp(0) = natp(I 0)`, combining both implications through
+  `ax_iff_intro` / `iff_intro`; `↔` is surface sugar for `=`.
+- `order_basics.zp` — `x < succ x` from `ax_le_refl` and `ax_le_succ_lt`.
+- `order_sugar.zp` — `1 ≥ 0` accepted as the zero-cost surface sugar for the
+  primitive `0 ≤ 1`.
+
+No `≥`, `>` or `↔` kernel constant is introduced.
 
 ## Earlier arithmetic sources
 

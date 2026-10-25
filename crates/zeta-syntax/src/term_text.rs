@@ -14,6 +14,10 @@
 //!
 //! `$name` refers to a previously defined `term` in a proof script.  This module
 //! is untrusted: it only builds terms, it cannot build theorems.
+//!
+//! Surface sugar is zero-cost and lives only here: `¬` elaborates to its
+//! definition, `(a b ≥)` / `(a b >)` flip to the primitive `≤` / `<`, and
+//! `↔` elaborates to `=`.  None of `≥`, `>` or `↔` is a kernel constant.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -278,6 +282,21 @@ fn intern_at(
                 let c = kernel.consts();
                 return Ok(kernel.app(c.comb_c, &[c.imp, c.falsity]));
             }
+            // Surface-only zero-cost sugar.  `≥` and `>` are the flipped
+            // relations `C ≤` / `C <`; `↔` is the proposition equality that the
+            // existing `ax_iff_*` rules already operate on.  None of these is a
+            // separate kernel constant.
+            if name == "≥" {
+                let c = kernel.consts();
+                return Ok(kernel.app(c.comb_c, &[c.le]));
+            }
+            if name == ">" {
+                let c = kernel.consts();
+                return Ok(kernel.app(c.comb_c, &[c.lt]));
+            }
+            if name == "↔" {
+                return Ok(kernel.consts().eq);
+            }
             Ok(kernel.atom(name))
         }
         TermExpr::Ref(name) => env
@@ -288,6 +307,19 @@ fn intern_at(
             let Some((head, args)) = items.split_last() else {
                 return Err("empty application `()`".to_owned());
             };
+            // Surface-only, zero-cost order sugar.  `(a b ≥)` is the
+            // primitive term `(b a ≤)`; `(a b >)` is `(b a <)`.  Handling the
+            // applied form here keeps the elaborated term identical to the
+            // primitive spelling (no combinator redex to reduce).
+            if let TermExpr::Atom(name) = head {
+                if matches!(name.as_str(), "≥" | ">") && args.len() == 2 {
+                    let first = intern_at(kernel, env, &args[0], depth + 1, ctx)?;
+                    let second = intern_at(kernel, env, &args[1], depth + 1, ctx)?;
+                    let c = kernel.consts();
+                    let relation = if name == "≥" { c.le } else { c.lt };
+                    return Ok(kernel.app(relation, &[second, first]));
+                }
+            }
             let mut arg_ids = Vec::with_capacity(args.len());
             for arg in args {
                 arg_ids.push(intern_at(kernel, env, arg, depth + 1, ctx)?);
@@ -485,6 +517,31 @@ mod tests {
         let applied = k.app(term, &[k.consts().zero]);
         let err = k.ensure_prop(applied).expect_err("0 is not a function");
         assert_eq!(err.kind(), zeta_core::ErrorKind::IllSorted);
+    }
+
+    #[test]
+    fn elaborates_order_and_iff_surface_sugar() {
+        let mut k = Kernel::new();
+        let env = HashMap::new();
+
+        // `(a b ≥)` is the primitive `(b a ≤)`.
+        let ge = intern(&mut k, &env, &parse_ok("((0 succ) 0 ≥)")).unwrap();
+        assert_eq!(k.rpn(ge), "(0 (0 succ) ≤)");
+        // `(a b >)` is the primitive `(b a <)`.
+        let gt = intern(&mut k, &env, &parse_ok("((0 succ) 0 >)")).unwrap();
+        assert_eq!(k.rpn(gt), "(0 (0 succ) <)");
+        // `↔` is the proposition equality already used by `ax_iff_*`.
+        let iff = intern(&mut k, &env, &parse_ok("((0 natp) (0 natp) ↔)")).unwrap();
+        assert_eq!(k.rpn(iff), "((0 natp) (0 natp) =)");
+
+        // Bare `≥` / `>` elaborate to the flipped-relation functions.
+        let ge_fn = intern(&mut k, &env, &parse_ok("≥")).unwrap();
+        assert_eq!(k.rpn(ge_fn), "(≤ C)");
+        let gt_fn = intern(&mut k, &env, &parse_ok(">")).unwrap();
+        assert_eq!(k.rpn(gt_fn), "(< C)");
+        // Bare `↔` is the equality constant.
+        let iff_fn = intern(&mut k, &env, &parse_ok("↔")).unwrap();
+        assert_eq!(iff_fn, k.consts().eq);
     }
 
     #[test]
