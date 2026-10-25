@@ -92,6 +92,7 @@ fn rules_lists_the_action_space() {
         "rewrite_at",
         "forall_intro",
         "ex_elim",
+        "congr_fun",
         "assume",
         "deduct",
         "exfalso",
@@ -103,6 +104,7 @@ fn rules_lists_the_action_space() {
         "rewrite_then_mp",
         "nat_ind",
         "iff_intro",
+        "weaken",
         "unfold_pred",
         "fold_pred",
         "ax_false_elim",
@@ -113,12 +115,24 @@ fn rules_lists_the_action_space() {
         "ax_succ_injective",
         "ax_ex_intro",
         "ax_iff_intro",
+        "ax_imp_1",
         "ax_le_refl",
         "ax_lt_le_succ",
         "ax_not_lt_zero",
+        "ax_le_plus",
+        "ax_le_plus_cancel",
+        "ax_sub_0",
+        "ax_sub_succ",
+        "ax_natp_sub",
+        "ax_natp_succ_inv",
+        "ax_natp_plus_inv",
+        "ax_or_intro_left",
+        "ax_or_elim",
         "∃ :",
         "≤ :",
         "< :",
+        "- :",
+        "∨ :",
         "ax_S",
         "ax_Phi",
         "ax_nat_ind",
@@ -166,6 +180,64 @@ fn checks_existential_iff_and_order_examples() {
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("(0 ≤ succ(0))"), "{stdout}");
+}
+
+#[test]
+fn checks_the_subtraction_and_order_library() {
+    let output = run(&["check", &example("left_succ_plus.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("∀n. (natp(n) → ∀m. (natp(m) → ((succ(n) + m) = succ((n + m)))))"),
+        "{stdout}"
+    );
+
+    let output = run(&["check", &example("le_self_plus.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("∀n. (natp(n) → ∀m. (natp(m) → (n ≤ (n + m))))"),
+        "{stdout}"
+    );
+
+    let output = run(&["check", &example("nat_cases.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("∀n. (natp(n) → ((n = 0) ∨ ∃m. (n = succ(m))))"),
+        "{stdout}"
+    );
+
+    let output = run(&["check", &example("sub_add.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("∀n. (natp(n) → ∀m. (natp(m) → ((m ≤ n) → ((m + (n - m)) = n))))"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("\"rule\": \"ax_sub_succ\""), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"ex_elim\""), "{stdout}");
+
+    let output = run(&["check", &example("le_exists_add.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("∀n. (natp(n) → ∀m. (natp(m) → ((n ≤ m) = ∃k. ((n + k) = m))))"),
+        "{stdout}"
+    );
+
+    let output = run(&["check", &example("sub_self.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(n - n) = 0"), "{stdout}");
+
+    let output = run(&["check", &example("order_more.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("(((z + x) ≤ (z + y)) → (x ≤ y))"),
+        "{stdout}"
+    );
 }
 
 #[test]

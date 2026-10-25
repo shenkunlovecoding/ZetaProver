@@ -1,7 +1,7 @@
 # ZetaProver project model
 
-Last updated: 2026-10-25 (v0.10.0)
-Basis: v0.10.0 existential / equivalence / order extension on main
+Last updated: 2026-10-25 (v0.11.0)
+Basis: v0.11.0 truncated subtraction / disjunction / order library on main
 
 ZetaProver is a Rust workspace for machine-generated Hilbert proofs. Proofs are
 flat SSA dependency DAGs; canonical terms are hash-consed postfix application
@@ -41,7 +41,14 @@ eliminators; iff_intro is its untrusted macro. ≤ and < are primitive
 Nat→Nat→Prop relations with a ten-axiom Peano order basis; ≥, > and ↔ are
 zero-cost parser sugar and have no kernel constants.
 
-Validation is local for the current batch. cargo test passes 196 tests (including
+v0.11.0 adds primitive truncated subtraction with three recursion axioms and
+Nat closure, disjunction with intro/elim, function congruence (congr_fun),
+Hilbert A1 / weaken, and addition monotonicity/cancellation. Checked lemmas:
+succ a + b = succ (a+b), a ≤ a+k, b≤a → b+(a-b)=a, a-a=0, and
+a≤b ↔ ∃k. a+k=b, and a+k=b → a≤b. The remaining subtraction/order targets are
+a-b=0 ↔ a≤b, (a-b)-c = a-(b+c), and trichotomy.
+
+Validation is local for the current batch. cargo test passes 202 tests (including
 the doctest) at the default stack size; cargo clippy --all-targets is clean.
 
 Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an

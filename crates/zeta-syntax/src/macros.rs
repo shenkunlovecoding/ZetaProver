@@ -140,6 +140,23 @@ pub fn iff_intro(kernel: &mut Kernel, forward: &Thm, backward: &Thm) -> Result<E
     Ok(expansion)
 }
 
+/// `weaken(@thm, P)` expands to `ax_imp_1(Q, P); mp(@thm, @ax)`.
+///
+/// Given a checked proof of `Q`, this derives the vacuous implication
+/// `P → Q`.  It fills the gap left by the primitive `deduct` rule, which can
+/// only discharge a hypothesis already present in `Γ`.
+pub fn weaken(kernel: &mut Kernel, thm: &Thm, proposition: TermId) -> Result<Expansion, String> {
+    let conclusion = thm.prop();
+    let axiom = kernel
+        .ax_imp_1(conclusion, proposition)
+        .map_err(|err| format!("ax_imp_1: {err}"))?;
+    let result = kernel.mp(thm, &axiom).map_err(|err| format!("mp: {err}"))?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("ax_imp_1", axiom);
+    expansion.push("mp", result);
+    Ok(expansion)
+}
+
 /// Returns the right-hand side of a proved equation.
 fn equation_rhs(kernel: &Kernel, thm: &Thm) -> Result<TermId, String> {
     let Some((head, args)) = kernel.as_app(thm.prop()) else {

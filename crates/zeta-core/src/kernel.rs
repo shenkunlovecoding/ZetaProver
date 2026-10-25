@@ -63,7 +63,13 @@
 //! * quantifier instantiation: `(∀p) → (p x)`; existential introduction:
 //!   `(p x) → (∃p)`
 //! * order: `≤` / `<` with reflexivity, zero, successor, transitivity,
-//!   antisymmetry, successor congruence/reflection and the strict/weak bridge
+//!   antisymmetry, successor congruence/reflection, the strict/weak bridge,
+//!   addition monotonicity/cancellation and `¬(x < 0)`
+//! * truncated subtraction: `a - 0 = a`, `0 - b = 0`,
+//!   `succ a - succ b = a - b`, and `natp` closure
+//! * disjunction: `p → (p ∨ q)`, `q → (p ∨ q)`,
+//!   `(p ∨ q) → (p → r) → (q → r) → r`
+//! * weakening / Hilbert A1: `p → (q → p)`
 //!
 //! Deduction is Hilbert-style but keeps the proof artifact flat: every
 //! [`Thm`] carries an immutable, explicitly interned hypothesis set `Γ`.  There
@@ -107,6 +113,10 @@ pub struct Consts {
     pub le: TermId,
     /// `<`
     pub lt: TermId,
+    /// `-` (truncated subtraction)
+    pub sub: TermId,
+    /// `∨`
+    pub or: TermId,
     /// `natp`
     pub natp: TermId,
     /// `I`
@@ -182,7 +192,7 @@ pub struct Kernel {
     id: u64,
     arena: Arena,
     consts: Consts,
-    builtin_atoms: [AtomId; 17],
+    builtin_atoms: [AtomId; 19],
     sort: SortCtx,
     param_sorts: HashMap<AtomId, Ty>,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
@@ -211,6 +221,8 @@ impl Kernel {
         let exists = arena.atom("∃");
         let le = arena.atom("≤");
         let lt = arena.atom("<");
+        let sub = arena.atom("-");
+        let or = arena.atom("∨");
         let natp = arena.atom("natp");
         let comb_i = arena.atom("I");
         let comb_k = arena.atom("K");
@@ -232,6 +244,8 @@ impl Kernel {
             exists,
             le,
             lt,
+            sub,
+            or,
             natp,
             comb_i,
             comb_k,
@@ -260,6 +274,8 @@ impl Kernel {
             arena.as_atom(exists).expect("atom"),
             arena.as_atom(le).expect("atom"),
             arena.as_atom(lt).expect("atom"),
+            arena.as_atom(sub).expect("atom"),
+            arena.as_atom(or).expect("atom"),
         ];
 
         Self {
@@ -528,6 +544,14 @@ impl Kernel {
         self.arena.app(self.consts.lt, &[a, b])
     }
 
+    fn sub_term(&mut self, a: TermId, b: TermId) -> TermId {
+        self.arena.app(self.consts.sub, &[a, b])
+    }
+
+    fn or_term(&mut self, p: TermId, q: TermId) -> TermId {
+        self.arena.app(self.consts.or, &[p, q])
+    }
+
     fn app1(&mut self, f: TermId, x: TermId) -> TermId {
         self.arena.app(f, &[x])
     }
@@ -573,7 +597,7 @@ impl Kernel {
     /// persistent sort variable per kernel.
     fn atom_type(&mut self, atom: AtomId) -> Ty {
         // Order matches the construction of `builtin_atoms` in `new`.
-        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt] =
+        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt, sub, or] =
             self.builtin_atoms;
         if atom == falsity {
             Ty::Prop
@@ -594,6 +618,10 @@ impl Kernel {
             Ty::arrow(Ty::arrow(Ty::Nat, Ty::Prop), Ty::Prop)
         } else if atom == le || atom == lt {
             Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Prop))
+        } else if atom == sub {
+            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
+        } else if atom == or {
+            Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop))
         } else if atom == i {
             let a = self.sort.fresh();
             Ty::arrow(a.clone(), a)
@@ -808,6 +836,22 @@ impl Kernel {
         let (lhs, rhs) = self.eq_parts(equation.prop)?;
         let left_app = self.app1(lhs, argument);
         let right_app = self.app1(rhs, argument);
+        let prop = self.eq_term(left_app, right_app);
+        self.make_with(prop, equation.hyps)
+    }
+
+    /// Function congruence: from `⊢ a = b`, conclude `⊢ f a = f b`.
+    ///
+    /// This is the other direction of Leibniz replacement.  It is the standard
+    /// way to lift an equation under a fixed function (for example
+    /// `a + 0 = a` to `succ (a + 0) = succ a`) without a reflexivity/rewrite
+    /// detour.  The conclusion is sort-checked, so a non-function `f` is
+    /// rejected.
+    pub fn congr_fun(&mut self, equation: &Thm, function: TermId) -> Result<Thm, Error> {
+        self.check(equation)?;
+        let (lhs, rhs) = self.eq_parts(equation.prop)?;
+        let left_app = self.app1(function, lhs);
+        let right_app = self.app1(function, rhs);
         let prop = self.eq_term(left_app, right_app);
         self.make_with(prop, equation.hyps)
     }
@@ -1222,6 +1266,18 @@ impl Kernel {
         self.make(prop)
     }
 
+    /// Weakening / Hilbert A1: `⊢ p → (q → p)`.
+    ///
+    /// The deduction layer only discharges hypotheses that already occur in
+    /// `Γ`.  This axiom supplies the missing vacuous-implication step: from a
+    /// proof of `q`, `mp` with `ax_imp_1(q, p)` yields `p → q`.  The untrusted
+    /// `weaken(@thm, P)` macro packages exactly that two-step derivation.
+    pub fn ax_imp_1(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let q_imp_p = self.imp(q, p);
+        let prop = self.imp(p, q_imp_p);
+        self.make(prop)
+    }
+
     // ------------------------------------------------------------------
     // combinator axioms (point-free abstraction)
     // ------------------------------------------------------------------
@@ -1458,6 +1514,139 @@ impl Kernel {
     pub fn ax_not_lt_zero(&mut self, x: TermId) -> Result<Thm, Error> {
         let lt = self.lt_term(x, self.consts.zero);
         let prop = self.imp(lt, self.consts.falsity);
+        self.make(prop)
+    }
+
+    /// `⊢ x ≤ y → x + z ≤ y + z` (right addition monotonicity).
+    pub fn ax_le_plus(&mut self, x: TermId, y: TermId, z: TermId) -> Result<Thm, Error> {
+        let xy = self.le_term(x, y);
+        let xz = self.app2(self.consts.plus, x, z);
+        let yz = self.app2(self.consts.plus, y, z);
+        let le = self.le_term(xz, yz);
+        let prop = self.imp(xy, le);
+        self.make(prop)
+    }
+
+    /// `⊢ x + z ≤ y + z → x ≤ y` (right addition cancellation).
+    pub fn ax_le_plus_cancel(&mut self, x: TermId, y: TermId, z: TermId) -> Result<Thm, Error> {
+        let xz = self.app2(self.consts.plus, x, z);
+        let yz = self.app2(self.consts.plus, y, z);
+        let premise = self.le_term(xz, yz);
+        let xy = self.le_term(x, y);
+        let prop = self.imp(premise, xy);
+        self.make(prop)
+    }
+
+    /// `⊢ x ≤ y → z + x ≤ z + y` (left addition monotonicity).
+    pub fn ax_le_plus_left(&mut self, x: TermId, y: TermId, z: TermId) -> Result<Thm, Error> {
+        let xy = self.le_term(x, y);
+        let zx = self.app2(self.consts.plus, z, x);
+        let zy = self.app2(self.consts.plus, z, y);
+        let le = self.le_term(zx, zy);
+        let prop = self.imp(xy, le);
+        self.make(prop)
+    }
+
+    /// `⊢ z + x ≤ z + y → x ≤ y` (left addition cancellation).
+    pub fn ax_le_plus_cancel_left(
+        &mut self,
+        x: TermId,
+        y: TermId,
+        z: TermId,
+    ) -> Result<Thm, Error> {
+        let zx = self.app2(self.consts.plus, z, x);
+        let zy = self.app2(self.consts.plus, z, y);
+        let premise = self.le_term(zx, zy);
+        let xy = self.le_term(x, y);
+        let prop = self.imp(premise, xy);
+        self.make(prop)
+    }
+
+    // ------------------------------------------------------------------
+    // truncated subtraction
+    // ------------------------------------------------------------------
+
+    /// `⊢ a - 0 = a`.
+    pub fn ax_sub_0(&mut self, a: TermId) -> Result<Thm, Error> {
+        let lhs = self.sub_term(a, self.consts.zero);
+        let prop = self.eq_term(lhs, a);
+        self.make(prop)
+    }
+
+    /// `⊢ 0 - b = 0`.
+    pub fn ax_sub_zero(&mut self, b: TermId) -> Result<Thm, Error> {
+        let lhs = self.sub_term(self.consts.zero, b);
+        let prop = self.eq_term(lhs, self.consts.zero);
+        self.make(prop)
+    }
+
+    /// `⊢ succ a - succ b = a - b`.
+    pub fn ax_sub_succ(&mut self, a: TermId, b: TermId) -> Result<Thm, Error> {
+        let succ_a = self.app1(self.consts.succ, a);
+        let succ_b = self.app1(self.consts.succ, b);
+        let lhs = self.sub_term(succ_a, succ_b);
+        let rhs = self.sub_term(a, b);
+        let prop = self.eq_term(lhs, rhs);
+        self.make(prop)
+    }
+
+    /// `⊢ natp a → natp b → natp (a - b)`.
+    pub fn ax_natp_sub(&mut self, a: TermId, b: TermId) -> Result<Thm, Error> {
+        let nat_a = self.app1(self.consts.natp, a);
+        let nat_b = self.app1(self.consts.natp, b);
+        let sub = self.sub_term(a, b);
+        let nat_sub = self.app1(self.consts.natp, sub);
+        let inner = self.imp(nat_b, nat_sub);
+        let prop = self.imp(nat_a, inner);
+        self.make(prop)
+    }
+
+    /// `⊢ natp (succ x) → natp x` (predecessor closure).
+    pub fn ax_natp_succ_inv(&mut self, x: TermId) -> Result<Thm, Error> {
+        let succ_x = self.app1(self.consts.succ, x);
+        let natp_succ = self.app1(self.consts.natp, succ_x);
+        let natp_x = self.app1(self.consts.natp, x);
+        let prop = self.imp(natp_succ, natp_x);
+        self.make(prop)
+    }
+
+    /// `⊢ natp (x + y) → natp x → natp y` (right summand closure).
+    pub fn ax_natp_plus_inv(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let sum = self.app2(self.consts.plus, x, y);
+        let nat_sum = self.app1(self.consts.natp, sum);
+        let nat_x = self.app1(self.consts.natp, x);
+        let nat_y = self.app1(self.consts.natp, y);
+        let inner = self.imp(nat_x, nat_y);
+        let prop = self.imp(nat_sum, inner);
+        self.make(prop)
+    }
+
+    // ------------------------------------------------------------------
+    // disjunction
+    // ------------------------------------------------------------------
+
+    /// `⊢ p → (p ∨ q)`.
+    pub fn ax_or_intro_left(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let or = self.or_term(p, q);
+        let prop = self.imp(p, or);
+        self.make(prop)
+    }
+
+    /// `⊢ q → (p ∨ q)`.
+    pub fn ax_or_intro_right(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let or = self.or_term(p, q);
+        let prop = self.imp(q, or);
+        self.make(prop)
+    }
+
+    /// `⊢ (p ∨ q) → (p → r) → (q → r) → r`.
+    pub fn ax_or_elim(&mut self, p: TermId, q: TermId, r: TermId) -> Result<Thm, Error> {
+        let or = self.or_term(p, q);
+        let pr = self.imp(p, r);
+        let qr = self.imp(q, r);
+        let inner = self.imp(qr, r);
+        let body = self.imp(pr, inner);
+        let prop = self.imp(or, body);
         self.make(prop)
     }
 

@@ -1,0 +1,58 @@
+# ZetaProver — addition is above its left argument:  natp a → ∀k. natp k → a ≤ a + k
+#
+# Induction on k.  The base rewrites `a + 0` to `a` inside `a ≤ a`; the step
+# uses `a ≤ a + k`, `a + k ≤ succ (a + k)` and `a + succ k = succ (a + k)`.
+
+term P = λk. (a (a k +) ≤)
+term plus_zero_pred = λx. ((x natp) ((x 0 +) x =) →)
+term stepPred = λk. ((k natp) ((k $P) ((k succ) $P) →) →)
+term targetPred = λk. ((k natp) (k $P) →)
+term a_natp = (a natp)
+term k_natp = (k natp)
+
+# ---- base: P 0 ----
+h_a = assume($a_natp)
+plus0_ax = ax_plus_0()
+inst_plus0_a = instantiate_mp(@plus0_ax, $plus_zero_pred, a)
+plus0_a_imp = unfold_pred(@inst_plus0_a, $plus_zero_pred, a)
+a_plus_0 = mp(@h_a, @plus0_a_imp)                # a + 0 = a
+sym_plus0 = ax_eq_sym((a 0 +), a)
+a_eq_a_plus_0 = mp(@a_plus_0, @sym_plus0)        # a = a + 0
+refl_le = ax_le_refl(a)                          # a ≤ a
+base_body = rewrite_at(@a_eq_a_plus_0, @refl_le, (1))
+                                                 # a ≤ a + 0
+base = fold_pred(@base_body, $P, 0)              # P 0
+
+# ---- step: natp k → (P k → P (succ k)) ----
+h_k = assume($k_natp)
+h_pk = assume((k $P))
+pk_unfold = unfold_pred(@h_pk, $P, k)            # a ≤ a + k
+le_succ = ax_le_succ((a k +))                    # a + k ≤ succ (a + k)
+trans_le = ax_le_trans(a, (a k +), ((a k +) succ))
+after_ih = mp(@pk_unfold, @trans_le)             # (a+k ≤ succ(a+k)) → a ≤ succ(a+k)
+le_succ_body = mp(@le_succ, @after_ih)           # a ≤ succ (a + k)
+
+plus_succ_ax = ax_plus_succ(a, k)
+plus_succ_mid = mp(@h_a, @plus_succ_ax)          # natp k → a + succ k = succ (a+k)
+plus_succ = mp(@h_k, @plus_succ_mid)             # a + succ k = succ (a+k)
+sym_plus_succ = ax_eq_sym((a (k succ) +), ((a k +) succ))
+plus_succ_sym = mp(@plus_succ, @sym_plus_succ)   # succ (a+k) = a + succ k
+step_eq = rewrite(@plus_succ_sym, @le_succ_body) # a ≤ a + succ k
+step_body = fold_pred(@step_eq, $P, (k succ))    # P (succ k)
+
+step_imp = deduct(@step_body, (k $P))            # P k → P (succ k)
+step_imp2 = deduct(@step_imp, $k_natp)           # natp k → (P k → P (succ k))
+step_norm_k = unfold_pred(@step_imp2, $P, k)
+step_norm_sk = unfold_pred(@step_norm_k, $P, (k succ))
+step_pred_k = fold_pred(@step_norm_sk, $stepPred, k)
+step = forall_intro($stepPred, k, @step_pred_k)
+
+ind = nat_ind($P, @base, @step)                  # ∀k. natp k → P k
+goal = deduct(@ind, $a_natp)                     # natp a → ∀k. natp k → a ≤ a + k
+
+# Close over a so the theorem can be instantiated at arbitrary terms later.
+term p_full = λa. ((a natp) ((λk. ((k natp) (a (a k +) ≤) →)) ∀) →)
+goal_folded = fold_pred(@goal, $p_full, a)
+closed = forall_intro($p_full, a, @goal_folded)
+
+check ($p_full ∀)

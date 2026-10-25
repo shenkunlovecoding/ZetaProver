@@ -41,6 +41,27 @@ is added. The next arithmetic milestones are commutativity and distributivity.
 
 No `≥`, `>` or `↔` kernel constant is introduced.
 
+## Truncated subtraction and order library
+
+- `sub_basics.zp` — the subtraction recursion axiom instance
+  `succ a - succ b = a - b`.
+- `or_basics.zp` — `∨` introduction plus `weaken`.
+- `left_succ_plus.zp` — `∀a b. natp a → natp b → succ a + b = succ (a + b)`
+  (121 steps, closed over a).
+- `le_self_plus.zp` — `∀a k. natp a → natp k → a ≤ a + k` (76 steps).
+- `nat_cases.zp` — `∀b. natp b → (b = 0 ∨ ∃k. b = succ k)` (98 steps).
+- `sub_self.zp` — `∀a. natp a → a - a = 0` (87 steps).
+- `sub_add.zp` — `∀a b. natp a → natp b → (b ≤ a → b + (a - b) = a)`
+  (574 steps; imports the three helper lemmas).
+- `le_exists_add.zp` — `∀a b. natp a → natp b → ((a ≤ b) = ∃k. a + k = b)`
+  (779 steps including imports).
+- `plus_eq_le.zp` — `a + k = b → a ≤ b`, the backward half packaged as a
+  direct implication.
+- `order_more.zp` — addition monotonicity/cancellation axiom instances.
+
+`a - b = 0 ↔ a ≤ b`, `(a - b) - c = a - (b + c)` and trichotomy are the next
+targets; the proof plans are in `docs/design.md`.
+
 ## Earlier arithmetic sources
 
 - `plus_zero_universal.zp` and `zero_plus_universal.zp` are the M2/M3

@@ -1,0 +1,12 @@
+# ZetaProver — truncated subtraction axioms: succ a - succ b = a - b
+#
+# `-` is primitive `Nat -> Nat -> Nat` with the three recursion equations
+#   a - 0 = a,   0 - b = 0,   succ a - succ b = a - b
+# and Nat closure.  The final step checks the successor equation.
+
+term left = ((a succ) (b succ) -)   # succ a - succ b
+term right = (a b -)                 # a - b
+
+goal = ax_sub_succ(a, b)             # ⊢ succ a - succ b = a - b
+
+check ($left $right =)

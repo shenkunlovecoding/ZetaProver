@@ -1,0 +1,43 @@
+# ZetaProver — a sum equal to b puts a below b:
+#   natp a → natp k → natp b → (a + k = b → a ≤ b)
+#
+# This is the backward half of `le_exists_add` packaged as a direct
+# implication: the equation is the existential witness.
+
+import le_exists = "le_exists_add.zp"
+
+term Q = λk. ((a k +) b =)
+term p_le = λa. ((a natp) ((λb. ((b natp) ((a b ≤) ((λk. ((a k +) b =)) ∃) =) →)) ∀) →)
+term p_inner = λb. ((b natp) ((a b ≤) ((λk. ((a k +) b =)) ∃) =) →)
+term a_natp = (a natp)
+term k_natp = (k natp)
+term b_natp = (b natp)
+term ex_q = ($Q ∃)
+
+h_a = assume($a_natp)
+h_k = assume($k_natp)
+h_b = assume($b_natp)
+h_eq = assume(((a k +) b =))
+
+q_k = fold_pred(@h_eq, $Q, k)                    # Q k
+ex_ax = ax_ex_intro($Q, k)
+ex_q_proof = mp(@q_k, @ex_ax)                    # ∃k. a+k=b
+
+# le_exists_add at a, b: (a≤b) = ∃k. a+k=b
+inst_a = instantiate_mp(@le_exists, $p_le, a)
+le_a_imp = unfold_pred(@inst_a, $p_le, a)
+le_a_forall = mp(@h_a, @le_a_imp)
+inst_b = instantiate_mp(@le_a_forall, $p_inner, b)
+le_b_imp = unfold_pred(@inst_b, $p_inner, b)
+eq_le = mp(@h_b, @le_b_imp)                      # (a≤b) = ∃k. a+k=b
+
+right_ax = ax_iff_right((a b ≤), $ex_q)          # (a≤b = ∃k) → (∃k → a≤b)
+backward = mp(@eq_le, @right_ax)                 # (∃k...) → a≤b
+le = mp(@ex_q_proof, @backward)                  # a ≤ b
+
+goal1 = deduct(@le, ((a k +) b =))               # a+k=b → a≤b
+goal2 = deduct(@goal1, $b_natp)
+goal3 = weaken(@goal2, $k_natp)
+goal4 = deduct(@goal3, $a_natp)
+
+check ($a_natp ($k_natp ($b_natp (((a k +) b =) (a b ≤) →) →) →) →)

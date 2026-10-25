@@ -35,6 +35,16 @@ const EXISTS_ELIM: &str = include_str!("../../../examples/exists_elim.zp");
 const IFF_INTRO: &str = include_str!("../../../examples/iff_intro.zp");
 const ORDER_BASICS: &str = include_str!("../../../examples/order_basics.zp");
 const ORDER_SUGAR: &str = include_str!("../../../examples/order_sugar.zp");
+const SUB_BASICS: &str = include_str!("../../../examples/sub_basics.zp");
+const OR_BASICS: &str = include_str!("../../../examples/or_basics.zp");
+const LEFT_SUCC_PLUS: &str = include_str!("../../../examples/left_succ_plus.zp");
+const LE_SELF_PLUS: &str = include_str!("../../../examples/le_self_plus.zp");
+const NAT_CASES: &str = include_str!("../../../examples/nat_cases.zp");
+const SUB_SELF: &str = include_str!("../../../examples/sub_self.zp");
+const SUB_ADD: &str = include_str!("../../../examples/sub_add.zp");
+const LE_EXISTS_ADD: &str = include_str!("../../../examples/le_exists_add.zp");
+const PLUS_EQ_LE: &str = include_str!("../../../examples/plus_eq_le.zp");
+const ORDER_MORE: &str = include_str!("../../../examples/order_more.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -593,6 +603,76 @@ fn checks_order_basics_and_surface_sugar() {
 }
 
 #[test]
+fn checks_the_truncated_subtraction_and_order_library() {
+    let (kernel, execution) = run(SUB_BASICS);
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((a succ) (b succ) -) (a b -) =)"
+    );
+
+    let (kernel, execution) = run(OR_BASICS);
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "(natp(succ(0)) → (natp(0) → (natp(0) ∨ natp(succ(0)))))"
+    );
+
+    let (kernel, execution) = run(LEFT_SUCC_PLUS);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ∀m. (natp(m) → ((succ(n) + m) = succ((n + m)))))"
+    );
+
+    let (kernel, execution) = run(LE_SELF_PLUS);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ∀m. (natp(m) → (n ≤ (n + m))))"
+    );
+
+    let (kernel, execution) = run(NAT_CASES);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ((n = 0) ∨ ∃m. (n = succ(m))))"
+    );
+
+    let (kernel, execution) = run(SUB_SELF);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ((n - n) = 0))"
+    );
+
+    let (kernel, execution) = run(SUB_ADD);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ∀m. (natp(m) → ((m ≤ n) → ((m + (n - m)) = n))))"
+    );
+
+    let (kernel, execution) = run(LE_EXISTS_ADD);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "∀n. (natp(n) → ∀m. (natp(m) → ((n ≤ m) = ∃k. ((n + k) = m))))"
+    );
+
+    let (kernel, execution) = run(ORDER_MORE);
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "(((z + x) ≤ (z + y)) → (x ≤ y))"
+    );
+
+    let (kernel, execution) = run(PLUS_EQ_LE);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&kernel, execution.conclusion.prop()),
+        "(natp(a) → (natp(k) → (natp(b) → (((a + k) = b) → (a ≤ b)))))"
+    );
+}
+
+#[test]
 fn every_advertised_axiom_is_dispatchable() {
     use zeta_syntax::rules::AXIOMS;
 
@@ -606,6 +686,7 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_eq_sym" => "0, (0 succ)",
             "ax_eq_trans" => "0, (0 succ), ((0 succ) succ)",
             "ax_iff_left" | "ax_iff_right" | "ax_iff_intro" => "(0 natp), (0 natp)",
+            "ax_imp_1" => "(0 natp), (0 natp)",
             "ax_I" => "0",
             "ax_K" => "0, (0 succ)",
             "ax_B" => "natp, succ, 0",
@@ -621,6 +702,15 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_le_trans" => "0, (0 succ), ((0 succ) succ)",
             "ax_le_antisym" | "ax_le_succ_congr" | "ax_le_succ_reflect" | "ax_lt_le_succ"
             | "ax_le_succ_lt" => "0, (0 succ)",
+            "ax_le_plus" | "ax_le_plus_cancel" | "ax_le_plus_left" | "ax_le_plus_cancel_left" => {
+                "0, (0 succ), ((0 succ) succ)"
+            }
+            "ax_sub_0" | "ax_sub_zero" => "0",
+            "ax_sub_succ" | "ax_natp_sub" => "0, (0 succ)",
+            "ax_natp_succ_inv" => "0",
+            "ax_natp_plus_inv" => "0, (0 succ)",
+            "ax_or_intro_left" | "ax_or_intro_right" => "(0 natp), (0 natp)",
+            "ax_or_elim" => "(0 natp), (0 natp), (0 natp)",
             "ax_nat_ind" => "(→ natp natp Φ)",
             "ax_forall_inst" => "(→ natp natp Φ), 0",
             "ax_ex_intro" => "(→ natp natp Φ), 0",

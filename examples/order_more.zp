@@ -1,0 +1,15 @@
+# ZetaProver — addition monotonicity and cancellation for ≤
+#
+# These are the four primitive order axioms; the final check is the left
+# cancellation direction.
+
+term xy_le = (x y ≤)
+term xz_yz = ((x z +) (y z +) ≤)
+term zx_zy = ((z x +) (z y +) ≤)
+
+mono = ax_le_plus(x, y, z)                       # x ≤ y → x+z ≤ y+z
+cancel = ax_le_plus_cancel(x, y, z)              # x+z ≤ y+z → x ≤ y
+mono_left = ax_le_plus_left(x, y, z)             # x ≤ y → z+x ≤ z+y
+cancel_left = ax_le_plus_cancel_left(x, y, z)    # z+x ≤ z+y → x ≤ y
+
+check ($zx_zy $xy_le →)

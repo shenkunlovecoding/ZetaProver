@@ -59,6 +59,8 @@ pub enum Call {
     Mp { ante: String, imp: String },
     /// `congr(@a_eq_b, x)`
     Congr { eq: String, arg: TermExpr },
+    /// `congr_fun(@a_eq_b, f)`
+    CongrFun { eq: String, function: TermExpr },
     /// `rewrite(@equation, @target)`
     Rewrite { eq: String, target: String },
     /// `rewrite_at(@equation, @target, (0 1))`
@@ -132,6 +134,8 @@ pub enum Call {
     },
     /// `iff_intro(@p_imp_q, @q_imp_p)`
     IffIntro { forward: String, backward: String },
+    /// `weaken(@thm, P)`
+    Weaken { thm: String, proposition: TermExpr },
     /// `unfold_pred(@thm, p, x)`
     UnfoldPred {
         target: String,
@@ -154,6 +158,7 @@ impl Call {
         match self {
             Call::Mp { .. } => "mp",
             Call::Congr { .. } => "congr",
+            Call::CongrFun { .. } => "congr_fun",
             Call::Rewrite { .. } => "rewrite",
             Call::RewriteAt { .. } => "rewrite_at",
             Call::ForallIntro { .. } => "forall_intro",
@@ -169,6 +174,7 @@ impl Call {
             Call::RewriteThenMp { .. } => "rewrite_then_mp",
             Call::NatInd { .. } => "nat_ind",
             Call::IffIntro { .. } => "iff_intro",
+            Call::Weaken { .. } => "weaken",
             Call::UnfoldPred { .. } => "unfold_pred",
             Call::FoldPred { .. } => "fold_pred",
             Call::Axiom { rule, .. } => rule,
@@ -558,6 +564,13 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 arg: parse_term_at(args[1], line, "argument of `congr`")?,
             })
         }
+        "congr_fun" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::CongrFun {
+                eq: step_reference(args[0], line)?,
+                function: parse_term_at(args[1], line, "function of `congr_fun`")?,
+            })
+        }
         "rewrite" => {
             require_arity(rule, args, arity, line)?;
             Ok(Call::Rewrite {
@@ -673,6 +686,13 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
             Ok(Call::IffIntro {
                 forward: step_reference(args[0], line)?,
                 backward: step_reference(args[1], line)?,
+            })
+        }
+        "weaken" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::Weaken {
+                thm: step_reference(args[0], line)?,
+                proposition: parse_term_at(args[1], line, "proposition of `weaken`")?,
             })
         }
         "unfold_pred" => {
@@ -1050,6 +1070,14 @@ fn run_step(
                 .map_err(|err| format!("congr: {err}"))?;
             Ok(vec![("congr".to_owned(), thm)])
         }
+        Call::CongrFun { eq, function } => {
+            let equation = lookup_thm(thm_env, eq)?;
+            let function = intern_term(kernel, term_env, function)?;
+            let thm = kernel
+                .congr_fun(equation, function)
+                .map_err(|err| format!("congr_fun: {err}"))?;
+            Ok(vec![("congr_fun".to_owned(), thm)])
+        }
         Call::Rewrite { eq, target } => {
             let equation = lookup_thm(thm_env, eq)?;
             let target = lookup_thm(thm_env, target)?;
@@ -1120,6 +1148,13 @@ fn run_step(
             let backward = lookup_thm(thm_env, backward)?;
             let expansion = macros::iff_intro(kernel, forward, backward)
                 .map_err(|err| format!("iff_intro: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::Weaken { thm, proposition } => {
+            let thm = lookup_thm(thm_env, thm)?;
+            let proposition = intern_term(kernel, term_env, proposition)?;
+            let expansion =
+                macros::weaken(kernel, thm, proposition).map_err(|err| format!("weaken: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::UnfoldPred { target, pred, arg } => {
@@ -1278,10 +1313,24 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_lt_le_succ" => kernel.ax_lt_le_succ(terms[0], terms[1]),
         "ax_le_succ_lt" => kernel.ax_le_succ_lt(terms[0], terms[1]),
         "ax_not_lt_zero" => kernel.ax_not_lt_zero(terms[0]),
+        "ax_le_plus" => kernel.ax_le_plus(terms[0], terms[1], terms[2]),
+        "ax_le_plus_cancel" => kernel.ax_le_plus_cancel(terms[0], terms[1], terms[2]),
+        "ax_le_plus_left" => kernel.ax_le_plus_left(terms[0], terms[1], terms[2]),
+        "ax_le_plus_cancel_left" => kernel.ax_le_plus_cancel_left(terms[0], terms[1], terms[2]),
+        "ax_sub_0" => kernel.ax_sub_0(terms[0]),
+        "ax_sub_zero" => kernel.ax_sub_zero(terms[0]),
+        "ax_sub_succ" => kernel.ax_sub_succ(terms[0], terms[1]),
+        "ax_natp_sub" => kernel.ax_natp_sub(terms[0], terms[1]),
+        "ax_natp_succ_inv" => kernel.ax_natp_succ_inv(terms[0]),
+        "ax_natp_plus_inv" => kernel.ax_natp_plus_inv(terms[0], terms[1]),
+        "ax_or_intro_left" => kernel.ax_or_intro_left(terms[0], terms[1]),
+        "ax_or_intro_right" => kernel.ax_or_intro_right(terms[0], terms[1]),
+        "ax_or_elim" => kernel.ax_or_elim(terms[0], terms[1], terms[2]),
         "ax_nat_ind" => kernel.ax_nat_ind(terms[0]),
         "ax_forall_inst" => kernel.ax_forall_inst(terms[0], terms[1]),
         "ax_ex_intro" => kernel.ax_ex_intro(terms[0], terms[1]),
         "ax_iff_intro" => kernel.ax_iff_intro(terms[0], terms[1]),
+        "ax_imp_1" => kernel.ax_imp_1(terms[0], terms[1]),
         _ => return Err(format!("unknown rule `{rule}`")),
     };
     result.map_err(|err| format!("{rule}: {err}"))

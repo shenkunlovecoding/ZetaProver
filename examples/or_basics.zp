@@ -1,0 +1,13 @@
+# ZetaProver — disjunction introduction and weakening
+#
+# `∨` is primitive `Prop -> Prop -> Prop` with the standard intro/elim schemas.
+# `weaken(@thm, Q)` derives `Q → P` from a checked proof of `P`, filling the
+# vacuous-implication gap in the primitive deduction layer.
+
+term P = (0 natp)                    # natp 0
+term Q = ((0 succ) natp)             # natp (succ 0)
+
+or_intro = ax_or_intro_left($P, $Q)  # ⊢ P → (P ∨ Q)
+weak = weaken(@or_intro, $Q)         # ⊢ Q → (P → (P ∨ Q))
+
+check ($Q ($P ($P $Q ∨) →) →)

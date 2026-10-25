@@ -16,6 +16,8 @@
 //! ∃       : (Nat -> Prop) -> Prop
 //! ≤       : Nat -> Nat -> Prop
 //! <       : Nat -> Nat -> Prop
+//! -       : Nat -> Nat -> Nat
+//! ∨       : Prop -> Prop -> Prop
 //! I       : A -> A
 //! K       : A -> B -> A
 //! B       : (B -> C) -> (A -> B) -> A -> C

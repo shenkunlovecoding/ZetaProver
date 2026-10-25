@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.10.0`（Cargo workspace version）。
+- 版本：`v0.11.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -79,8 +79,27 @@ Lean / Gentzen 风格：
     `(a b >)` 为 `(b a <)`，`(p q ↔)` 为 `(p q =)`；kernel 无对应常量。
   - 可执行示例：`exists_zero.zp`、`exists_elim.zp`、`iff_intro.zp`、
     `order_basics.zp`、`order_sugar.zp`。
-- 当前验证状态（v0.10.0）：默认栈 `cargo test` 196 passed，0 failed（含 doctest）；
-  `cargo clippy --all-targets` clean。
+- v0.11.0：截断减法、∨ 与序 library 基础。
+  - `- : Nat → Nat → Nat`，公理 `a - 0 = a`、`0 - b = 0`、
+    `succ a - succ b = a - b`，以及 `natp` closure / predecessor / summand
+    inversion（`ax_natp_sub`、`ax_natp_succ_inv`、`ax_natp_plus_inv`）。
+  - `∨ : Prop → Prop → Prop` 与 intro/elim 三条公理。
+  - `ax_imp_1 : p → (q → p)` 提供 weakening；`weaken(@thm, P)` 宏把
+    checked `Q` 变成 vacuous `P → Q`，补上 primitive `deduct` 无法加入
+    未使用假设的缺口。
+  - 新 inference rule `congr_fun(@a_eq_b, f) : f a = f b`（在固定函数下
+    提升等式），与既有 `congr` 互补。
+  - 序补上加法 monotonicity / cancellation 四条公理。
+  - 已证并作为可执行示例：`left_succ_plus.zp`（`succ a + b = succ (a+b)`）、
+    `le_self_plus.zp`（`a ≤ a+k`）、`nat_cases.zp`（`b=0 ∨ ∃k. b=succ k`）、
+    `sub_self.zp`（`a-a=0`）、`sub_add.zp`（`b≤a → b+(a-b)=a`）、
+    `le_exists_add.zp`（`a≤b ↔ ∃k. a+k=b`）、`plus_eq_le.zp`（`a+k=b → a≤b`）、`order_more.zp`
+    （monotonicity/cancellation）。
+  - 尚未完成的证明：`a-b=0 ↔ a≤b`、`(a-b)-c = a-(b+c)`、
+    trichotomy（`a<b ∨ a=b ∨ b<a`）；它们的证明计划已记录在
+    `docs/design.md`。
+- 当前验证状态（v0.11.0）：默认栈 `cargo test` 202 passed，0 failed（含 doctest）；
+  `cargo clippy --all-targets` clean；全部 38 个 examples 检查通过。
 
 ## 架构
 
@@ -199,14 +218,17 @@ cargo run -q -- rules
 
 - 否定定义为 `P → False`；没有经典双重否定消去或排中律；
 - `∀` / `∃` 只量化 Nat 个体；没有高阶量化、多类量词或 sorts 扩展；
-- `≤` / `<` 只给出一组 Peano 序公理；没有全序/三歧性、加法保序或
-  与 `∃` 的 `le = ∃k. a+k=b` 等价刻画；
+- `≤` / `<` 已有 refl/zero/succ/trans/antisym、successor congruence/reflection、
+  strict bridge、加法 monotonicity/cancellation；还没有全序/三歧性证明，
+  `le = ∃k. a+k=b` 已证但尚未与减法库完全打通；
 - 深层 display 超过 128 层或 20000 节点时输出结构表示，不解释量词；
   其他 parser/kernel/normalizer 的全局资源上限尚未保证；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，
   这是保守行为；
 - 目前只有 source replay import，还没有索引化 theorem library / 参数化别名；
-- 算术库已包含 M3 和完整三变量加法结合律；交换律、分配律尚未完成；
+- 算术库已包含 M3、完整三变量加法结合律、`a ≤ a+k`、`b≤a → b+(a-b)=a`、
+  `a≤b ↔ ∃k. a+k=b`、`a-a=0`；交换律、分配律、`a-b=0 ↔ a≤b`、
+  `(a-b)-c = a-(b+c)`、trichotomy 尚未完成；
 - `rewrite` 只替换第一个 root-first、left-to-right occurrence；
 - 顺序检查，没有并行；没有 proof compression / GVN。
 

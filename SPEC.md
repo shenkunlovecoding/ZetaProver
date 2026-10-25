@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.10.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.11.0 (implemented)**.
 
-Milestone status at v0.10.0:
+Milestone status at v0.11.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -17,12 +17,16 @@ Milestone status at v0.10.0:
 | existential quantifier | implemented (`ax_ex_intro` + `ex_elim`) | `examples/exists_zero.zp`, `examples/exists_elim.zp` |
 | equivalence introduction | implemented (`ax_iff_intro` + `iff_intro`) | `examples/iff_intro.zp` |
 | primitive order `≤` / `<` | implemented with Peano axioms | `examples/order_basics.zp`, `examples/order_sugar.zp` |
+| truncated subtraction `-` | implemented with recursion axioms | `examples/sub_basics.zp`, `examples/sub_add.zp`, `examples/le_exists_add.zp` |
+| disjunction `∨` | implemented with intro/elim axioms | `examples/nat_cases.zp` |
+| function congruence / weakening | implemented (`congr_fun`, `ax_imp_1`, `weaken`) | `examples/or_basics.zp` |
+| addition monotonicity / cancellation | implemented | `examples/order_more.zp` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
 | Peano successor separation | implemented | `examples/succ_separation.zp` |
 | checked same-kernel imports | implemented (source replay) | `examples/imported_zero.zp`, `examples/succ_cancel_imported.zp` |
 | `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
-The v0.10.0 implementation covers the trusted core, the sort gate, universal
+The v0.11.0 implementation covers the trusted core, the sort gate, universal
 generalization and existential elimination, Hilbert deduction, all three M
 milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
 macros, primitive falsity and defined negation, Peano successor separation,
@@ -284,6 +288,7 @@ Current primitive inference rules:
 ```text
 mp(@P, @P_implies_Q)                    Γ₁ ∪ Γ₂ ⊢ Q
 congr(@a_eq_b, x)                        Γ ⊢ a x = b x
+congr_fun(@a_eq_b, f)                    Γ ⊢ f a = f b
 rewrite(@a_eq_b, @phi_a)                 Γ₁ ∪ Γ₂ ⊢ phi_b
 rewrite_at(@a_eq_b, @phi_a, path)        Γ₁ ∪ Γ₂ ⊢ phi_b at path
 forall_intro(p, x, @p_x)                 Γ ⊢ ∀p
@@ -343,6 +348,23 @@ ax_succ_injective(x,y)  ⊢ (succ x = succ y) → x = y
 ax_nat_ind(p)         ⊢ p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)
 ax_forall_inst(p,x)   ⊢ (∀p) → p x
 ax_ex_intro(p,x)      ⊢ p x → ∃p
+ax_imp_1(p,q)         ⊢ p → (q → p)
+
+ax_sub_0(a)           ⊢ a - 0 = a
+ax_sub_zero(b)        ⊢ 0 - b = 0
+ax_sub_succ(a,b)      ⊢ succ a - succ b = a - b
+ax_natp_sub(a,b)      ⊢ natp a → natp b → natp (a - b)
+ax_natp_succ_inv(x)   ⊢ natp (succ x) → natp x
+ax_natp_plus_inv(x,y) ⊢ natp (x + y) → natp x → natp y
+
+ax_or_intro_left(p,q)  ⊢ p → (p ∨ q)
+ax_or_intro_right(p,q) ⊢ q → (p ∨ q)
+ax_or_elim(p,q,r)      ⊢ (p ∨ q) → (p → r) → (q → r) → r
+
+ax_le_plus(x,y,z)          ⊢ x ≤ y → x + z ≤ y + z
+ax_le_plus_cancel(x,y,z)   ⊢ x + z ≤ y + z → x ≤ y
+ax_le_plus_left(x,y,z)     ⊢ x ≤ y → z + x ≤ z + y
+ax_le_plus_cancel_left(x,y,z) ⊢ z + x ≤ z + y → x ≤ y
 
 ax_le_refl(x)         ⊢ x ≤ x
 ax_le_zero(x)         ⊢ 0 ≤ x
@@ -397,6 +419,8 @@ natp    : Nat → Prop
 ∃       : (Nat → Prop) → Prop
 ≤       : Nat → Nat → Prop
 <       : Nat → Nat → Prop
+-       : Nat → Nat → Nat
+∨       : Prop → Prop → Prop
 I       : A → A
 K       : A → B → A
 B       : (B → C) → (A → B) → A → C
@@ -449,7 +473,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.10.0; the texts below state the results
+All three milestones are checked at v0.11.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`
@@ -588,6 +612,10 @@ The current kernel does claim:
   discipline (`ax_ex_intro`, `ex_elim`);
 - propositional extensionality (`ax_iff_intro`, `iff_intro`) and primitive
   `≤` / `<` order relations with their Peano axioms;
+- truncated subtraction, disjunction, function congruence, weakening and
+  addition monotonicity/cancellation;
+- checked library lemmas `succ a + b = succ (a+b)`, `a ≤ a+k`,
+  `b ≤ a → b + (a-b) = a`, and `a ≤ b = ∃k. a+k=b`;
 - zero-cost surface sugar for `≥`, `>` and `↔`;
 - untrusted λ elaboration / bracket abstraction and the `unfold_pred` /
   `fold_pred` normalizer macros (§4.1, §10);
@@ -600,8 +628,8 @@ It does not claim:
 
 - complete type/sort soundness beyond the fixed signature environment;
 - complete first-order logic (quantifiers range only over `Nat`);
-- a complete order theory (no trichotomy, addition monotonicity or
-  `x ≤ y ↔ ∃k. x + k = y`);
+- a complete order theory (addition monotonicity/cancellation and
+  `x ≤ y ↔ ∃k. x + k = y` are checked; trichotomy and `a-b=0 ↔ a≤b` are not);
 - classical double-negation elimination or excluded middle;
 - decidability or completeness;
 - import/export compatibility with Lean, Coq, Isabelle or Metamath.

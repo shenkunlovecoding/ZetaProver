@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.10.0**:
+Status at **v0.11.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -25,7 +25,12 @@ Status at **v0.10.0**:
 | checked lemma imports | implemented (source replay) | `import NAME = "path.zp"` in `crates/zeta-syntax/src/script.rs` |
 | λ surface syntax / bracket abstraction | implemented (untrusted, general S basis) | `crates/zeta-syntax/src/bracket.rs` |
 | predicate unfold/fold macros | implemented as proof-producing normalizers | `unfold_pred`, `fold_pred` in `crates/zeta-syntax/src/macros.rs` |
-| derived-rule macros | implemented, including `nat_ind`, `exfalso`, `deduct_mp`, `iff_intro` | `crates/zeta-syntax/src/macros.rs` |
+| derived-rule macros | implemented, including `nat_ind`, `exfalso`, `deduct_mp`, `iff_intro`, `weaken` | `crates/zeta-syntax/src/macros.rs` |
+| truncated subtraction | implemented | `Kernel::ax_sub_*`, `Kernel::ax_natp_sub` |
+| disjunction | implemented | `Kernel::ax_or_intro_left/right`, `Kernel::ax_or_elim` |
+| function congruence | implemented | `Kernel::congr_fun` |
+| weakening / Hilbert A1 | implemented | `Kernel::ax_imp_1`, `weaken` macro |
+| addition monotonicity / cancellation | implemented | `Kernel::ax_le_plus*` |
 
 The next extension points are listed at the end of this document.
 
@@ -650,7 +655,67 @@ syntactically primitive.  `↔` elaborates to `=`.  Display renders `≤`, `<`,
 `∀` and `∃`; it has no `≥`/`>` cases because those symbols never reach the
 kernel.
 
-## 9. Explicit next extension points
+## 9. Truncated subtraction, disjunction and weakening
+
+### 9.1 Subtraction
+
+`- : Nat → Nat → Nat` is primitive with three recursion equations:
+
+```text
+a - 0 = a
+0 - b = 0
+succ a - succ b = a - b
+```
+
+No `pred` constant is needed: the third equation recurses on both arguments.
+The Nat closure/predecessor/summand axioms (`ax_natp_sub`, `ax_natp_succ_inv`,
+`ax_natp_plus_inv`) keep witnesses inside the Nat fragment.
+
+Checked library lemmas:
+
+* `succ a + b = succ (a + b)` by induction on `b` (`left_succ_plus.zp`);
+* `a ≤ a + k` by induction on `k` (`le_self_plus.zp`);
+* `b ≤ a → b + (a - b) = a` by induction on `a` and a case split on `b`
+  (`sub_add.zp`).  The successor branch uses `succ a - succ k = a - k`, the
+  induction hypothesis at `k`, and `succ k + x = succ (k + x)`;
+* `a - a = 0` (`sub_self.zp`);
+* `a ≤ b = ∃k. a + k = b` (`le_exists_add.zp`): the forward direction uses
+  `sub_add` at `(b, a)` with witness `b - a`; the backward direction uses
+  `a ≤ a + k` and `ex_elim`.
+
+### 9.2 Disjunction and case splits
+
+`∨` has the standard intro/elim schemas.  `nat_cases.zp` proves
+`b = 0 ∨ ∃k. b = succ k`; the step picks the right disjunct with witness `b`,
+and the vacuous induction hypothesis is added with `weaken`.
+
+### 9.3 Weakening and function congruence
+
+The primitive `deduct` rule only discharges hypotheses already in `Γ`, so a
+branch whose conclusion does not use a hypothesis cannot produce the vacuous
+implication.  `ax_imp_1(p, q) : p → (q → p)` supplies it; `weaken(@thm, P)`
+expands to `ax_imp_1(Q, P); mp`.
+
+`congr_fun(@a_eq_b, f) : f a = f b` is the standard congruence under a fixed
+function.  The existing `congr` applies the equation as a function, so the two
+rules cover both directions of Leibniz replacement.
+
+### 9.4 Remaining proofs
+
+The following targets have a clear plan but are not yet checked:
+
+* `a - b = 0 ↔ a ≤ b`: the `(←)` direction follows from
+  `a ≤ b → ∃k. a + k = b` plus `a - (a+k) = 0` (itself an induction on `a`
+  using `succ a + k = succ (a+k)`); the `(→)` direction needs totality or
+  trichotomy, or a direct induction on `b` with a case split on `a`.
+* `(a - b) - c = a - (b + c)`: induction on `a`, case split on `b`; the
+  successor branch reduces both sides to `(a - k) - c` and `a - (k + c)` and
+  uses the induction hypothesis.
+* trichotomy `a < b ∨ a = b ∨ b < a`: prove totality first
+  (`a ≤ b ∨ b ≤ a` by induction on `a` and a case split on `b`), then split
+  `a ≤ b` into `a = b` or `a < b` with the successor bridge.
+
+## 10. Explicit next extension points
 
 These are separate tasks, not hidden shortcuts in the milestone proofs:
 
@@ -659,7 +724,8 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
    exist (`examples/imported_zero.zp`), but there is no theorem index or
    parameterized source aliases yet; quantified theorem reuse is supported.
 3. **Further quantified Peano lemmas** (commutativity, distributivity,
-   …) and a larger induction library.
+   `a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)`, trichotomy, …) and a larger induction
+   library.
 4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
    core.
 5. **Parallel checking** of the explicit dependency DAG.

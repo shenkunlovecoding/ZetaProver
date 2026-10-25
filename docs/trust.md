@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.10.0 prototype.
+and what is explicitly **not** claimed by the v0.11.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.10.0 |
+| prototype hole | v0.11.0 |
 |----------------|---------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -321,6 +321,38 @@ These are described with the other equivalence and order axioms above.  The
 macro `iff_intro` is untrusted; `≤` / `<` are trusted axioms; `≥`, `>` and `↔`
 are untrusted surface/display sugar only.
 
+### Truncated subtraction and disjunction
+
+`- : Nat → Nat → Nat` is defined by three recursion equations:
+
+```text
+a - 0 = a
+0 - b = 0
+succ a - succ b = a - b
+```
+
+These are the standard monus recursion on unary naturals, so they are valid in
+the intended model.  `ax_natp_sub`, `ax_natp_succ_inv` and
+`ax_natp_plus_inv` add the Nat closure/predecessor/summand facts needed by the
+library proofs.  They do not construct `False`; every conclusion is a
+sort-checked equation or implication.
+
+`∨ : Prop → Prop → Prop` has the standard introduction and elimination
+schemas; `p ∨ q` is true exactly when one disjunct is.  The elimination schema
+is the usual case analysis: from `p ∨ q`, `p → r` and `q → r`, conclude `r`.
+
+`ax_imp_1(p, q) : p → (q → p)` is Hilbert A1.  The primitive `deduct` rule can
+only discharge a hypothesis already present in `Γ`; A1 supplies the vacuous
+implication used by induction and case-split branches.  The `weaken(@thm, P)`
+macro is untrusted elaboration of `ax_imp_1` plus `mp`.
+
+`congr_fun(@a_eq_b, f) : f a = f b` is the standard congruence of equality
+under a fixed function, complementary to `congr` (which applies the equation
+itself as a function).  Both are sound Leibniz replacement principles.
+
+The four `ax_le_plus*` axioms are the standard addition monotonicity and
+cancellation facts for the natural order.
+
 ### Assumptions and deduction
 
 ```text
@@ -485,9 +517,13 @@ different (or rejected) proof, not an unsound theorem.
 * **Quantifiers range over `Nat` only.**  `∀` and `∃` both have signature
   `(Nat → Prop) → Prop`; there is no quantification over `Prop`, over function
   spaces or over multiple sorts.
-* **The order theory is partial.**  The ten `≤` / `<` axioms do not include
-  trichotomy, addition monotonicity, or the `x ≤ y ↔ ∃k. x + k = y`
-  characterization.  They are sound in the standard model but not complete.
+* **The order theory is partial.**  Addition monotonicity/cancellation and
+  the `x ≤ y ↔ ∃k. x + k = y` characterization are checked, but trichotomy and
+  `a - b = 0 ↔ a ≤ b` are not yet proved.  The axioms are sound in the standard
+  model but not complete.
+* **Some subtraction laws are proved, others are pending.**  `a - a = 0`,
+  `b ≤ a → b + (a-b) = a` and `a ≤ b = ∃k. a+k=b` are checked;
+  `a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)` and trichotomy remain open.
 * **`≥`, `>` and `↔` are untrusted sugar.**  They exist only in the parser and
   display layer; no kernel constant or axiom names them.  A sugar bug can only
   change or reject a term, never create an unchecked theorem.
@@ -504,7 +540,7 @@ different (or rejected) proof, not an unsound theorem.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.10.0 does not do so.
+  in parallel, but v0.11.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker and imports run sequentially in one kernel.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
@@ -521,8 +557,9 @@ cargo test                       # parser, macros, examples and CLI
 
 The kernel's logical content is short enough to read in one sitting:
 [`kernel.rs`](../crates/zeta-core/src/kernel.rs) contains the opaque `Thm`, the
-inference rules (`mp`, `rewrite`, `rewrite_at`, `forall_intro`, `ex_elim`,
-`assume`, `deduct`, `close`) and the axiom constructors;
+inference rules (`mp`, `congr`, `congr_fun`, `rewrite`, `rewrite_at`,
+`forall_intro`, `ex_elim`, `assume`, `deduct`, `close`) and the axiom
+constructors;
 [`sort.rs`](../crates/zeta-core/src/sort.rs) contains the sort gate.
 
 Deep inputs (depth over 128 or more than 20,000 visited nodes) bypass recursive

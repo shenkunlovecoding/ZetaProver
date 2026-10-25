@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.10.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.11.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -20,6 +20,13 @@ before the kernel sees it.
 > extensionality (`ax_iff_intro` / `iff_intro`), and primitive `≤` / `<` order
 > relations with their Peano axioms.  `≥`, `>` and `↔` are zero-cost surface
 > sugar; no kernel constants back them.
+>
+> v0.11.0 adds truncated subtraction (`-` with `a - 0 = a`, `0 - b = 0`,
+> `succ a - succ b = a - b`), disjunction (`∨` with intro/elim), function
+> congruence (`congr_fun`), Hilbert A1 / `weaken`, and addition
+> monotonicity/cancellation for `≤`.  Checked library lemmas include
+> `succ a + b = succ (a+b)`, `a ≤ a+k`, `b ≤ a → b+(a-b)=a`, and
+> `a ≤ b = ∃k. a+k=b`.
 >
 > The kernel is untyped as an AST but **sort-checked** at the theorem boundary.
 > It has universal generalization (`forall_intro`) over admissible arbitrary
@@ -472,6 +479,7 @@ dependencies.  It exposes these inference rules:
 ```text
 mp(@P, @P_implies_Q)             from Γ₁ ⊢ P and Γ₂ ⊢ P → Q, derive Γ₁ ∪ Γ₂ ⊢ Q
 congr(@a_eq_b, x)                from a = b, derive a x = b x
+congr_fun(@a_eq_b, f)            from a = b, derive f a = f b
 rewrite(@a_eq_b, @thm)           rewrite the first occurrence of the equation's LHS
 rewrite_at(@a_eq_b, @thm, (0 1)) rewrite the subterm at an explicit application path
 forall_intro(p, x, @p_x)         generalize over a fresh parameter x
@@ -489,9 +497,12 @@ and these axiom schemas:
 | equality | `ax_eq_refl`, `ax_eq_sym`, `ax_eq_trans` |
 | equivalence | `ax_iff_left`, `ax_iff_right`, `ax_iff_intro` |
 | combinators | `ax_I`, `ax_K`, `ax_B`, `ax_C`, `ax_S`, `ax_Phi` |
-| arithmetic | `ax_natp_0`, `ax_natp_succ`, `ax_natp_plus`, `ax_plus_0`, `ax_plus_succ`, `ax_nat_ind` |
+| arithmetic | `ax_natp_0`, `ax_natp_succ`, `ax_natp_plus`, `ax_plus_0`, `ax_plus_succ`, `ax_nat_ind`, `ax_natp_succ_inv`, `ax_natp_plus_inv` |
 | successor separation | `ax_succ_ne_zero`, `ax_succ_injective` |
-| order | `ax_le_refl`, `ax_le_zero`, `ax_le_succ`, `ax_le_trans`, `ax_le_antisym`, `ax_le_succ_congr`, `ax_le_succ_reflect`, `ax_lt_le_succ`, `ax_le_succ_lt`, `ax_not_lt_zero` |
+| order | `ax_le_refl`, `ax_le_zero`, `ax_le_succ`, `ax_le_trans`, `ax_le_antisym`, `ax_le_succ_congr`, `ax_le_succ_reflect`, `ax_lt_le_succ`, `ax_le_succ_lt`, `ax_not_lt_zero`, `ax_le_plus`, `ax_le_plus_cancel`, `ax_le_plus_left`, `ax_le_plus_cancel_left` |
+| subtraction | `ax_sub_0`, `ax_sub_zero`, `ax_sub_succ`, `ax_natp_sub` |
+| disjunction | `ax_or_intro_left`, `ax_or_intro_right`, `ax_or_elim` |
+| weakening | `ax_imp_1` |
 | quantifiers | `ax_forall_inst`, `ax_ex_intro` |
 
 A derivation value (`Thm`) has private fields, no public constructor and carries
@@ -515,6 +526,7 @@ deduct_mp(@premise, @implication, H) mp; deduct
 rewrite_then_mp(@eq, @premise, @imp) rewrite; mp
 nat_ind(p, @base, @step)             ax_nat_ind; mp; mp
 iff_intro(@p_imp_q, @q_imp_p)        ax_iff_intro; mp; mp
+weaken(@thm, P)                      ax_imp_1(Q, P); mp
 unfold_pred(@thm, p, x)              normalize p x; rewrite
 fold_pred(@thm, p, x)                normalize p x; ax_eq_sym; mp; rewrite
 ```
@@ -684,7 +696,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.10.0 checker replays them sequentially.
+   possible, but the v0.11.0 checker replays them sequentially.
 
 ---
 
@@ -753,9 +765,33 @@ the primitive `(b a ≤)`, and `(a b >)` to `(b a <)`.  `↔` elaborates to `=`.
 None of these has a kernel constant or an axiom.  `examples/order_sugar.zp`
 checks `1 ≥ 0` as the primitive `0 ≤ 1`.
 
+### Truncated subtraction and disjunction
+
+`- : Nat → Nat → Nat` is truncated subtraction, defined by the three recursion
+equations `a - 0 = a`, `0 - b = 0`, `succ a - succ b = a - b` plus
+`natp (a - b)` closure.  Checked library lemmas:
+
+- `succ a + b = succ (a + b)` (`left_succ_plus.zp`);
+- `a ≤ a + k` (`le_self_plus.zp`);
+- `b ≤ a → b + (a - b) = a` (`sub_add.zp`, 574 steps);
+- `a ≤ b = ∃k. a + k = b` (`le_exists_add.zp`, using `sub_add` and `ex_elim`);
+- `a + k = b → a ≤ b` (`plus_eq_le.zp`, a corollary of the characterization);
+- `a - a = 0` (`sub_self.zp`).
+
+`∨ : Prop → Prop → Prop` has the standard introduction/elimination schemas.
+`nat_cases.zp` proves `b = 0 ∨ ∃k. b = succ k`, the case split used by the
+subtraction proofs.  `ax_imp_1` / `weaken` supply the vacuous implication that
+the primitive `deduct` rule cannot add.  `congr_fun(@a_eq_b, f)` lifts an
+equation under a fixed function.
+
+The remaining subtraction/order targets — `a - b = 0 ↔ a ≤ b`,
+`(a - b) - c = a - (b + c)`, and trichotomy — are documented in
+[docs/design.md](docs/design.md); their proof plans use the same induction and
+case-split infrastructure.
+
 ### Current expressive limits
 
-The v0.10.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.11.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, eliminate existentials through a fresh parameter,
 discharge explicit hypotheses, run genuine induction proofs, elaborate
@@ -766,10 +802,12 @@ replay checked lemmas from other scripts.  It cannot yet:
   excluded-middle or double-negation-elimination axiom is supplied;
 * **quantify beyond Nat** — `∀` and `∃` both range over the single base sort
   `Nat`; there is no higher-order or many-sorted quantification;
-* **reason about order completely** — the order axioms do not include
-  trichotomy, addition monotonicity, or the `∃k. a + k = b` characterization;
-* **provide a large arithmetic library** — universal addition associativity is
-  checked; commutativity and distributivity remain future work;
+* **reason about order completely** — addition monotonicity/cancellation and
+  the `∃k. a + k = b` characterization are checked, but trichotomy and
+  `a - b = 0 ↔ a ≤ b` are not yet proved;
+* **provide a large arithmetic library** — universal addition associativity and
+  the subtraction lemmas above are checked; commutativity, distributivity,
+  `a - b = 0 ↔ a ≤ b`, `(a-b)-c = a-(b+c)` and trichotomy remain future work;
 * **compress repeated sub-derivations** — GVN/lemma extraction is planned.
 
 ---

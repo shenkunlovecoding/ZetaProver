@@ -236,6 +236,8 @@ fn print_rules() {
     println!("  {:<34}", "∃ : (Nat -> Prop) -> Prop");
     println!("  {:<34}", "≤ : Nat -> Nat -> Prop");
     println!("  {:<34}", "< : Nat -> Nat -> Prop");
+    println!("  {:<34}", "- : Nat -> Nat -> Nat (truncated subtraction)");
+    println!("  {:<34}", "∨ : Prop -> Prop -> Prop");
     println!("  {:<34} usual combinator signatures", "I, K, B, C, S, Φ");
     println!("  every other atom is a parameter with one persistent sort");
     println!("  ill-sorted instances (e.g. `natp (natp 0)`) are rejected");

@@ -1,0 +1,32 @@
+# ZetaProver — subtraction of a number from itself:  natp a → a - a = 0
+#
+# Induction on a.  The base is `0 - 0 = 0`; the step rewrites
+# `succ a - succ a` to `a - a` and then uses the induction hypothesis.
+
+term P = λa. ((a a -) 0 =)
+term stepPred = λa. ((a natp) ((a $P) ((a succ) $P) →) →)
+term targetPred = λa. ((a natp) (a $P) →)
+term a_natp = (a natp)
+
+# ---- base: 0 - 0 = 0 ----
+sub00 = ax_sub_0(0)
+base = fold_pred(@sub00, $P, 0)
+
+# ---- step: natp a → (P a → P (succ a)) ----
+h_a = assume($a_natp)
+h_pa = assume((a $P))
+pa_unfold = unfold_pred(@h_pa, $P, a)            # a - a = 0
+sub_succ = ax_sub_succ(a, a)                     # succ a - succ a = a - a
+step_eq = rewrite(@pa_unfold, @sub_succ)         # succ a - succ a = 0
+step_body = fold_pred(@step_eq, $P, (a succ))    # P (succ a)
+
+step_imp = deduct(@step_body, (a $P))
+step_imp2 = weaken(@step_imp, $a_natp)
+step_norm_a = unfold_pred(@step_imp2, $P, a)
+step_norm_sa = unfold_pred(@step_norm_a, $P, (a succ))
+step_pred_a = fold_pred(@step_norm_sa, $stepPred, a)
+step = forall_intro($stepPred, a, @step_pred_a)
+
+ind = nat_ind($P, @base, @step)                  # ∀a. natp a → P a
+
+check ($targetPred ∀)

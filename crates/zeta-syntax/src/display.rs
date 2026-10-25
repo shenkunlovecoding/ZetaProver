@@ -78,7 +78,7 @@ fn structural(kernel: &Kernel, term: TermId) -> String {
         if head == "→" && args.len() == 2 && args[1] == kernel.consts().falsity {
             out.push('¬');
             pending.push(Task::Term(args[0]));
-        } else if matches!(head, "=" | "→" | "+" | "≤" | "<") && args.len() == 2 {
+        } else if matches!(head, "=" | "→" | "+" | "≤" | "<" | "-" | "∨") && args.len() == 2 {
             out.push('(');
             pending.push(Task::Text(")"));
             pending.push(Task::Term(args[1]));
@@ -243,6 +243,16 @@ fn render(value: &View, budget: &mut Budget) -> String {
             ),
             ("<", 2) => format!(
                 "({} < {})",
+                render(&args[0], budget),
+                render(&args[1], budget)
+            ),
+            ("-", 2) => format!(
+                "({} - {})",
+                render(&args[0], budget),
+                render(&args[1], budget)
+            ),
+            ("∨", 2) => format!(
+                "({} ∨ {})",
                 render(&args[0], budget),
                 render(&args[1], budget)
             ),

@@ -1,0 +1,82 @@
+# ZetaProver — order as an existential remainder:
+#   ∀a. natp a → ∀b. natp b → ((a ≤ b) = ∃k. a + k = b)
+#
+# Forward: the witness is `b - a`, using `sub_add` at (b, a).
+# Backward: from `a + k = b`, `a ≤ a + k` and rewriting gives `a ≤ b`.
+
+import sub_add = "sub_add.zp"
+import le_self = "le_self_plus.zp"
+
+term p_sub = λa. ((a natp) ((λb. ((b natp) ((b a ≤) ((b (a b -) +) a =) →) →)) ∀) →)
+term p_sub_inner = λy. ((y natp) ((y b ≤) ((y (b y -) +) b =) →) →)
+term p_le_self = λa. ((a natp) ((λk. ((k natp) (a (a k +) ≤) →)) ∀) →)
+term p_le_inner = λk. ((k natp) (a (a k +) ≤) →)
+term Q = λk. ((a k +) b =)
+term eq_prop = ((a b ≤) ($Q ∃) =)
+term p_b = λb. ((b natp) ((a b ≤) ((λk. ((a k +) b =)) ∃) =) →)
+term p_a = λa. ((a natp) ((λb. ((b natp) ((a b ≤) ((λk. ((a k +) b =)) ∃) =) →)) ∀) →)
+term a_natp = (a natp)
+term b_natp = (b natp)
+
+# ------------------------------------------------------------------
+# Forward: a ≤ b → ∃k. a + k = b
+# ------------------------------------------------------------------
+h_le = assume((a b ≤))
+h_a = assume($a_natp)
+h_b = assume($b_natp)
+
+# sub_add at (b, a)
+inst_sub_b = instantiate_mp(@sub_add, $p_sub, b)
+sub_b_imp = unfold_pred(@inst_sub_b, $p_sub, b)
+sub_b = mp(@h_b, @sub_b_imp)                     # ∀y. natp y → (y ≤ b → y + (b-y) = b)
+inst_sub_a = instantiate_mp(@sub_b, $p_sub_inner, a)
+sub_a_imp = unfold_pred(@inst_sub_a, $p_sub_inner, a)
+sub_a_mid = mp(@h_a, @sub_a_imp)                 # a ≤ b → a + (b-a) = b
+a_sub_b = mp(@h_le, @sub_a_mid)                  # a + (b-a) = b
+
+q_witness = fold_pred(@a_sub_b, $Q, (b a -))     # Q (b-a)
+ex_ax = ax_ex_intro($Q, (b a -))
+ex_q = mp(@q_witness, @ex_ax)                    # ∃k. a + k = b
+forward = deduct(@ex_q, (a b ≤))                 # a ≤ b → ∃k. a + k = b
+
+# ------------------------------------------------------------------
+# Backward: ∃k. a + k = b → a ≤ b
+# ------------------------------------------------------------------
+term ex_q = ($Q ∃)
+h_ex = assume($ex_q)
+h_eq = assume(((a k +) b =))
+
+sym_eq = ax_eq_sym((a k +), b)
+b_eq_sum = mp(@h_eq, @sym_eq)                    # b = a + k
+natp_sum = rewrite(@b_eq_sum, @h_b)              # natp (a + k)
+plus_inv_ax = ax_natp_plus_inv(a, k)
+plus_inv_mid = mp(@natp_sum, @plus_inv_ax)       # natp a → natp k
+natp_k = mp(@h_a, @plus_inv_mid)                 # natp k
+
+# le_self_plus at a, k
+inst_le_a = instantiate_mp(@le_self, $p_le_self, a)
+le_a_imp = unfold_pred(@inst_le_a, $p_le_self, a)
+le_a_forall = mp(@h_a, @le_a_imp)
+inst_le_k = instantiate_mp(@le_a_forall, $p_le_inner, k)
+le_k_imp = unfold_pred(@inst_le_k, $p_le_inner, k)
+le_a_k = mp(@natp_k, @le_k_imp)                  # a ≤ a + k
+le_b = rewrite(@h_eq, @le_a_k)                   # a ≤ b
+
+backward_body = deduct(@le_b, ((a k +) b =))       # a+k=b → a ≤ b
+backward_body_folded = fold_pred(@backward_body, $Q, k)
+backward = ex_elim($Q, k, (a b ≤), @h_ex, @backward_body_folded)
+backward_imp = deduct(@backward, $ex_q)          # (∃k...) → a ≤ b
+
+# ------------------------------------------------------------------
+# Package the equivalence and close over a, b
+# ------------------------------------------------------------------
+eq = iff_intro(@forward, @backward_imp)          # (a ≤ b) = ∃k. a + k = b
+
+eq_b_imp = deduct(@eq, $b_natp)                  # natp b → eq
+eq_b_folded = fold_pred(@eq_b_imp, $p_b, b)
+eq_b_forall = forall_intro($p_b, b, @eq_b_folded)
+eq_a_imp = deduct(@eq_b_forall, $a_natp)        # natp a → ∀b. ...
+eq_a_folded = fold_pred(@eq_a_imp, $p_a, a)
+closed = forall_intro($p_a, a, @eq_a_folded)
+
+check ($p_a ∀)

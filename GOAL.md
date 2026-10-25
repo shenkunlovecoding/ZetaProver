@@ -1,5 +1,22 @@
 # ZetaProver Goals
 
+## Checked truncated-subtraction and order-library milestone
+
+v0.11.0 adds primitive truncated subtraction `-` with
+`a - 0 = a`, `0 - b = 0`, `succ a - succ b = a - b` and `natp` closure,
+plus disjunction `∨`, function congruence (`congr_fun`), Hilbert A1
+(`ax_imp_1` / `weaken`), and addition monotonicity/cancellation for `≤`.
+
+Checked executable lemmas: `succ a + b = succ (a+b)`
+(`examples/left_succ_plus.zp`), `a ≤ a+k` (`le_self_plus.zp`),
+`b = 0 ∨ ∃k. b = succ k` (`nat_cases.zp`), `a - a = 0` (`sub_self.zp`),
+`b ≤ a → b + (a-b) = a` (`sub_add.zp`), `a ≤ b = ∃k. a+k=b`
+(`le_exists_add.zp`), and `a+k=b → a≤b` (`plus_eq_le.zp`).  `order_more.zp` checks the
+monotonicity/cancellation axioms.
+
+Remaining targets: `a - b = 0 ↔ a ≤ b`, `(a-b)-c = a-(b+c)` and trichotomy
+`a < b ∨ a = b ∨ b < a`.  Their proof plans are in `docs/design.md`.
+
 ## Checked quantifier and order milestone
 
 `examples/exists_zero.zp` proves `∃n. n = 0` through `ax_ex_intro`.
@@ -26,7 +43,7 @@ and indexed/parameterized source aliases remain open.
 
 ## Current Objective
 
-**Current version: v0.10.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.11.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -88,9 +105,10 @@ v0.10.0 adds the dual quantifier and the first non-equality relations:
 - Zero-cost surface sugar `(a b ≥) ↦ (b a ≤)`, `(a b >) ↦ (b a <)` and
   `(p q ↔) ↦ (p q =)`; no new kernel constants back them.
 
-The remaining usability objective is reusable theorem-library organization
-with parameterized aliases, and a Peano arithmetic lemma library
-(associativity, commutativity, distributivity, and order/existential lemmas).
+v0.11.0 adds the truncated-subtraction and disjunction layer described above.
+The remaining usability objective is reusable theorem-library organization with
+parameterized aliases, and the remaining arithmetic/order lemmas
+(commutativity, distributivity, `a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)`, trichotomy).
 
 The project's core design remains unchanged:
 
@@ -340,7 +358,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.10.0)
+## Status (v0.11.0)
 
 All Definition-of-Done items above are met:
 
@@ -358,7 +376,7 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (196 tests, including the doctest) at default stack size.
+5. `cargo test` passes (202 tests, including the doctest) at default stack size.
    The 2,000-level display test and its quantified variant pass without an
    enlarged-stack workaround. `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /
