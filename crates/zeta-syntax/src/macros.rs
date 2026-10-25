@@ -323,6 +323,20 @@ pub fn exfalso(
 }
 
 /// `deduct_mp(@premise, @implication, H)` expands to `mp; deduct`.
+pub fn deduct2(
+    kernel: &mut Kernel,
+    theorem: &Thm,
+    first: TermId,
+    second: TermId,
+) -> Result<Expansion, Error> {
+    let once = kernel.deduct(theorem, first)?;
+    let result = kernel.deduct(&once, second)?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("deduct", once);
+    expansion.push("deduct", result);
+    Ok(expansion)
+}
+
 pub fn deduct_mp(
     kernel: &mut Kernel,
     premise: &Thm,

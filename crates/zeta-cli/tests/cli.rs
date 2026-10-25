@@ -94,6 +94,7 @@ fn rules_lists_the_action_space() {
         "assume",
         "deduct",
         "exfalso",
+        "deduct2",
         "deduct_mp",
         "instantiate_mp",
         "unfold_phi",

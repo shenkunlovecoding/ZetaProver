@@ -268,6 +268,13 @@ pub const MACROS: &[MacroInfo] = &[
         summary: "derive any proposition from a checked False theorem",
     },
     MacroInfo {
+        name: "deduct2",
+        arity: 3,
+        signature: "deduct2(@thm, H1, H2)",
+        expansion: "deduct(@thm, H1); deduct(@deduct, H2)",
+        summary: "discharge two hypotheses with two primitive deduct steps",
+    },
+    MacroInfo {
         name: "deduct_mp",
         arity: 3,
         signature: "deduct_mp(@premise, @implication, H)",
@@ -420,6 +427,7 @@ mod tests {
             "assume" => vec!["(0 natp)"],
             "deduct" => vec!["@a", "(0 natp)"],
             "exfalso" => vec!["@a", "(0 natp)"],
+            "deduct2" => vec!["@a", "(0 natp)", "(0 natp)"],
             "deduct_mp" => vec!["@a", "@b", "(0 natp)"],
             "instantiate_mp" => vec!["@a", "x", "x"],
             "unfold_phi" => vec!["@a", "x", "x", "x", "x"],

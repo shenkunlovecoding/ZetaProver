@@ -98,6 +98,12 @@ pub enum Call {
         falsity: String,
         proposition: TermExpr,
     },
+    /// `deduct2(@thm, H1, H2)`
+    Deduct2 {
+        thm: String,
+        first: TermExpr,
+        second: TermExpr,
+    },
     /// `deduct_mp(@premise, @implication, H)`
     DeductMp {
         premise: String,
@@ -147,6 +153,7 @@ impl Call {
             Call::UnfoldPhi { .. } => "unfold_phi",
             Call::UnfoldI { .. } => "unfold_i",
             Call::Exfalso { .. } => "exfalso",
+            Call::Deduct2 { .. } => "deduct2",
             Call::DeductMp { .. } => "deduct_mp",
             Call::RewriteThenMp { .. } => "rewrite_then_mp",
             Call::NatInd { .. } => "nat_ind",
@@ -605,6 +612,14 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
             Ok(Call::Exfalso {
                 falsity: step_reference(args[0], line)?,
                 proposition: parse_term_at(args[1], line, "proposition of `exfalso`")?,
+            })
+        }
+        "deduct2" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::Deduct2 {
+                thm: step_reference(args[0], line)?,
+                first: parse_term_at(args[1], line, "first hypothesis of `deduct2`")?,
+                second: parse_term_at(args[2], line, "second hypothesis of `deduct2`")?,
             })
         }
         "deduct_mp" => {
@@ -1103,6 +1118,14 @@ fn run_step(
             let proposition = intern_term(kernel, term_env, proposition)?;
             let expansion = macros::exfalso(kernel, falsity, proposition)
                 .map_err(|err| format!("exfalso: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::Deduct2 { thm, first, second } => {
+            let theorem = lookup_thm(thm_env, thm)?;
+            let first = intern_term(kernel, term_env, first)?;
+            let second = intern_term(kernel, term_env, second)?;
+            let expansion = macros::deduct2(kernel, theorem, first, second)
+                .map_err(|err| format!("deduct2: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::DeductMp {

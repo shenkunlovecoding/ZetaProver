@@ -721,6 +721,16 @@ fn deduct_mp_macro_expands_to_mp_and_deduct() {
 }
 
 #[test]
+fn deduct2_macro_expands_to_two_deduct_steps() {
+    let macro_source = "a = assume((a natp))\nb = assume((b natp))\np = ax_natp_plus(a, b)\none = mp(@a, @p)\nboth = mp(@b, @one)\nr = deduct2(@both, (a natp), (b natp))";
+    let primitive_source = "a = assume((a natp))\nb = assume((b natp))\np = ax_natp_plus(a, b)\none = mp(@a, @p)\nboth = mp(@b, @one)\nr1 = deduct(@both, (a natp))\nr = deduct(@r1, (b natp))";
+    let (mk, me) = run(macro_source);
+    let (pk, pe) = run(primitive_source);
+    assert_eq!(trace(&mk, &me), trace(&pk, &pe));
+    assert!(me.conclusion.is_closed());
+}
+
+#[test]
 fn checks_imported_successor_cancellation() {
     let (kernel, execution) = run(SUCC_CANCEL_IMPORTED);
     assert!(execution.conclusion.is_closed());
