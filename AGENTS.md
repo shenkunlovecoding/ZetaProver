@@ -32,6 +32,12 @@ Lean / Gentzen 风格：
   - `unfold_pred(@thm, p, x)` 把 `p x` 规范化为 combinator normal form；
   - `fold_pred(@thm, p, x)` 把 normal form 折回 `p x`；
   - 上述宏都是 untrusted elaboration，逐步展开为 primitive kernel calls；
+  - normalizer 支持带额外参数的组合子前缀归约（`ax_*` + `congr`），
+    不会把仍可归约的项当成 normal form；
+  - η 化简先做只读函数 sort 查询；非法 `λx. 0 x` 会保留 `B 0 I` 并被
+    sort gate 拒绝；
+  - λ 绑定变量使用 `Kernel::fresh_atom` 的未注册 atom，自由变量不会与
+    内部名字撞名；
   - 加法后继递归公理
     `ax_plus_succ(x,y) : natp x → natp y → x + succ y = succ (x + y)`；
   - Hilbert deduction：`assume(P)` / `deduct(@d,H)` / `close(d)`；
@@ -41,7 +47,7 @@ Lean / Gentzen 风格：
   - 脚本结尾强制 closed（`Γ = ∅`），否则 fail-stop；
   - `--verbose` 和 `--json` 输出每步的 hypotheses；
   - derived macro `nat_ind(p, @base, @step)`。
-- 当前验证状态（v0.4.0）：`cargo test` 113 passed，0 failed；
+- 当前验证状态（v0.4.0）：`cargo test` 122 passed，0 failed；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -58,12 +64,16 @@ docs/                 trust / design 文档
 关键文件：
 
 - `crates/zeta-core/src/kernel.rs` — `Thm`、`assume`/`deduct`/`close`、
-  `mp`/`rewrite`/`rewrite_at`/`forall_intro`、全部公理构造器。
+  `mp`/`congr`/`rewrite`/`rewrite_at`/`forall_intro`、`fresh_atom`、
+  `term_is_function`、全部公理构造器。
+- `crates/zeta-core/src/term.rs` — term arena；`fresh_atom` 生成不可按名
+  查找的内部绑定变量。
 - `crates/zeta-core/src/sort.rs` — 固定签名环境的 sort 重建；失败回滚。
 - `crates/zeta-core/tests/induction.rs` — M3 的内核级参考证明。
 - `crates/zeta-syntax/src/script.rs` — flat script 的解析、执行与 closed gate。
 - `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏，包括
-  `unfold_pred` / `fold_pred` 的 proof-producing normalizer。
+  `unfold_pred` / `fold_pred` 的 proof-producing normalizer（支持组合子前缀
+  的额外参数，用 `congr` 补齐）。
 - `crates/zeta-syntax/src/bracket.rs` — bracket abstraction（λ → I/K/B/C/Φ）。
 - `crates/zeta-syntax/src/rules.rs` — 公开 rule/arity 表（parser 与 CLI 共用）。
 - `docs/design.md` — 参数、泛化、deduction、M3 归纳证明设计。
@@ -75,8 +85,9 @@ docs/                 trust / design 文档
 2. 每个进入 `Thm` 的命题都必须通过 `sort.rs` 的 sort gate。
 3. 允许 open derivation（`assume`），但最终报告为定理前必须 `close`；
    `Thm::is_closed()` 为真才表示 `Γ = ∅`。
-4. `mp` / `rewrite*` 只能 union 假设集，不能丢弃；`deduct` 才能移除一个
-   指定假设；`forall_intro` 必须同时检查 predicate 与 `Γ` 的 freshness。
+4. `mp` / `congr` / `rewrite*` 只能 union 或保留假设集，不能丢弃；
+   `deduct` 才能移除一个指定假设；`forall_intro` 必须同时检查 predicate 与
+   `Γ` 的 freshness。
 5. 不允许引入 mutable context、goal stack、tactic state 或 Gentzen sequent。
 6. 宏是不可信 elaboration：必须展开为 primitive kernel 调用，不能直接构造
    `Thm`；新增宏必须有与 primitive 展开逐 trace 对比的测试。
@@ -155,6 +166,8 @@ cargo run -q -- rules
 - 没有 negation / primitive falsity，无法陈述一致性或做反证；
 - bracket abstraction 没有 `S`：`λn. n + n` 这类需要在 Nat 层复制变量的项
   仍会被 sort gate 拒绝；当前只支持在 Prop 层复制的谓词；
+- η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，
+  这是保守行为；
 - 没有 lemma import / 定理库，`zero_plus_universal_short.zp` 仍内联重证
   `0 + 0 = 0`；
 - 算术库很小，只有 M3 一个归纳定理；

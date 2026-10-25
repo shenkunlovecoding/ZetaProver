@@ -121,14 +121,15 @@ fn equation_rhs(kernel: &Kernel, thm: &Thm) -> Result<TermId, String> {
     Ok(args[1])
 }
 
-/// If `term` is an exact-arity combinator redex, returns its axiom name and
+/// If `term` is an application whose head is a combinator and whose spine has
+/// at least the rule arity, returns the axiom name, the arity and all spine
 /// arguments.
 ///
-/// The kernel's application nodes are curried spines, so a redex with *extra*
-/// arguments (`B f g x y`) is not a subterm of the flat node.  The normalizer
-/// deliberately ignores those; bracket abstraction only produces exact-arity
-/// redexes for the predicates used here.
-fn as_redex(kernel: &Kernel, term: TermId) -> Option<(&'static str, Vec<TermId>)> {
+/// Application nodes are flat spines, so `I f x` is `App(I, [f, x])`, not an
+/// application of the subterm `I f`.  The normalizer handles this by reducing
+/// the prefix with its `ax_*` equation and then applying the remaining
+/// arguments with [`Kernel::congr`].
+fn as_prefix_redex(kernel: &Kernel, term: TermId) -> Option<(&'static str, usize, Vec<TermId>)> {
     let (head, args) = kernel.as_app(term)?;
     let (rule, arity) = match kernel.atom_name(head) {
         "I" => ("ax_I", 1),
@@ -138,13 +139,13 @@ fn as_redex(kernel: &Kernel, term: TermId) -> Option<(&'static str, Vec<TermId>)
         "Φ" => ("ax_Phi", 4),
         _ => return None,
     };
-    if args.len() != arity {
+    if args.len() < arity {
         return None;
     }
-    Some((rule, args.to_vec()))
+    Some((rule, arity, args.to_vec()))
 }
 
-/// Builds the axiom instance for one exact-arity redex.
+/// Builds the axiom instance for one combinator prefix.
 fn redex_axiom(kernel: &mut Kernel, rule: &str, args: &[TermId]) -> Result<Thm, String> {
     let result = match rule {
         "ax_I" => kernel.ax_i(args[0]),
@@ -157,19 +158,48 @@ fn redex_axiom(kernel: &mut Kernel, rule: &str, args: &[TermId]) -> Result<Thm, 
     result.map_err(|err| format!("{rule}: {err}"))
 }
 
-/// Finds the first exact-arity combinator redex in `term`, root-first.
-fn find_redex(
+/// Builds a proof that `term` reduces one step, including extra spine
+/// arguments:
+///
+/// ```text
+/// ax_*:      prefix = contractum
+/// congr:     prefix extra1 = contractum extra1
+/// congr:     prefix extra1 extra2 = contractum extra1 extra2
+/// ```
+///
+/// The final equation's left-hand side is the whole original term, so it can
+/// be used with `rewrite_at` at the term's path.
+fn build_redex_expansion(kernel: &mut Kernel, term: TermId) -> Result<Option<Expansion>, String> {
+    let Some((rule, arity, args)) = as_prefix_redex(kernel, term) else {
+        return Ok(None);
+    };
+    let axiom = redex_axiom(kernel, rule, &args[..arity])?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push(rule, axiom);
+    let mut equation = axiom;
+    for extra in &args[arity..] {
+        equation = kernel
+            .congr(&equation, *extra)
+            .map_err(|err| format!("congr: {err}"))?;
+        expansion.push("congr", equation);
+    }
+    Ok(Some(expansion))
+}
+
+/// Finds the first reducible term in `term`, root-first, returning its path and
+/// the subterm itself.
+fn find_redex_path(
     kernel: &Kernel,
     term: TermId,
     path: &mut Vec<u32>,
-) -> Option<(Vec<u32>, &'static str, Vec<TermId>)> {
-    if let Some((rule, args)) = as_redex(kernel, term) {
-        return Some((path.clone(), rule, args));
+) -> Option<(Vec<u32>, TermId)> {
+    if as_prefix_redex(kernel, term).is_some() {
+        return Some((path.clone(), term));
     }
     let (_, args) = kernel.as_app(term)?;
     for (index, arg) in args.iter().enumerate() {
         path.push(index as u32);
-        if let Some(found) = find_redex(kernel, *arg, path) {
+        if let Some(found) = find_redex_path(kernel, *arg, path) {
             return Some(found);
         }
         path.pop();
@@ -180,8 +210,8 @@ fn find_redex(
 /// Computes a proof of `pred x = normal_form(pred x)`.
 ///
 /// The proof is produced with primitive kernel calls only: an optional root
-/// axiom, then `ax_*` + `rewrite_at` for each nested redex.  Returns the
-/// expansion, the instance `pred x`, and the normal form.
+/// axiom, then `ax_*` / `congr` / `rewrite_at` for each nested redex.  Returns
+/// the expansion, the instance `pred x`, and the normal form.
 fn normalize_predicate(
     kernel: &mut Kernel,
     pred: TermId,
@@ -190,10 +220,10 @@ fn normalize_predicate(
     let instance = kernel.app(pred, &[arg]);
     let mut expansion = Expansion { calls: Vec::new() };
 
-    let mut equation = if let Some((rule, args)) = as_redex(kernel, instance) {
-        let axiom = redex_axiom(kernel, rule, &args)?;
-        expansion.push(rule, axiom);
-        axiom
+    let mut equation = if let Some(root) = build_redex_expansion(kernel, instance)? {
+        let equation = root.result();
+        expansion.calls.extend(root.calls);
+        equation
     } else {
         let refl = kernel
             .ax_eq_refl(instance)
@@ -206,12 +236,17 @@ fn normalize_predicate(
     // well-sorted terms; the limit only protects against a malformed term.
     for _ in 0..10_000 {
         let current = equation_rhs(kernel, &equation)?;
-        let Some((redex_path, rule, args)) = find_redex(kernel, current, &mut Vec::new()) else {
+        let Some((redex_path, subterm)) = find_redex_path(kernel, current, &mut Vec::new()) else {
             let normal = equation_rhs(kernel, &equation)?;
             return Ok((expansion, instance, normal));
         };
-        let axiom = redex_axiom(kernel, rule, &args)?;
-        expansion.push(rule, axiom);
+        let Some(redex) = build_redex_expansion(kernel, subterm)? else {
+            return Err(
+                "internal error: found a redex but could not build its equation".to_owned(),
+            );
+        };
+        let axiom = redex.result();
+        expansion.calls.extend(redex.calls);
 
         let mut path = Vec::with_capacity(redex_path.len() + 1);
         path.push(1); // the right-hand side of the equation

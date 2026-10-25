@@ -137,8 +137,9 @@ fn abstract_term(
         }
         (false, true) => {
             let g = abstract_term(kernel, var, var_atom, last)?;
-            if g == consts.comb_i {
-                // η: B M I = M.
+            if g == consts.comb_i && kernel.term_is_function(prefix) {
+                // η: B M I = M, but only when M is actually a function.
+                // Without the sort check, λx. 0 x would silently become 0.
                 Ok(prefix)
             } else {
                 Ok(kernel.app(consts.comb_b, &[prefix, g]))

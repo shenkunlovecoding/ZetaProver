@@ -218,6 +218,7 @@ reports `hyps == 0`.
 assume(P)                  {P} ⊢ P
 axiom instance               ∅ ⊢ A
 mp(d1, d2)                 Γ1 ∪ Γ2 ⊢ Q          from Γ1 ⊢ P, Γ2 ⊢ P → Q
+congr(d, x)                Γ ⊢ a x = b x        from Γ ⊢ a = b
 rewrite(d1, d2)            Γ1 ∪ Γ2 ⊢ φ[b]       from Γ1 ⊢ a = b, Γ2 ⊢ φ[a]
 rewrite_at(d1, d2, path)   Γ1 ∪ Γ2 ⊢ φ[b]       at the explicit occurrence
 forall_intro(p, x, d)      Γ ⊢ ∀p               from Γ ⊢ p x, x ∉ p, x ∉ Γ
@@ -375,10 +376,16 @@ produces the canonical forms used by the milestone proofs, e.g.
 λn. ((n $p) ((n succ) $p) →)  ⟹  Φ(→, p, B p succ)
 ```
 
-The elaborator also η-reduces `B M I` to `M`.  It renames bound variables to
-internal atoms such as `n#0`; `#` starts a script comment, so these atoms cannot
-be captured by surface syntax, and the abstraction result is checked to be free
-of the bound atom.
+The elaborator also η-reduces `B M I` to `M`, but only when
+`Kernel::term_is_function(M)` confirms that `M` has an arrow sort.  This guard
+is essential: without it, `λx. 0 x` would compile to the constant `0`, silently
+changing the proposition instead of letting the sort gate reject it.
+
+Bound variables are renamed with `Kernel::fresh_atom`, which creates an
+**unregistered** atom.  A later `atom(name)` with the same string creates a
+different `AtomId`, so a free atom such as `x#0` cannot be captured by the
+binder placeholder even through the public `parse_term` / `intern` API.  The
+abstraction result is checked to be free of the bound atom.
 
 The lambda result is an untrusted term; the kernel's sort gate validates it
 when it is used in a theorem.
@@ -400,8 +407,8 @@ deliberately not in the current combinator basis.
 ### Proof-producing normalizer
 
 `unfold_pred(@thm, p, x)` and `fold_pred(@thm, p, x)` are untrusted macros in
-`macros.rs`.  They compute the normal form of `p x` under the exact-arity
-combinator equations
+`macros.rs`.  They compute the normal form of `p x` under the combinator
+equations
 
 ```text
 I x = x,  K x y = x,  B f g x = f (g x),
@@ -410,17 +417,20 @@ C f x y = f y x,  Φ f g h x = f (g x) (h x)
 
 and produce a proof of `p x = normal` using only primitive calls:
 
-1. if `p x` is itself a head redex, start with its `ax_*` equation; otherwise
-   start with `ax_eq_refl(p x)`;
-2. find the first exact-arity redex in the right-hand side (root-first);
-3. add its `ax_*` equation and `rewrite_at` it into the current equation at
-   path `[1] ++ redex_path`;
-4. repeat until no redex remains.
+1. if `p x` is itself a reducible prefix, start with its `ax_*` equation;
+   otherwise start with `ax_eq_refl(p x)`;
+2. find the first reducible prefix in the right-hand side (root-first);
+3. build its one-step equation: `ax_*` for the combinator prefix, then
+   `congr` once per extra spine argument
+   (`I f = f`, `I f x = f x`, …);
+4. `rewrite_at` that equation at path `[1] ++ redex_path`;
+5. repeat until no redex remains.
 
 `unfold_pred` then rewrites `@thm` with `p x = normal`; `fold_pred` applies
-`ax_eq_sym` + `mp` to get `normal = p x` and rewrites with that.  The
-normalizer only handles exact-arity redexes because the flat application spine
-has no subterm for a prefix like `B f g x` inside `B f g x y`.
+`ax_eq_sym` + `mp` to get `normal = p x` and rewrites with that.  A flat
+application spine has no subterm for a prefix like `B f g x` inside `B f g x y`;
+`congr` is what makes the prefix reducible without pretending the remaining
+arguments do not exist.  A reducible term is never returned as a normal form.
 
 The lambda + macro M3 example (`examples/zero_plus_universal_short.zp`) uses
 18 source steps and expands to 47 primitive steps.  The base case's `P0 0`

@@ -164,7 +164,10 @@ and elaborates it with standard bracket abstraction:
 [x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
 ```
 
-The elaborator also η-reduces `B M I` to `M`.  For example
+The elaborator also η-reduces `B M I` to `M`, but only after a read-only
+kernel sort query confirms that `M` has an arrow sort.  Otherwise the explicit
+`B M I` is kept so the sort gate can reject an ill-typed application such as
+`λx. 0 x`.  For example
 
 ```text
 λn. ((0 n +) n =)   ⟹   Φ(=, (+ 0), I)   = (= (0 +) I Φ)
@@ -172,8 +175,10 @@ The elaborator also η-reduces `B M I` to `M`.  For example
 
 This is untrusted elaboration: it only constructs terms, and the kernel's sort
 gate checks the resulting propositions.  Bound variables are renamed to
-internal atoms (`n#0`, …) that cannot appear in surface syntax because `#`
-starts a comment.
+**unregistered** atoms (`x#n`), which are distinct `AtomId`s even from a free
+atom with the same textual name; `Kernel::fresh_atom` makes the placeholder
+unreachable by name lookup, so a programmatic `TermExpr::Atom("x#n")` cannot
+capture it.
 
 **Limitation.** There is no `S` combinator and `Φ` is specialized to
 proposition-valued results.  Abstraction is therefore supported for predicates
@@ -233,6 +238,7 @@ Current primitive inference rules:
 
 ```text
 mp(@P, @P_implies_Q)                    Γ₁ ∪ Γ₂ ⊢ Q
+congr(@a_eq_b, x)                        Γ ⊢ a x = b x
 rewrite(@a_eq_b, @phi_a)                 Γ₁ ∪ Γ₂ ⊢ phi_b
 rewrite_at(@a_eq_b, @phi_a, path)        Γ₁ ∪ Γ₂ ⊢ phi_b at path
 forall_intro(p, x, @p_x)                 Γ ⊢ ∀p
@@ -242,7 +248,9 @@ close(d)                                 Thm, only when Γ = ∅
 ```
 
 Every derivation node carries an immutable hypothesis set `Γ`.  `mp` requires
-exact syntactic identity of the antecedent.  `forall_intro` requires `x` to be
+exact syntactic identity of the antecedent.  `congr` is application
+congruence: if `a = b` is proved, then `a x = b x` follows; the conclusion is
+sort-checked, so applying a non-function is rejected.  `forall_intro` requires `x` to be
 a non-reserved parameter atom, requires the premise to be exactly `p x`,
 requires `x` not to occur in `p` (the predicate eigenparameter condition), and
 requires `x` not to occur in any hypothesis in `Γ`.  Its conclusion is
@@ -440,7 +448,7 @@ unfold_phi(@t, f, g, h, x)            = ax_Phi(f, g, h, x); rewrite(@eq, @t)
 unfold_i(@t, x)                       = ax_I(x); rewrite(@eq, @t)
 rewrite_then_mp(@eq, @premise, @imp)  = rewrite(@eq, @premise); mp(@rewritten, @imp)
 nat_ind(p, @base, @step)              = ax_nat_ind(p); mp(@base, @ind); mp(@step, @ind2)
-unfold_pred(@thm, p, x)               = normalize p x (ax_* + rewrite_at); rewrite(@eq, @thm)
+unfold_pred(@thm, p, x)               = normalize p x (ax_* + congr + rewrite_at); rewrite(@eq, @thm)
 fold_pred(@thm, p, x)                 = normalize p x; ax_eq_sym; mp; rewrite(@normal_eq, @thm)
 ```
 
@@ -448,8 +456,10 @@ The executor records the expanded primitive steps in the trace.  Tests compare
 macro proofs with their hand-expanded twins; the M2 example exists in both
 forms, the M3 example is replayed with `nat_ind`, and the lambda + macro M3
 example uses `unfold_pred` / `fold_pred` to prove the same theorem.  The
-normalizer only reduces exact-arity `I/K/B/C/Φ` redexes; a redex with extra
-arguments is not a subterm of the flat application spine and is left alone.
+normalizer reduces combinator prefixes with extra spine arguments: from
+`I f = f` it derives `I f x = f x` with `congr`, and likewise for `K/B/C/Φ`.
+This is necessary because the flat spine has no subterm for the prefix.  A
+redex is therefore never silently reported as a normal form.
 
 After the milestones, repeated proof subgraphs may be factored into lemmas or compressed using GVN. Compression must preserve the original dependency DAG and must not enlarge the trusted core.
 
@@ -472,6 +482,7 @@ The current kernel does claim:
 - sort checking against the fixed signature environment (§7);
 - universal generalization over admissible parameters (§8);
 - Hilbert deduction with explicit immutable hypothesis sets (§8);
+- application congruence (`congr`) and prefix combinator reduction (§6, §10);
 - three checked quantified Peano milestones, including a genuine induction
   proof (§9);
 - untrusted λ elaboration / bracket abstraction and the `unfold_pred` /

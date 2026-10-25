@@ -259,8 +259,14 @@ The abstraction rules are:
 [x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
 ```
 
-`Φ` is the APL-style fork.  The elaborator also η-reduces `B M I` to `M`, so
-`λn. natp n` becomes `natp` rather than `B natp I`.
+`Φ` is the APL-style fork.  The elaborator also η-reduces `B M I` to `M`, but
+only after a read-only sort query confirms that `M` is actually a function.
+Without that check, `λx. 0 x` would silently become the constant `0`; now it
+stays `B 0 I` and the sort gate rejects the ill-typed application.
+
+Bound variables are compiled to **unregistered** atoms: a free atom with the
+same textual name is a different `AtomId`, so `λx. x#0` is
+`K (x#0)` rather than the identity function.
 
 **Limitation.** The kernel has no `S` combinator, and `Φ` is specialized to
 proposition-valued results.  Bracket abstraction therefore supports predicates
@@ -355,6 +361,7 @@ dependencies.  It exposes these inference rules:
 
 ```text
 mp(@P, @P_implies_Q)             from Γ₁ ⊢ P and Γ₂ ⊢ P → Q, derive Γ₁ ∪ Γ₂ ⊢ Q
+congr(@a_eq_b, x)                from a = b, derive a x = b x
 rewrite(@a_eq_b, @thm)           rewrite the first occurrence of the equation's LHS
 rewrite_at(@a_eq_b, @thm, (0 1)) rewrite the subterm at an explicit application path
 forall_intro(p, x, @p_x)         generalize over a fresh parameter x
@@ -395,9 +402,11 @@ unfold_pred(@thm, p, x)              normalize p x; rewrite
 fold_pred(@thm, p, x)                normalize p x; ax_eq_sym; mp; rewrite
 ```
 
-`unfold_pred` and `fold_pred` are proof-producing normalizers: they reduce only
-exact-arity `I/K/B/C/Φ` redexes with `ax_*` + `rewrite_at`, and every generated
-step is checked by the kernel.
+`unfold_pred` and `fold_pred` are proof-producing normalizers.  They reduce a
+combinator prefix even when the flat spine carries extra arguments: from
+`I f = f` they derive `I f x = f x` with `congr`, and likewise for `K/B/C/Φ`.
+Every generated step is checked by the kernel, so a still-reducible term can
+never be silently reported as a normal form.
 
 `rewrite` is a **substitution** primitive, not a reduction engine: it takes a
 proved equation `a = b` and replaces one syntactic occurrence of `a` in a proved

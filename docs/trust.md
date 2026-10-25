@@ -129,6 +129,14 @@ Modus ponens.  The kernel requires the second proposition to be syntactically
 `(→ P Q)` with the *same* `P` term id as the first theorem.  If both premises are
 true in the model, `Q` is true.
 
+### `congr(⊢ a = b, x) = ⊢ a x = b x`
+
+Application congruence.  If `a` and `b` denote the same value, applying both to
+the same argument yields equal values.  The rule is needed for flat spines:
+`I f x` has no subterm `I f`, so `ax_I(f)` plus `rewrite_at` cannot reach it;
+`congr` turns `I f = f` into `I f x = f x`.  The conclusion is sort-checked, so
+applying a non-function is rejected.
+
 ### `rewrite(⊢ a = b, ⊢ φ[a]) = ⊢ φ[b]`
 
 and `rewrite_at` with an explicit path.  If `a` and `b` denote the same value,
@@ -254,14 +262,21 @@ open derivation as a theorem.
 `term_text.rs` accepts `λx. body` and `bracket.rs` compiles it to
 `I/K/B/C/Φ`.  This is *term construction only*: it never creates a `Thm`.  The
 resulting term still has to pass the kernel's sort gate when it is used in a
-theorem.  Bound variables are renamed to internal atoms (`n#0`, …) and the
-elaborator rejects a result that still contains the bound atom.
+theorem.  Bound variables are renamed with `Kernel::fresh_atom`, which creates
+an **unregistered** atom: `atom(name)` later creates a different `AtomId`, so a
+free atom with the same textual name cannot be captured.  The elaborator also
+rejects a result that still contains the bound atom.
+
+η-reduction `B M I = M` is guarded by `Kernel::term_is_function`, a read-only
+sort query that always rolls its bindings back.  Without the guard, an
+ill-typed `λx. 0 x` would silently become the constant `0` and the later sort
+gate would see a different, valid proposition.
 
 `unfold_pred` / `fold_pred` are proof-producing normalizers.  They reduce
-exact-arity `I/K/B/C/Φ` redexes with the corresponding `ax_*` equations and
-`rewrite_at`, then apply `rewrite` / `ax_eq_sym` / `mp`.  Every emitted step is
-a primitive kernel call, so a bug can only produce a different (or rejected)
-proof, not an unsound theorem.
+combinator prefixes with the corresponding `ax_*` equations, use `congr` to
+carry extra spine arguments (`I f x = f x`), and rewrite at explicit paths.
+Every emitted step is a primitive kernel call, so a bug can only produce a
+different (or rejected) proof, not an unsound theorem.
 
 ## What is assumed
 

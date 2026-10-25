@@ -284,13 +284,14 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (113 tests), `cargo clippy --all-targets` is clean, and
+5. `cargo test` passes (122 tests), `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /
    `examples/zero_plus_universal_short.zp` print
    `∀n. (natp(n) → ((0 + n) = n))`.
 6. λ/bracket abstraction and `unfold_pred` / `fold_pred` are exercised end to
-   end in `examples/zero_plus_universal_short.zp`, and the missing-`S`
-   limitation is documented.
+   end in `examples/zero_plus_universal_short.zp`.  Regressions cover
+   prefix redexes with extra spine arguments (`congr`), type-safe η, and
+   same-named free atoms; the missing-`S` limitation is documented.
 7. The next extension points (negation/falsity, complete bracket abstraction
    with `S`, lemma import, a larger arithmetic library, proof compression) are
    separate roadmap items.

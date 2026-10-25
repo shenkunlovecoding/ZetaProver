@@ -87,6 +87,7 @@ fn rules_lists_the_action_space() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     for name in [
         "mp",
+        "congr",
         "rewrite",
         "rewrite_at",
         "forall_intro",

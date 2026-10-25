@@ -167,6 +167,12 @@ pub const INFERENCE_RULES: &[InferenceInfo] = &[
         summary: "from ⊢ P and ⊢ P → Q, derive ⊢ Q",
     },
     InferenceInfo {
+        name: "congr",
+        arity: 2,
+        signature: "congr(@a_eq_b, x)",
+        summary: "from a = b, derive a x = b x (application congruence)",
+    },
+    InferenceInfo {
         name: "rewrite",
         arity: 2,
         signature: "rewrite(@a_eq_b, @phi_a)",
@@ -363,6 +369,7 @@ mod tests {
     fn sample_arguments(name: &str) -> Vec<&'static str> {
         match name {
             "mp" => vec!["@a", "@b"],
+            "congr" => vec!["@a", "x"],
             "rewrite" => vec!["@a", "@b"],
             "rewrite_at" => vec!["@a", "@b", "(0)"],
             "forall_intro" => vec!["x", "x", "@a"],

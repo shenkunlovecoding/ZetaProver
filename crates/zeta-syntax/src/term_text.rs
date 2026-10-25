@@ -242,24 +242,18 @@ pub fn intern(
     env: &HashMap<String, TermId>,
     expr: &TermExpr,
 ) -> Result<TermId, String> {
-    let mut ctx = InternCtx {
-        next_var: 0,
-        scopes: Vec::new(),
-    };
+    let mut ctx = InternCtx { scopes: Vec::new() };
     intern_at(kernel, env, expr, 0, &mut ctx)
 }
 
-/// Mutable state for one term elaboration:
+/// Mutable state for one term elaboration.
 ///
-/// * `next_var` gives every lambda a fresh internal atom name;
-/// * `scopes` implements lexical shadowing for lambda-bound names.
-///
-/// A bound name is renamed to an internal atom such as `n#0`.  The `#` cannot
-/// appear in a script atom because `#` starts a comment, so the internal name
-/// cannot be captured by user surface syntax.  `$name` references are already
-/// interned, so they are not affected by the lambda scope.
+/// `scopes` implements lexical shadowing for lambda-bound names.  Each binding
+/// gets a fresh **unregistered** atom from [`Kernel::fresh_atom`], so a free
+/// atom with the same textual name is a different `TermId` and cannot be
+/// captured.  `$name` references are already interned, so they are not
+/// affected by the lambda scope.
 struct InternCtx {
-    next_var: u32,
     scopes: Vec<HashMap<String, TermId>>,
 }
 
@@ -298,9 +292,7 @@ fn intern_at(
             Ok(kernel.app(head, &arg_ids))
         }
         TermExpr::Lambda { param, body } => {
-            let fresh_name = format!("{param}#{}", ctx.next_var);
-            ctx.next_var += 1;
-            let fresh = kernel.atom(&fresh_name);
+            let fresh = kernel.fresh_atom(param);
             let mut scope = HashMap::new();
             scope.insert(param.clone(), fresh);
             ctx.scopes.push(scope);
@@ -451,6 +443,36 @@ mod tests {
         // inner result, and neither fresh atom survives.
         let term = intern(&mut k, &env, &parse_ok("λn. λn. (n natp)")).unwrap();
         assert_eq!(k.rpn(term), "(natp K)");
+    }
+
+    #[test]
+    fn bracket_abstraction_does_not_capture_same_named_free_atoms() {
+        let mut k = Kernel::new();
+        let env = HashMap::new();
+        // `x` is bound; `x#0` is a free atom whose textual name must not
+        // collide with the internal binder placeholder.
+        let term = intern(&mut k, &env, &parse_ok("λx. x#0")).unwrap();
+        assert_eq!(k.rpn(term), "(x#0 K)");
+
+        // Same check after the free atom already exists in the arena.
+        let free = k.atom("x#0");
+        assert_eq!(
+            intern(&mut k, &env, &parse_ok("λx. x#0")).unwrap(),
+            k.app(k.consts().comb_k, &[free])
+        );
+    }
+
+    #[test]
+    fn bracket_abstraction_keeps_b_for_non_functions() {
+        let mut k = Kernel::new();
+        let env = HashMap::new();
+        // `(x 0)` is RPN for `0 x`: the head 0 is not a function.  Safe η must
+        // not turn this into the constant 0.
+        let term = intern(&mut k, &env, &parse_ok("λx. (x 0)")).unwrap();
+        assert_eq!(k.rpn(term), "(0 I B)");
+        let applied = k.app(term, &[k.consts().zero]);
+        let err = k.ensure_prop(applied).expect_err("0 is not a function");
+        assert_eq!(err.kind(), zeta_core::ErrorKind::IllSorted);
     }
 
     #[test]

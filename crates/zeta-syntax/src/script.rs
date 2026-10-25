@@ -45,6 +45,8 @@ pub struct TermDef {
 pub enum Call {
     /// `mp(@antecedent, @implication)`
     Mp { ante: String, imp: String },
+    /// `congr(@a_eq_b, x)`
+    Congr { eq: String, arg: TermExpr },
     /// `rewrite(@equation, @target)`
     Rewrite { eq: String, target: String },
     /// `rewrite_at(@equation, @target, (0 1))`
@@ -112,6 +114,7 @@ impl Call {
     pub fn rule_name(&self) -> &str {
         match self {
             Call::Mp { .. } => "mp",
+            Call::Congr { .. } => "congr",
             Call::Rewrite { .. } => "rewrite",
             Call::RewriteAt { .. } => "rewrite_at",
             Call::ForallIntro { .. } => "forall_intro",
@@ -455,6 +458,13 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
             Ok(Call::Mp {
                 ante: step_reference(args[0], line)?,
                 imp: step_reference(args[1], line)?,
+            })
+        }
+        "congr" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::Congr {
+                eq: step_reference(args[0], line)?,
+                arg: parse_term_at(args[1], line, "argument of `congr`")?,
             })
         }
         "rewrite" => {
@@ -834,6 +844,14 @@ fn run_step(
                 .mp(antecedent, implication)
                 .map_err(|err| format!("mp: {err}"))?;
             Ok(vec![("mp".to_owned(), thm)])
+        }
+        Call::Congr { eq, arg } => {
+            let equation = lookup_thm(thm_env, eq)?;
+            let arg = intern_term(kernel, term_env, arg)?;
+            let thm = kernel
+                .congr(equation, arg)
+                .map_err(|err| format!("congr: {err}"))?;
+            Ok(vec![("congr".to_owned(), thm)])
         }
         Call::Rewrite { eq, target } => {
             let equation = lookup_thm(thm_env, eq)?;

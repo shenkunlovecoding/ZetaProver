@@ -133,6 +133,59 @@ fn checks_the_universal_zero_plus() {
 }
 
 #[test]
+fn fold_pred_handles_a_prefix_redex_with_extra_arguments() {
+    // `I natp` is a redex, and `I natp 0` is a flat spine with an extra
+    // argument.  The normalizer must reduce the prefix and then keep the
+    // extra argument, not treat `I natp 0` as a normal form.
+    let source = "
+term p = λx. (x (natp I))
+h = ax_natp_0()
+goal = fold_pred(@h, $p, 0)
+check (0 $p)
+";
+    let (kernel, execution) = run(source);
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(natp 0 I)");
+    assert!(execution.conclusion.is_closed());
+    let rules: Vec<&str> = execution
+        .steps
+        .iter()
+        .map(|step| step.rule.as_str())
+        .collect();
+    assert!(rules.contains(&"ax_I"));
+    assert!(rules.contains(&"congr"));
+}
+
+#[test]
+fn eta_does_not_erase_an_ill_typed_application() {
+    let source = "
+term p = λx. (x 0)
+proof = ax_eq_refl(0)
+check ($p 0 =)
+";
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let err = execute(&script, &mut kernel).expect_err("0 is not a function");
+    assert!(err.message.contains("ill-sorted"), "{err}");
+    assert!(err.message.contains("(0 I B)"), "{err}");
+}
+
+#[test]
+fn congr_applies_an_equation_to_an_extra_argument() {
+    let source = "
+term i_natp_x = (natp x I)
+term natp_x = (x natp)
+i_eq = ax_I(natp)
+c = congr(@i_eq, x)
+check (($i_natp_x $natp_x =))
+";
+    let (kernel, execution) = run(source);
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((natp x I) (x natp) =)"
+    );
+}
+
+#[test]
 fn checks_the_lambda_and_macro_version_of_zero_plus() {
     let (kernel, execution) = run(ZERO_PLUS_UNIVERSAL_SHORT);
 

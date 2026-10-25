@@ -141,6 +141,21 @@ impl Arena {
         self.intern(Node::Atom(atom))
     }
 
+    /// Creates an **unregistered** atom term for untrusted binder elaboration.
+    ///
+    /// The name is recorded for debugging but is deliberately *not* entered
+    /// into the atom-name table.  A later [`Arena::atom`] with the same string
+    /// therefore creates a distinct [`AtomId`], so a bound-variable
+    /// placeholder can never be captured by a free atom that happens to have
+    /// the same textual name.
+    pub fn fresh_atom(&mut self, hint: &str) -> TermId {
+        let index = self.atom_names.len() as u32;
+        let name = format!("{hint}#{index}");
+        let atom = AtomId::new(self.id, index);
+        self.atom_names.push(name);
+        self.intern(Node::Atom(atom))
+    }
+
     /// Interns an atom name and returns its identifier.
     pub fn atom_id(&mut self, name: &str) -> AtomId {
         if let Some(&id) = self.atom_ids.get(name) {
@@ -324,6 +339,17 @@ mod tests {
         let atom = first.atom_id("x");
         let second = Arena::new();
         let _ = second.atom_name(atom);
+    }
+
+    #[test]
+    fn fresh_atoms_are_not_reachable_by_name() {
+        let mut a = Arena::new();
+        let fresh = a.fresh_atom("x");
+        let name = a.term_atom_name(fresh).expect("fresh atom name").to_owned();
+        let by_name = a.atom(&name);
+        assert_ne!(fresh, by_name);
+        assert_eq!(a.rpn(fresh), name);
+        assert_eq!(a.rpn(by_name), name);
     }
 
     #[test]

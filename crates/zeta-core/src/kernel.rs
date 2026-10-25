@@ -38,6 +38,7 @@
 //! Inference:
 //!
 //! * `mp(P, P → Q) = Q`
+//! * `congr(a = b, x) = (a x = b x)`
 //! * `rewrite(a = b, φ[a]) = φ[b]` (first occurrence, root-first left-to-right)
 //! * `rewrite_at(a = b, φ[a], path) = φ[b]` (explicit occurrence)
 //! * `forall_intro(p, x, p x) = ∀p` (eigenparameter `x` not occurring in `p`
@@ -250,6 +251,16 @@ impl Kernel {
         self.arena.atom(name)
     }
 
+    /// Creates an unregistered atom term for untrusted binder elaboration.
+    ///
+    /// The atom is not reachable by name: a later [`Kernel::atom`] with the
+    /// same string creates a different term.  This lets bracket abstraction
+    /// use collision-free bound-variable placeholders without reserving a
+    /// surface-syntax prefix.
+    pub fn fresh_atom(&mut self, hint: &str) -> TermId {
+        self.arena.fresh_atom(hint)
+    }
+
     /// Builds the curried application `head(args...)`.
     pub fn app(&mut self, head: TermId, args: &[TermId]) -> TermId {
         self.arena.app(head, args)
@@ -290,6 +301,26 @@ impl Kernel {
             Ok(()) => Ok(()),
             Err(err) => Err(self.ill_sorted(term, err)),
         }
+    }
+
+    /// Returns whether `term` can be inferred to have an arrow sort.
+    ///
+    /// This is a **read-only query**: the sort substitution and the parameter
+    /// sort table are always restored, whether inference succeeds or fails, so
+    /// asking about a term never pins a later parameter sort.  Untrusted
+    /// elaboration uses it to decide whether the η-reduction `B M I = M` is
+    /// type-safe; an ill-typed `M` must keep the explicit `B M I` so the sort
+    /// gate can reject the result.
+    pub fn term_is_function(&mut self, term: TermId) -> bool {
+        let substitution = self.sort.snapshot();
+        let parameters = self.param_sorts.clone();
+        let result = match self.infer(term) {
+            Ok(ty) => matches!(self.sort.resolve(&ty), Ty::Arrow(..)),
+            Err(_) => false,
+        };
+        self.sort.restore(substitution);
+        self.param_sorts = parameters;
+        result
     }
 
     // ------------------------------------------------------------------
@@ -631,6 +662,21 @@ impl Kernel {
 
         let hyps = self.union_hyps(antecedent.hyps, implication.hyps);
         self.make_with(args[1], hyps)
+    }
+
+    /// Congruence: from `⊢ a = b`, conclude `⊢ a x = b x`.
+    ///
+    /// This is the Leibniz replacement principle under application.  It is
+    /// needed to reduce a combinator prefix with extra spine arguments, e.g.
+    /// from `I f = f` derive `I f x = f x`.  The conclusion is sort-checked;
+    /// applying a non-function is rejected as ill-sorted.
+    pub fn congr(&mut self, equation: &Thm, argument: TermId) -> Result<Thm, Error> {
+        self.check(equation)?;
+        let (lhs, rhs) = self.eq_parts(equation.prop)?;
+        let left_app = self.app1(lhs, argument);
+        let right_app = self.app1(rhs, argument);
+        let prop = self.eq_term(left_app, right_app);
+        self.make_with(prop, equation.hyps)
     }
 
     /// Rewrites the first occurrence of the equation's left-hand side in the
@@ -1167,6 +1213,32 @@ mod tests {
     }
 
     #[test]
+    fn congr_applies_a_proved_equation_to_the_remaining_spine() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+
+        // I natp = natp, then congr adds the extra argument x.
+        let i_natp = k.app(c.comb_i, &[c.natp]);
+        let eq = k.ax_i(c.natp).expect("I natp = natp");
+        let applied = k.congr(&eq, x).expect("I natp x = natp x");
+        let expected_lhs = k.app(c.comb_i, &[c.natp, x]);
+        let expected_rhs = k.app1(c.natp, x);
+        assert_eq!(applied.prop(), k.app(c.eq, &[expected_lhs, expected_rhs]));
+        assert_eq!(k.hypotheses(&applied).expect("hypotheses"), &[]);
+        assert_eq!(i_natp, k.app(c.comb_i, &[c.natp]));
+    }
+
+    #[test]
+    fn congr_rejects_applying_a_non_function() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let eq = k.ax_eq_refl(c.zero).expect("0 = 0");
+        let err = k.congr(&eq, c.zero).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::IllSorted);
+    }
+
+    #[test]
     fn rewrite_at_path_mismatch_is_rejected() {
         let mut k = Kernel::new();
         let c = k.consts();
@@ -1272,6 +1344,28 @@ mod tests {
     // ------------------------------------------------------------------
     // sort discipline
     // ------------------------------------------------------------------
+
+    #[test]
+    fn term_is_function_checks_arrow_sorts_without_side_effects() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+
+        assert!(k.term_is_function(c.natp));
+        assert!(k.term_is_function(c.plus));
+        let plus_zero = k.app(c.plus, &[c.zero]);
+        assert!(k.term_is_function(plus_zero));
+        assert!(!k.term_is_function(c.zero));
+        let natp_zero = k.app(c.natp, &[c.zero]);
+        assert!(!k.term_is_function(natp_zero));
+        let bad = k.app(c.zero, &[c.zero]);
+        assert!(!k.term_is_function(bad));
+
+        // A failed/unknown query must not pin x's sort.
+        assert!(!k.term_is_function(x));
+        let natp_x = k.app(c.natp, &[x]);
+        k.ensure_prop(natp_x).expect("x is still free to be Nat");
+    }
 
     #[test]
     fn natp_applied_to_a_proposition_is_rejected() {
