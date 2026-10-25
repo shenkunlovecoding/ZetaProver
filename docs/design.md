@@ -480,7 +480,8 @@ transactionally sort-checked arithmetic schema, analogous to `ax_natp_succ`,
 and enables compound expressions such as `a + b` to be used as instances in
 future associativity and commutativity derivations. The first closed client is
 `compound_plus_zero.zp`, which demonstrates the full assumption/instantiation/
-normalization/deduction pipeline on a compound sum.
+normalization/deduction pipeline on a compound sum. `compound_left_zero_congr.zp` adds the nested
+plus rewrite component, with orientation checked by the kernel.
 
 ## 7.4 Peano successor separation
 

@@ -44,7 +44,7 @@ v0.8.0 adds Peano successor separation (`ax_succ_ne_zero`,
 macros, and the executable `examples/succ_separation.zp` /
 `examples/succ_cancel_imported.zp` pair.
 
-v0.9.0 adds the closed `compound_plus_zero.zp` lemma using `ax_natp_plus`,
+v0.9.0 adds the closed `compound_plus_zero.zp` and `compound_left_zero_congr.zp` lemmas using `ax_natp_plus`,
 `plus_zero`, `unfold_pred`, `mp`, and `deduct`. It also adds the sort-checked `natp` addition closure schema, the prerequisite
 for applying arithmetic lemmas to compound sums.
 

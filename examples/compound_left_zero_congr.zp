@@ -1,0 +1,15 @@
+# A congruence companion for arithmetic induction:
+# natp(a) -> ((a + 0) + b) = (a + b).
+term G = (+ 0 C)
+term A = (= $G I Φ)
+term P = (→ natp $A Φ)
+
+a = assume((a natp))
+plus0 = ax_plus_0()
+inst = instantiate_mp(@plus0, $P, a)
+readable = unfold_pred(@inst, $P, a)
+base = mp(@a, @readable)
+target = ax_eq_refl(((a 0 +) b +))
+result = rewrite(@base, @target)
+closed = deduct(@result, (a natp))
+check ((a natp) ((a b +) ((a 0 +) b +) =) →)
