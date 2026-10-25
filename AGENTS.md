@@ -52,16 +52,17 @@ Lean / Gentzen 风格：
   `(P False →)`，bare `¬` 为 `(→ False C)`；矛盾与否定引入复用 `mp` / `deduct`。
 - v0.6.0：多态 `S` + `ax_S`；支持 Nat/Prop/函数层复制和嵌套 λ；应用头通过
   `atom_term` 保留身份，Φ 优化只用于已推断出的 Nat→Prop；深层 display 迭代输出。
-- v0.9.0：`ax_natp_plus(x,y)` 提供 `natp x → natp y → natp (x + y)`，为
-  结合律/交换律在复合和式上的引理实例化提供 Nat 闭包。
+- v0.7.0：`import NAME = "path.zp"` 在同一 Kernel 中重放并检查外部脚本；
+  导入 theorem 必须 closed，trace 以 `NAME::` / `import/` 保留审计信息，嵌套上限 32。
 - v0.8.0：`exfalso(@false,P)` 将 `ax_false_elim` + `mp` 组合为 False
   elimination source macro；`deduct_mp` 将 imported lemma 的 `mp` +
   `deduct` 组合压缩为 source macro，trace 仍展开为两个 primitive steps。
 - v0.8.0：`ax_succ_ne_zero()` 与 `ax_succ_injective(x,y)`，分别表达
   `¬(succ 0 = 0)` 与后继单射；`examples/succ_separation.zp` 可执行检查。
-- v0.7.0：`import NAME = "path.zp"` 在同一 Kernel 中重放并检查外部脚本；
-  导入 theorem 必须 closed，trace 以 `NAME::` / `import/` 保留审计信息，嵌套上限 32。
-- 当前验证状态（v0.9.0）：默认栈 `cargo test` 149 passed，0 failed（含 doctest）；
+- v0.9.0：`ax_natp_plus(x,y)` 提供 `natp x → natp y → natp (x + y)`，为
+  结合律/交换律在复合和式上的引理实例化提供 Nat 闭包；`compound_plus_zero.zp`
+已用该闭包完成第一个复合和式闭合引理。
+- 当前验证状态（v0.9.0）：默认栈 `cargo test` 153 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -84,6 +85,8 @@ docs/                 trust / design 文档
   查找的内部绑定变量。
 - `crates/zeta-core/src/sort.rs` — 固定签名环境的 sort 重建；失败回滚。
 - `crates/zeta-core/tests/induction.rs` — M3 的内核级参考证明。
+- `crates/zeta-core/tests/arithmetic_closure.rs` — `ax_natp_plus` 的
+  kernel 级形状测试。
 - `crates/zeta-syntax/src/script.rs` — flat script 的解析、执行与 closed gate。
 - `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏，包括
   `unfold_pred` / `fold_pred` 的 proof-producing normalizer（支持组合子前缀
@@ -189,10 +192,10 @@ cargo run -q -- rules
 
 建议下一步（按优先级）：
 
-1. Peano 后继非零与单射公理／引理；
-2. 通用函数项 display 与抽象工具易用性；
-3. theorem library 组织与参数化 lemma 复用；
-4. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用；
-5. proof compression / GVN；
-6. 依赖 DAG 的并行检查；
-7. 稳定 JSON schema（含 `hypotheses` 字段）。
+1. theorem library 组织与参数化 lemma 复用；
+2. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用（`ax_natp_plus`
+   提供复合和式的 Nat 闭包）；
+3. 通用函数项 display 与抽象工具易用性；
+4. proof compression / GVN；
+5. 依赖 DAG 的并行检查；
+6. 稳定 JSON schema（含 `hypotheses` 字段）。

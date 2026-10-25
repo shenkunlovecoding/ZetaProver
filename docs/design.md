@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.7.0**:
+Status at **v0.9.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -16,9 +16,12 @@ Status at **v0.7.0**:
 | universal generalization | implemented | `Kernel::forall_intro` |
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
 | successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
+| Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
+| Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
+| checked lemma imports | implemented (source replay) | `import NAME = "path.zp"` in `crates/zeta-syntax/src/script.rs` |
 | λ surface syntax / bracket abstraction | implemented (untrusted, general S basis) | `crates/zeta-syntax/src/bracket.rs` |
 | predicate unfold/fold macros | implemented as proof-producing normalizers | `unfold_pred`, `fold_pred` in `crates/zeta-syntax/src/macros.rs` |
-| derived-rule macros | implemented, including `nat_ind` | `crates/zeta-syntax/src/macros.rs` |
+| derived-rule macros | implemented, including `nat_ind`, `exfalso`, `deduct_mp` | `crates/zeta-syntax/src/macros.rs` |
 
 The next extension points are listed at the end of this document.
 
@@ -62,7 +65,7 @@ immutable data on each derivation node.
 There is no bound-variable syntax and no substitution in the kernel.  Instead:
 
 * The reserved atoms `0`, `succ`, `+`, `=`, `→`, `∀`, `natp`, `I`, `K`, `B`,
-  `C`, `Φ`, `False` are *constants* with fixed signatures.
+  `C`, `S`, `Φ`, `False` are *constants* with fixed signatures.
 * Every other atom is a **parameter**.  It is a schematic placeholder for one
   admissible, arbitrary value.  A parameter gets exactly one persistent sort per
   kernel instance (see §5), so `x` cannot silently be a `Nat` in one step and a
@@ -152,6 +155,7 @@ reconstructed against the intended signature environment before the theorem
 value is created (`zeta-core/src/sort.rs`):
 
 ```text
+False : Prop
 0 : Nat                         succ : Nat -> Nat
 + : Nat -> Nat -> Nat           natp : Nat -> Prop
 = : A -> A -> Prop              → : Prop -> Prop -> Prop
@@ -159,6 +163,7 @@ value is created (`zeta-core/src/sort.rs`):
 I : A -> A                      K : A -> B -> A
 B : (B -> C) -> (A -> B) -> A -> C
 C : (A -> B -> C) -> B -> A -> C
+S : (A -> B -> C) -> (A -> B) -> A -> C
 Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
 ```
 
@@ -321,7 +326,7 @@ instances, not extra axioms:
                        from ax_plus_succ(0, y), natp 0 and natp y
 ```
 
-## 7. Derived-rule macros (`Derived-rule layer` in `GOAL.md`)
+## 7. Derived-rule macros and feature layers (`Derived-rule layer` in `GOAL.md`)
 
 The macros are untrusted elaboration and live in `zeta-syntax/src/macros.rs`.
 Each expands to primitive kernel calls in order:
@@ -330,6 +335,8 @@ Each expands to primitive kernel calls in order:
 instantiate_mp(@∀p, p, x)            =  ax_forall_inst(p, x); mp(@∀p, @inst)
 unfold_phi(@t, f, g, h, x)           =  ax_Phi(f, g, h, x); rewrite(@eq, @t)
 unfold_i(@t, x)                      =  ax_I(x); rewrite(@eq, @t)
+exfalso(@false, P)                   =  ax_false_elim(P); mp(@false, @elim)
+deduct_mp(@premise, @implication, H) =  mp(@premise, @implication); deduct(@mp, H)
 rewrite_then_mp(@eq, @premise, @imp) =  rewrite(@eq, @premise); mp(@rewritten, @imp)
 nat_ind(p, @base, @step)             =  ax_nat_ind(p); mp(@base, @ind); mp(@step, @ind2)
 unfold_pred(@thm, p, x)              =  normalize p x; rewrite(@eq, @thm)
@@ -346,7 +353,7 @@ induction, including the expanded rule names and propositions.  The lambda +
 macro M3 example uses `unfold_pred` / `fold_pred`; §7.1 describes the
 proof-producing normalizer.
 
-## 7.1 Bracket abstraction and predicate normalizers (v0.7.0)
+## 7.1 Bracket abstraction and predicate normalizers
 
 ### Lambda surface syntax
 
@@ -471,7 +478,9 @@ trace and exercise lambda predicates, first-class negation and aliases through
 `ax_natp_plus(x,y)` provides `natp x → natp y → natp (x + y)`. It is a
 transactionally sort-checked arithmetic schema, analogous to `ax_natp_succ`,
 and enables compound expressions such as `a + b` to be used as instances in
-future associativity and commutativity derivations.
+future associativity and commutativity derivations. The first closed client is
+`compound_plus_zero.zp`, which demonstrates the full assumption/instantiation/
+normalization/deduction pipeline on a compound sum.
 
 ## 7.4 Peano successor separation
 
@@ -528,13 +537,12 @@ This is not a general resource-bound claim for all normalization or kernel APIs.
 
 These are separate tasks, not hidden shortcuts in the milestone proofs:
 
-1. **Peano separation axioms**: successor nonzero and injectivity, now
-   expressible using `False` and negation.
-2. **General function display** and reusable abstraction tooling.
-3. **Lemma import / theorem library**, so closed lemmas such as
-   `zero_plus_zero` are reused instead of re-proved inline.
-4. **Quantified Peano lemmas** (associativity, commutativity, distributivity,
+1. **General function display** and reusable abstraction tooling.
+2. **Indexed theorem library and parameterized aliases**: source-replay imports
+   exist (`examples/imported_zero.zp`), but there is no theorem index or
+   parameterized lemma reuse yet.
+3. **Quantified Peano lemmas** (associativity, commutativity, distributivity,
    …) and a larger induction library.
-5. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
+4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
    core.
-6. **Parallel checking** of the explicit dependency DAG.
+5. **Parallel checking** of the explicit dependency DAG.

@@ -2,8 +2,8 @@
 
 ## Current Objective
 
-**Current version: v0.7.0.**  The Rust baseline, the two universal milestones of
-v0.2.0 and the first genuine induction proof are complete.  This phase adds the
+**Current version: v0.9.0.**  The Rust baseline, the two universal milestones of
+v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
 - the successor recursion equation of addition,
@@ -27,7 +27,7 @@ negation `(P ¬) = (P False →)`. Checked examples prove `¬False` in 2 steps a
 `mp` and `deduct`, preserving the explicit hypothesis discipline. Classical
 double-negation elimination is not provided.
 
-v0.7.0 adds polymorphic S abstraction, including Nat/Prop/function duplication
+v0.6.0 adds polymorphic S abstraction, including Nat/Prop/function duplication
 and nested binders. `examples/double_reflexivity.zp` proves
 `∀n. n + n = n + n` in three source proof steps. S prefix normalization is
 compared step-for-step with primitive calls, including hypothesis sets. The
@@ -39,12 +39,18 @@ v0.7.0 adds checked same-kernel lemma imports with audited primitive traces and
 relative nested paths. `examples/imported_zero.zp` reuses the checked `0 + 0 = 0`
 theorem from another script instead of rebuilding it.
 
-v0.9.0 adds the sort-checked `natp` addition closure schema, the prerequisite
+v0.8.0 adds Peano successor separation (`ax_succ_ne_zero`,
+`ax_succ_injective`), the primitive-trace `exfalso` and `deduct_mp` source
+macros, and the executable `examples/succ_separation.zp` /
+`examples/succ_cancel_imported.zp` pair.
+
+v0.9.0 adds the closed `compound_plus_zero.zp` lemma using `ax_natp_plus`,
+`plus_zero`, `unfold_pred`, `mp`, and `deduct`. It also adds the sort-checked `natp` addition closure schema, the prerequisite
 for applying arithmetic lemmas to compound sums.
 
-The overall usability objective remains open:
-successor separation axioms, and reusable
-Peano arithmetic lemmas (including associativity and commutativity).
+The remaining usability objective is reusable theorem-library organization
+with parameterized aliases, and a Peano arithmetic lemma library
+(associativity, commutativity, distributivity).
 
 The project's core design remains unchanged:
 
@@ -213,7 +219,9 @@ and elaborates it with bracket abstraction:
 [x] (M N)      = S ([x] M) ([x] N)       if x ∈ M, x ∈ N
 ```
 
-η-reduction (`B M I = M`) is applied, so `λn. natp n` becomes `natp`.
+η-reduction (`B M I = M`) is applied when a read-only sort query shows that
+`M` is a function, so `λn. natp n` becomes `natp`; an ill-typed `λx. 0 x` keeps
+`B 0 I` and is rejected by the sort gate.
 
 The derived macros are proof-producing normalizers:
 
@@ -261,8 +269,9 @@ The artifact stays flat.  There is no implicit context and no mutable state.
 
 ### C. Derived-rule layer
 
-`instantiate_mp`, `unfold_phi`, `unfold_i`, `rewrite_then_mp` and `nat_ind`
-live in `crates/zeta-syntax/src/macros.rs`.  Each expands to primitive kernel
+`instantiate_mp`, `unfold_phi`, `unfold_i`, `exfalso`, `deduct_mp`,
+`rewrite_then_mp`, `nat_ind`, `unfold_pred` and `fold_pred` live in
+`crates/zeta-syntax/src/macros.rs`.  Each expands to primitive kernel
 calls and is tested against the hand-expanded proof.
 
 ## Non-Goals for This Phase
@@ -291,7 +300,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.7.0)
+## Status (v0.9.0)
 
 All Definition-of-Done items above are met:
 
@@ -309,7 +318,7 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (138 tests, including the doctest) at default stack size.
+5. `cargo test` passes (153 tests, including the doctest) at default stack size.
    The 2,000-level display test and its quantified variant pass without an
    enlarged-stack workaround. `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /
@@ -319,9 +328,8 @@ All Definition-of-Done items above are met:
    end in `examples/zero_plus_universal_short.zp`.  Regressions cover
    prefix redexes with extra spine arguments (`congr`), type-safe η, and
    same-named free atoms, fresh function heads, nested lambdas and S duplication.
-7. The next extension points (Peano separation axioms, lemma import, a larger
-   arithmetic library, proof compression) are
-   separate roadmap items.
+7. The next extension points (theorem-library organization, a larger arithmetic
+   library, proof compression, parallel checking) are separate roadmap items.
 
 The milestone status is kept in sync with `SPEC.md`, `README.md`,
 `docs/design.md` and `docs/trust.md`.

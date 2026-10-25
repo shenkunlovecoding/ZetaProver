@@ -1,0 +1,17 @@
+# A first compound-sum lemma: (a + b) + 0 = a + b.
+term G = (+ 0 C)
+term A = (= $G I Φ)
+term P = (→ natp $A Φ)
+
+a = assume((a natp))
+b = assume((b natp))
+plus = ax_natp_plus(a, b)
+sum_nat_a = mp(@a, @plus)
+sum_nat = mp(@b, @sum_nat_a)
+plus0 = ax_plus_0()
+inst = instantiate_mp(@plus0, $P, (a b +))
+readable = unfold_pred(@inst, $P, (a b +))
+raw = mp(@sum_nat, @readable)
+close_b = deduct(@raw, (b natp))
+result = deduct(@close_b, (a natp))
+check ((a natp) ((b natp) (((a b +) 0 +) (a b +) =) →) →)

@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.7.0 prototype.
+and what is explicitly **not** claimed by the v0.9.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.7.0 |
+| prototype hole | v0.9.0 |
 |----------------|------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -190,6 +190,7 @@ I x       = x
 K x y     = x
 B f g x   = f (g x)
 C f x y   = f y x
+S f g x   = f x (g x)
 Φ f g h x = f (g x) (h x)
 ```
 
@@ -202,6 +203,7 @@ principle, so the usual Curry-paradox path is not available.
 
 * `natp 0` — zero is a natural.
 * `∀x. natp x → natp (succ x)` — the naturals are closed under successor.
+* `natp x → natp y → natp (x + y)` — the naturals are closed under addition.
 * `∀x. natp x → x + 0 = x` — right identity of addition on naturals.  This is
   the base equation of the recursive definition; it is taken as an axiom in the
   current fragment.
@@ -276,7 +278,8 @@ open derivation as a theorem.
 `ax_natp_plus` is a trusted arithmetic schema checked by the same sort gate as
 all kernel axioms. It introduces no theorem of `False`; it only supplies the
 inductive Nat closure fact needed to instantiate existing arithmetic schemas at
-compound sums.
+compound sums. The resulting compound-plus-zero example remains a replayed
+primitive proof, not a trusted shortcut.
 
 ### Peano successor separation
 
@@ -394,7 +397,7 @@ different (or rejected) proof, not an unsound theorem.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.7.0 does not do so.
+  in parallel, but v0.9.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker and imports run sequentially in one kernel.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but

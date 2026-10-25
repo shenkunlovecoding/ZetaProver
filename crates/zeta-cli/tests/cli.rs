@@ -151,6 +151,15 @@ fn checks_the_universal_zero_plus_induction() {
 }
 
 #[test]
+fn checks_compound_plus_zero_lemma() {
+    let output = run(&["check", &example("compound_plus_zero.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("(natp(a) → (natp(b) →"), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"ax_natp_plus\""), "{stdout}");
+}
+
+#[test]
 fn checks_imported_successor_cancellation() {
     let output = run(&["check", &example("succ_cancel_imported.zp"), "--json"]);
     assert!(output.status.success(), "{output:?}");

@@ -1,36 +1,26 @@
 # Active work
 
-Goal: make ZetaProver usable for Peano arithmetic proofs through False/negation,
-full bracket abstraction, checked lemma imports, and a reusable arithmetic library.
-Acceptance: executable closed proofs, primitive checked traces, synchronized trust
-and language documentation, and committed verified milestones.
+Goal: grow the checked Peano fragment into a reusable arithmetic library:
+first an indexed theorem library with parameterized aliases, then
+associativity, commutativity and distributivity lemmas.
+Acceptance: executable closed proofs, primitive checked traces, synchronized
+trust/language documentation, and committed verified milestones.
 
-Stable anchor: v0.9.0 Nat addition closure milestone, based on d79ec48 on main.
-- Added polymorphic `S` / `ax_S(f,g,x) : S f g x = f x (g x)` with transactional
-  sort checking and reserved-constant freshness protection.
-- Bracket abstraction now uses S for general variable duplication and guarded Φ
-  only when the body is inferred as Prop with a Nat parameter.
-- `Kernel::atom_term` preserves unregistered binder identity in function heads.
-- Added `examples/double_reflexivity.zp`: `∀n. n + n = n + n` in 3 source steps.
-- Deep display checks depth/node budgets iteratively and falls back to iterative
-  structural rendering; 2,000-level term and quantified variant pass default stack.
-- Local validation: `cargo test` passed 149 tests including doctest; `cargo clippy
-  --all-targets` passed. Targeted S trace comparison also passed.
-- Added `import NAME = "path.zp"`; imported scripts replay in the same Kernel,
-  require closed conclusions, and retain prefixed primitive traces.
-- `examples/imported_zero.zp` reuses `plus_0_0.zp`; nested paths are relative to
-  each containing file and capped at 32 levels.
-- Added `exfalso` source macro; primitive trace is `ax_false_elim` then `mp`.
-- Added `deduct_mp` source macro; primitive trace is exactly `mp` then `deduct`.
-- Imported successor cancellation example now uses `deduct_mp`.
-- Added `ax_succ_ne_zero()` and `ax_succ_injective(x,y)` with executable
-  `examples/succ_separation.zp`.
-- README, SPEC, GOAL, design, trust and AGENTS synchronized for v0.7.0.
+Stable anchor: `main` at 8e316b7, v0.9.0 (`ax_natp_plus` Nat addition closure).
+The kernel already provides polymorphic `S` / `ax_S`, bracket abstraction with
+guarded Φ and type-safe η, checked same-kernel imports (32-level nested cap),
+`False` and defined negation, the `exfalso` / `deduct_mp` source macros,
+successor nonzero and injectivity, and `ax_natp_plus`.
 
-Validation channel: local only. Reuse the evidence above while executable inputs
-remain unchanged; documentation/version changes do not need repetition.
+Validation channel: local. Reuse the evidence while executable inputs stay
+unchanged; documentation and version changes do not require repetition.
+- `cargo test` passes 153 tests including the doctest at the default stack size.
+- `cargo clippy --all-targets` is clean.
+- All 14 `examples/*.zp` scripts check, including the 47-step
+  `zero_plus_universal_short.zp` and the imported-lemma pair.
 
-Next continuation: use Nat closure to construct a theorem library and parameterized aliases, then add and parameterized aliases, then add
-successor nonzero/injectivity axioms and a reusable Peano arithmetic library.
-Imports must replay/check in the owning kernel; never deserialize Thm. The overall
-goal remains active and must not be marked complete yet.
+Next continuation: organize the theorem library (index plus parameterized
+aliases), then prove associativity / commutativity / distributivity on top of
+`ax_natp_plus` and `ax_nat_ind`. Imports must replay and re-check in the owning
+kernel; never deserialize `Thm`. The overall goal remains active and must not be
+marked complete yet.

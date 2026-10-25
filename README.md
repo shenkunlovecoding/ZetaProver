@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.7.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.9.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -61,6 +61,11 @@ cargo run -q -- check examples/plus_zero_universal.zp       # M2 (macro form)
 cargo run -q -- check examples/plus_zero_universal_primitive.zp
 cargo run -q -- check examples/zero_plus_universal.zp -v    # M3 induction
 cargo run -q -- check examples/zero_plus_universal_short.zp # M3 with λ + macros
+cargo run -q -- check examples/double_reflexivity.zp         # ∀n. n + n = n + n
+cargo run -q -- check examples/not_false.zp                  # ¬False
+cargo run -q -- check examples/double_negation_intro.zp      # P → ¬¬P
+cargo run -q -- check examples/succ_separation.zp            # Peano separation
+cargo run -q -- check examples/imported_zero.zp              # checked import
 cargo run -q -- check examples/plus_0_0.zp --json           # machine-readable trace
 cargo run -q -- rules                                       # the rule/action vocabulary
 cargo test                                                  # kernel + sorts + parser + macros + CLI
@@ -126,7 +131,7 @@ cargo test
 Deep display trees are checked iteratively before interpretation. Trees deeper
 than 128 levels or exceeding the 20,000-node view budget use an iterative
 structural renderer; deep quantifiers stay as applications. The 2,000-level
-display regression now passes with the default test-thread stack.
+display regression passes with the default test-thread stack.
 
 ## The calculus
 
@@ -322,7 +327,7 @@ Run `cargo run -q -- check examples/double_reflexivity.zp --json`
 
 ### Peano successor separation
 
-The kernel now exposes checked successor separation schemas:
+The kernel exposes checked successor separation schemas:
 
 ```text
 ax_succ_ne_zero()       : (succ 0 = 0) → False
@@ -335,6 +340,14 @@ schemas while ending in the closed nonzero theorem. The concrete specialization
 [succ_cancel_imported.zp](examples/succ_cancel_imported.zp), where `mp` and `deduct`
 turn it into a closed cancellation implication. These are equality
 negations, since `succ 0 → False` would be ill-sorted in the fixed calculus.
+
+### Nat closure for addition
+
+`ax_natp_plus(x, y) : natp x → natp y → natp (x + y)` is a checked closure
+schema. It keeps compound sums such as `a + b` inside the Nat fragment, so
+`plus_zero` and `plus_succ` can be instantiated on them when the arithmetic
+library grows. The kernel-level shape is pinned by
+[`tests/arithmetic_closure.rs`](crates/zeta-core/tests/arithmetic_closure.rs).
 
 ### Checked lemma imports
 
@@ -350,14 +363,15 @@ Imports are untrusted file orchestration only: the imported script is parsed and
 executed again, every primitive step is checked, its final derivation must be
 closed, and only that checked `Thm` is bound in the importing script. Nested
 imports resolve relative to their containing file and are bounded to 32 levels.
-The imported primitive trace is included in `--verbose` and `--json` output.
+The imported primitive trace is included in `--verbose` and `--json` output;
+`examples/imported_zero.zp` shows the replayed `ax_S` / `ax_I` / `ax_Phi`
+expansion, and `λn. n + n` elaborates to `S + I` while the compact M3 terms keep
+their existing 47-step trace.
+
 The `exfalso(@false, P)` macro packages False elimination, while
 `deduct_mp(@premise, @implication, H)` packages the common
 `mp`-then-`deduct` cancellation pattern and expands to exactly those two
 primitive steps.
-See [examples/imported_zero.zp](examples/imported_zero.zp). to see the
-primitive `ax_S` / `ax_I` / `ax_Phi` expansion. `λn. n + n` now elaborates to
-`S + I`, while existing compact M3 terms and its 47-step trace are preserved.
 
 The full lambda + macro M3 proof is
 [`examples/zero_plus_universal_short.zp`](examples/zero_plus_universal_short.zp):
@@ -459,10 +473,12 @@ and these axiom schemas:
 
 | group | axioms |
 |-------|--------|
+| falsity | `ax_false_elim` |
 | equality | `ax_eq_refl`, `ax_eq_sym`, `ax_eq_trans` |
 | equivalence | `ax_iff_left`, `ax_iff_right` |
-| combinators | `ax_I`, `ax_K`, `ax_B`, `ax_C`, `ax_Phi` |
-| arithmetic | `ax_natp_0`, `ax_natp_succ`, `ax_plus_0`, `ax_plus_succ`, `ax_nat_ind` |
+| combinators | `ax_I`, `ax_K`, `ax_B`, `ax_C`, `ax_S`, `ax_Phi` |
+| arithmetic | `ax_natp_0`, `ax_natp_succ`, `ax_natp_plus`, `ax_plus_0`, `ax_plus_succ`, `ax_nat_ind` |
+| successor separation | `ax_succ_ne_zero`, `ax_succ_injective` |
 | quantifiers | `ax_forall_inst` |
 
 A derivation value (`Thm`) has private fields, no public constructor and carries
@@ -481,6 +497,8 @@ Untrusted derived macros expand to these primitive calls:
 instantiate_mp(@∀p, p, x)            ax_forall_inst; mp
 unfold_phi(@thm, f, g, h, x)         ax_Phi; rewrite
 unfold_i(@thm, x)                    ax_I; rewrite
+exfalso(@false, P)                   ax_false_elim; mp
+deduct_mp(@premise, @implication, H) mp; deduct
 rewrite_then_mp(@eq, @premise, @imp) rewrite; mp
 nat_ind(p, @base, @step)             ax_nat_ind; mp; mp
 unfold_pred(@thm, p, x)              normalize p x; rewrite
@@ -507,12 +525,14 @@ left-to-right walk used by `rewrite` and the explicit argument path used by
 ```text
 script      := (line)*
 line        := 'term' IDENT '=' term
+             | 'import' IDENT '=' STRING
              | 'check' term
              | IDENT '=' call
              | '#' comment
              | <blank>
 
 call        := 'mp' '(' '@' IDENT ',' '@' IDENT ')'
+             | 'congr' '(' '@' IDENT ',' term ')'
              | 'rewrite' '(' '@' IDENT ',' '@' IDENT ')'
              | 'rewrite_at' '(' '@' IDENT ',' '@' IDENT ',' path ')'
              | 'forall_intro' '(' term ',' term ',' '@' IDENT ')'
@@ -524,6 +544,8 @@ call        := 'mp' '(' '@' IDENT ',' '@' IDENT ')'
 macro       := 'instantiate_mp' '(' '@' IDENT ',' term ',' term ')'
              | 'unfold_phi' '(' '@' IDENT ',' term ',' term ',' term ',' term ')'
              | 'unfold_i' '(' '@' IDENT ',' term ')'
+             | 'exfalso' '(' '@' IDENT ',' term ')'
+             | 'deduct_mp' '(' '@' IDENT ',' '@' IDENT ',' term ')'
              | 'rewrite_then_mp' '(' '@' IDENT ',' '@' IDENT ',' '@' IDENT ')'
              | 'nat_ind' '(' term ',' '@' IDENT ',' '@' IDENT ')'
              | 'unfold_pred' '(' '@' IDENT ',' term ',' term ')'
@@ -534,6 +556,7 @@ term        := ATOM
              | '(' term+ ')'
              | ('λ' | '\\') IDENT '.' term
 path        := '(' INT* ')'
+STRING      := '"' [^"]* '"'
 ```
 
 * `(t1 ... tn)` applies the last element to the preceding ones.
@@ -588,9 +611,9 @@ ZetaProver is designed around a finite action space and immediate local feedback
   "file": "examples/universal_identity.zp",
   "step_count": 8,
   "steps": [
-    {"index": 1, "name": "refl", "rule": "ax_eq_refl", "line": 30,
+    {"index": 1, "name": "refl", "rule": "ax_eq_refl", "line": 25,
      "prop": "((x natp) (x natp) =)",
-     "pretty": "(natp(x) = natp(x))"}
+     "pretty": "(natp(x) = natp(x))", "hypotheses": []}
   ],
   "conclusion": {"prop": "((→ natp natp Φ) ∀)", "pretty": "∀n. (natp(n) → natp(n))"}
 }
@@ -613,7 +636,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
 | tooling: λ + bracket abstraction | [`examples/zero_plus_universal_short.zp`](examples/zero_plus_universal_short.zp) writes the same predicates with `λn. ...`, uses `unfold_pred` / `fold_pred`, and checks the same theorem in 18 source / 47 primitive steps. |
 | A. signature validation | [`sort.rs`](crates/zeta-core/src/sort.rs) gates every theorem-producing rule; tests reject `natp (natp 0)` and `succ (natp 0)`. |
 | B. Hilbert deduction | [docs/design.md](docs/design.md) §6: explicit per-node hypothesis sets, `assume` / `deduct` / `close`; no mutable context. |
-| C. derived rules | `instantiate_mp`, `unfold_phi`, `unfold_i`, `rewrite_then_mp`, `nat_ind`, `unfold_pred`, `fold_pred` in [`macros.rs`](crates/zeta-syntax/src/macros.rs), tested against primitive expansions or the same final theorem. |
+| C. derived rules | `instantiate_mp`, `unfold_phi`, `unfold_i`, `exfalso`, `deduct_mp`, `rewrite_then_mp`, `nat_ind`, `unfold_pred`, `fold_pred` in [`macros.rs`](crates/zeta-syntax/src/macros.rs), tested against primitive expansions or the same final theorem. |
 
 ---
 
@@ -646,23 +669,24 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.7.0 checker replays them sequentially.
+   possible, but the v0.9.0 checker replays them sequentially.
 
 ---
 
 ## Status against the spec's phases
 
 * **Phase 1 — Minimal kernel: done (Rust).**
-  Opaque theorems, combinators `I K B C Φ`, `mp`, equality reasoning, Peano
-  fragment, universal generalization, Hilbert deduction, five end-to-end proofs.
+  Opaque theorems, combinators `I K B C S Φ`, `mp`, equality reasoning, Peano
+  fragment, universal generalization, Hilbert deduction and a checked example
+  suite covering M0-M3, falsity, successor separation and lemma imports.
 * **Phase 2 — Soundness: substantially done.**
   Opaque `Thm`, private constructors, kernel/arena id checks, no `unsafe`, a
   sort gate at the kernel boundary, documented trust assumptions.
 * **Phase 3 — Usability: partial.**
   Canonical RPN parser/printer, a readable display layer, universal
   generalization, Hilbert deduction, derived-rule macros and λ/bracket
-  abstraction exist.  Sections and full bracket abstraction (with `S`) remain
-  limited.
+  abstraction exist.  Sections remain unimplemented; general bracket
+  abstraction with `S` is implemented.
 * **Phase 4 — AI integration: partial.**
   Deterministic flat traces, step-level checking, JSON traces, a printed rule
   vocabulary and localized errors exist.  RL rewards, beam search and model
@@ -673,10 +697,11 @@ ZetaProver is designed around a finite action space and immediate local feedback
 
 ### Current expressive limits
 
-The v0.7.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.9.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, discharge explicit hypotheses, run genuine induction
-proofs, and elaborate `λx. body` into point-free combinators.  It cannot yet:
+proofs, elaborate `λx. body` into point-free combinators, and replay checked
+lemmas from other scripts.  It cannot yet:
 
 * **eliminate double negation classically** — `¬P` is `P → False`, and no
   excluded-middle or double-negation-elimination axiom is supplied;
@@ -694,34 +719,27 @@ crates/zeta-core/      trusted kernel (term arena, sort gate, Thm, rules, axioms
 crates/zeta-syntax/    untrusted parsing, display, bracket abstraction, macros, executor
   src/bracket.rs       λx. body  →  I/K/B/C/S/Φ
 crates/zeta-cli/       untrusted `zetaprover` binary
-examples/              checked proof scripts (M0, M1, M2, M3, tooling)
+examples/              checked proof scripts (M0-M3, tooling, imports, separation)
 docs/trust.md          trust model, soundness argument, limitations
 docs/design.md         parameters, generalization, deduction and the M3 induction
 SPEC.md                the design spec
+GOAL.md                milestones and acceptance criteria
+AGENTS.md              repository conventions for AI agents
 notes.md               design notes
 ```
 
 ---
 
-### Nat closure for addition
-
-The kernel now exposes `ax_natp_plus(x,y)`, the checked Peano closure schema
-`natp x → natp y → natp (x + y)`. This is the missing bridge for applying
-`plus_zero` and `plus_succ` to compound sums while constructing the upcoming
-associativity proof library.
-
 ## Roadmap
 
 Near term:
 
-1. Peano successor separation: nonzero and injectivity.
-2. Checked theorem-library organization and source aliases.
-3. Lemma import / a theorem library (`zero_plus_zero`, `zero_plus_succ`, …).
-4. More Peano arithmetic: associativity, commutativity, distributivity and a
-   reusable induction lemma library.
-5. Proof compression by factoring repeated sub-derivations (GVN).
-6. Parallel step checking over the dependency DAG.
-7. A stable JSON schema for training-data generation, including the
+1. Indexed theorem-library organization and parameterized aliases.
+2. More Peano arithmetic: associativity, commutativity, distributivity and a
+   reusable induction lemma library on top of `ax_natp_plus`.
+3. Proof compression by factoring repeated sub-derivations (GVN).
+4. Parallel step checking over the dependency DAG.
+5. A stable JSON schema for training-data generation, including the
    `hypotheses` field introduced in v0.3.0.
 
 Longer term: full first-order logic, a set-theory or type-theory foundation, and

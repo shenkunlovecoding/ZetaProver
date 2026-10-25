@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.7.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.9.0 (implemented)**.
 
-Milestone status at v0.7.0:
+Milestone status at v0.9.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -13,11 +13,16 @@ Milestone status at v0.7.0:
 | λ + bracket abstraction + predicate macros | implemented (untrusted elaboration) | `examples/zero_plus_universal_short.zp`, §4.1 |
 | False / defined negation / ex falso | implemented | `examples/not_false.zp`, `examples/double_negation_intro.zp` |
 | deduction / implication introduction | implemented with explicit hypothesis sets | §8, `docs/design.md` |
+| Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
+| Peano successor separation | implemented | `examples/succ_separation.zp` |
+| checked same-kernel imports | implemented (source replay) | `examples/imported_zero.zp`, `examples/succ_cancel_imported.zp` |
+| `exfalso` / `deduct_mp` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
-The v0.7.0 implementation covers the trusted core, the sort gate, universal
-generalization, Hilbert deduction, all three milestones, λ/bracket abstraction
-and the `unfold_pred` / `fold_pred` derived macros, plus primitive falsity and
-defined negation.
+The v0.9.0 implementation covers the trusted core, the sort gate, universal
+generalization, Hilbert deduction, all three milestones, λ/bracket abstraction,
+the `unfold_pred` / `fold_pred` derived macros, primitive falsity and defined
+negation, Peano successor separation, `natp` addition closure and checked
+same-kernel lemma imports.
 
 This document describes the intended calculus and the current implementation boundary. The proof targets are:
 
@@ -317,6 +322,7 @@ ax_Phi(f,g,h,x)       ⊢ Φ f g h x = f (g x) (h x)
 
 ax_natp_0()          ⊢ natp 0
 ax_natp_succ()       ⊢ ∀x. natp x → natp (succ x)
+ax_natp_plus(x,y)    ⊢ natp x → natp y → natp (x + y)
 ax_plus_0()           ⊢ ∀x. natp x → x + 0 = x
 ax_plus_succ(x,y)     ⊢ natp x → natp y → x + succ y = succ (x + y)
 ax_succ_ne_zero()      ⊢ (succ 0 = 0) → False
@@ -398,7 +404,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.7.0; the texts below state the results
+All three milestones are checked at v0.9.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`
@@ -492,6 +498,8 @@ Implemented (`crates/zeta-syntax/src/macros.rs`):
 instantiate_mp(@∀p, p, x)             = ax_forall_inst(p, x); mp(@∀p, @inst)
 unfold_phi(@t, f, g, h, x)            = ax_Phi(f, g, h, x); rewrite(@eq, @t)
 unfold_i(@t, x)                       = ax_I(x); rewrite(@eq, @t)
+exfalso(@false, P)                    = ax_false_elim(P); mp(@false, @elim)
+deduct_mp(@premise, @imp, H)          = mp(@premise, @imp); deduct(@mp, H)
 rewrite_then_mp(@eq, @premise, @imp)  = rewrite(@eq, @premise); mp(@rewritten, @imp)
 nat_ind(p, @base, @step)              = ax_nat_ind(p); mp(@base, @ind); mp(@step, @ind2)
 unfold_pred(@thm, p, x)               = normalize p x (ax_* + congr + rewrite_at); rewrite(@eq, @thm)
@@ -532,7 +540,10 @@ The current kernel does claim:
 - three checked quantified Peano milestones, including a genuine induction
   proof (§9);
 - untrusted λ elaboration / bracket abstraction and the `unfold_pred` /
-  `fold_pred` normalizer macros (§4.1, §10).
+  `fold_pred` normalizer macros (§4.1, §10);
+- the `natp` addition closure and Peano successor separation schemas (§6);
+- checked same-kernel source imports (§5);
+- `exfalso` / `deduct_mp` source macros that expand to primitive calls (§10).
 
 It does not claim:
 
@@ -563,5 +574,6 @@ implemented without a mutable context, bracket abstraction and predicate
 normalization are available as untrusted elaboration, the key ill-sorted terms
 and malformed deductions are rejected, and the trusted kernel and flat proof
 format are intact. General S abstraction and deep structural display are
-implemented. The next implementation work is checked lemma import and a
-larger Peano lemma library (associativity, commutativity, `plus_succ`).
+implemented. The next implementation work is an indexed theorem library with
+parameterized aliases, and a larger Peano lemma library (associativity,
+commutativity, distributivity, `plus_succ` reuse).
