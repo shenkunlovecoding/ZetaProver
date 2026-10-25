@@ -22,6 +22,8 @@ const COMPOUND_PLUS_ZERO: &str = include_str!("../../../examples/compound_plus_z
 const COMPOUND_LEFT_ZERO: &str = include_str!("../../../examples/compound_left_zero_congr.zp");
 const PLUS_ASSOC_ZERO: &str = include_str!("../../../examples/plus_assoc_zero.zp");
 const PLUS_ASSOC_SUCC: &str = include_str!("../../../examples/plus_assoc_succ.zp");
+const IMPORTED_PLUS_ASSOC_ZERO: &str =
+    include_str!("../../../examples/imported_plus_assoc_zero.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -729,6 +731,18 @@ fn checks_imported_successor_cancellation() {
         .iter()
         .any(|s| s.rule == "import/ax_succ_injective"));
     assert!(execution.steps.iter().any(|s| s.rule == "deduct"));
+}
+
+#[test]
+fn checks_imported_plus_assoc_zero_composition() {
+    let (kernel, execution) = run(IMPORTED_PLUS_ASSOC_ZERO);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((a natp) ((b natp) (((a b +) 0 +) (a (b 0 +) +) =) →) →)"
+    );
+    assert!(execution.steps.iter().any(|s| s.rule == "import/mp"));
+    assert!(execution.steps.iter().any(|s| s.name == "assoc0::closed"));
 }
 
 #[test]

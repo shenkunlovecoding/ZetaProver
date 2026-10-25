@@ -151,6 +151,15 @@ fn checks_the_universal_zero_plus_induction() {
 }
 
 #[test]
+fn checks_imported_plus_assoc_zero_composition() {
+    let output = run(&["check", &example("imported_plus_assoc_zero.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"rule\": \"import/mp\""), "{stdout}");
+    assert!(stdout.contains("assoc0::closed"), "{stdout}");
+}
+
+#[test]
 fn checks_plus_assoc_succ_component() {
     let output = run(&["check", &example("plus_assoc_succ.zp"), "--json"]);
     assert!(output.status.success(), "{output:?}");

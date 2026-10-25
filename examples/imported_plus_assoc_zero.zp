@@ -1,0 +1,9 @@
+# Reuse the checked associativity base component from the arithmetic library.
+import assoc0 = "plus_assoc_zero.zp"
+a = assume((a natp))
+b = assume((b natp))
+with_a = mp(@a, @assoc0)
+with_b = mp(@b, @with_a)
+close_b = deduct(@with_b, (b natp))
+result = deduct(@close_b, (a natp))
+check ((a natp) ((b natp) (((a b +) 0 +) (a (b 0 +) +) =) →) →)
