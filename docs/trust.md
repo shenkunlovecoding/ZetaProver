@@ -271,6 +271,13 @@ the dependency on assumptions machine-visible.  The script executor applies the
 same closure condition to the final step, so a `.zp` proof cannot report an
 open derivation as a theorem.
 
+### Nat closure for addition
+
+`ax_natp_plus` is a trusted arithmetic schema checked by the same sort gate as
+all kernel axioms. It introduces no theorem of `False`; it only supplies the
+inductive Nat closure fact needed to instantiate existing arithmetic schemas at
+compound sums.
+
 ### Peano successor separation
 
 The kernel constructors `ax_succ_ne_zero` and `ax_succ_injective` build only

@@ -139,6 +139,12 @@ pub const AXIOMS: &[AxiomInfo] = &[
         summary: "natp 0",
     },
     AxiomInfo {
+        name: "ax_natp_plus",
+        arity: 2,
+        signature: "ax_natp_plus(x, y)",
+        summary: "natp x → natp y → natp (x + y)",
+    },
+    AxiomInfo {
         name: "ax_natp_succ",
         arity: 0,
         signature: "ax_natp_succ()",

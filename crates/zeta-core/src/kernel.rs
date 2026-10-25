@@ -1119,6 +1119,17 @@ impl Kernel {
         self.make(prop)
     }
 
+    /// `⊢ natp x → natp y → natp (x + y)`.
+    pub fn ax_natp_plus(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let nat_x = self.app1(self.consts.natp, x);
+        let nat_y = self.app1(self.consts.natp, y);
+        let sum = self.app2(self.consts.plus, x, y);
+        let conclusion = self.app1(self.consts.natp, sum);
+        let inner = self.imp(nat_y, conclusion);
+        let prop = self.imp(nat_x, inner);
+        self.make(prop)
+    }
+
     /// `⊢ ∀x. natp x → natp (succ x)`.
     pub fn ax_natp_succ(&mut self) -> Result<Thm, Error> {
         let pred = self.natp_succ_pred();

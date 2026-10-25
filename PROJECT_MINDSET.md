@@ -1,7 +1,7 @@
 # ZetaProver project model
 
 Last updated: 2026-10-25 03:35 UTC
-Basis: v0.8.0 imported successor cancellation worktree, based on d79ec48
+Basis: v0.9.0 Nat addition closure worktree, based on d79ec48
 
 ZetaProver is a Rust workspace for machine-generated Hilbert proofs. Proofs are
 flat SSA dependency DAGs; canonical terms are hash-consed postfix application
@@ -32,7 +32,7 @@ Nat-to-Prop optimization. Macro normalization produces primitive proof steps and
 lifts prefix equations with congr. Deep display uses iterative structural output
 past depth 128 or 20,000 nodes.
 
-Validation is local for the current batch. cargo test passes 148 tests (including
+Validation is local for the current batch. cargo test passes 149 tests (including
 the doctest) at the default stack size; cargo clippy --all-targets is clean.
 
 Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an

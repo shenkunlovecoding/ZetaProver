@@ -549,6 +549,7 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_S" => "+, I, 0",
             "ax_Phi" => "→, natp, natp, 0",
             "ax_natp_0" | "ax_natp_succ" | "ax_plus_0" => "",
+            "ax_natp_plus" => "0, (0 succ)",
             "ax_plus_succ" => "0, (0 succ)",
             "ax_succ_ne_zero" => "",
             "ax_succ_injective" => "0, (0 succ)",

@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.8.0`（Cargo workspace version）。
+- 版本：`v0.9.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -52,6 +52,8 @@ Lean / Gentzen 风格：
   `(P False →)`，bare `¬` 为 `(→ False C)`；矛盾与否定引入复用 `mp` / `deduct`。
 - v0.6.0：多态 `S` + `ax_S`；支持 Nat/Prop/函数层复制和嵌套 λ；应用头通过
   `atom_term` 保留身份，Φ 优化只用于已推断出的 Nat→Prop；深层 display 迭代输出。
+- v0.9.0：`ax_natp_plus(x,y)` 提供 `natp x → natp y → natp (x + y)`，为
+  结合律/交换律在复合和式上的引理实例化提供 Nat 闭包。
 - v0.8.0：`exfalso(@false,P)` 将 `ax_false_elim` + `mp` 组合为 False
   elimination source macro；`deduct_mp` 将 imported lemma 的 `mp` +
   `deduct` 组合压缩为 source macro，trace 仍展开为两个 primitive steps。
@@ -59,7 +61,7 @@ Lean / Gentzen 风格：
   `¬(succ 0 = 0)` 与后继单射；`examples/succ_separation.zp` 可执行检查。
 - v0.7.0：`import NAME = "path.zp"` 在同一 Kernel 中重放并检查外部脚本；
   导入 theorem 必须 closed，trace 以 `NAME::` / `import/` 保留审计信息，嵌套上限 32。
-- 当前验证状态（v0.8.0）：默认栈 `cargo test` 148 passed，0 failed（含 doctest）；
+- 当前验证状态（v0.9.0）：默认栈 `cargo test` 149 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构

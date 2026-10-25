@@ -466,7 +466,14 @@ ex-falso instance. Script tests compare negation with its explicit implication
 trace and exercise lambda predicates, first-class negation and aliases through
 `fold_pred` / `unfold_pred`.
 
-## 7.3 Peano successor separation
+## 7.3 Nat closure for addition
+
+`ax_natp_plus(x,y)` provides `natp x → natp y → natp (x + y)`. It is a
+transactionally sort-checked arithmetic schema, analogous to `ax_natp_succ`,
+and enables compound expressions such as `a + b` to be used as instances in
+future associativity and commutativity derivations.
+
+## 7.4 Peano successor separation
 
 `ax_succ_ne_zero()` and `ax_succ_injective(x,y)` are trusted, sort-checked
 axiom schemas. Nonzero is represented as `¬(succ 0 = 0)`, not `succ 0 → False`,
@@ -492,7 +499,7 @@ in the primitive trace.
 importing a concrete lemma, but does not add kernel power or hide hypotheses.
 Its primitive trace is tested against the hand-written two-step script.
 
-## 7.4 Checked lemma imports
+## 7.5 Checked lemma imports
 
 The script layer accepts `import NAME = "path.zp"`. This is not a serialized
 `Thm` interchange format: the untrusted executor reads and parses the file,
@@ -506,7 +513,7 @@ files are relocatable as a tree. A 32-level recursion cap prevents cycles or
 malicious nesting from exhausting the host stack. The kernel's `Thm` remains
 opaque and kernel-tagged; no theorem fields are deserialized or fabricated.
 
-## 7.5 Deep structural display
+## 7.6 Deep structural display
 
 Before building a recursive display view, an explicit stack checks depth and
 node count. Inputs exceeding depth 128 or 20,000 visited nodes use an iterative

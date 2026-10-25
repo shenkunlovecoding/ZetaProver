@@ -104,6 +104,7 @@ fn rules_lists_the_action_space() {
         "fold_pred",
         "ax_false_elim",
         "ax_plus_0",
+        "ax_natp_plus",
         "ax_plus_succ",
         "ax_succ_ne_zero",
         "ax_succ_injective",

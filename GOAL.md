@@ -39,6 +39,9 @@ v0.7.0 adds checked same-kernel lemma imports with audited primitive traces and
 relative nested paths. `examples/imported_zero.zp` reuses the checked `0 + 0 = 0`
 theorem from another script instead of rebuilding it.
 
+v0.9.0 adds the sort-checked `natp` addition closure schema, the prerequisite
+for applying arithmetic lemmas to compound sums.
+
 The overall usability objective remains open:
 successor separation axioms, and reusable
 Peano arithmetic lemmas (including associativity and commutativity).

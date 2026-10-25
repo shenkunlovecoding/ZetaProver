@@ -331,6 +331,9 @@ second argument.  The left-zero rules used by M3 are derived instances:
 `0 + succ y = succ (0 + y)` is `ax_plus_succ(0, y)` after discharging its two
 `natp` guards.
 
+`ax_natp_plus(x,y)` has shape `natp x → natp y → natp (x + y)` and is
+used to keep compound arithmetic terms inside the Nat fragment.
+
 The exact Rust signatures are authoritative for implementation. The executable
 examples also demonstrate importing a concrete successor-injectivity instance
 and discharging its equality premise.

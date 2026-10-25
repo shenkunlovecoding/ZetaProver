@@ -703,6 +703,13 @@ notes.md               design notes
 
 ---
 
+### Nat closure for addition
+
+The kernel now exposes `ax_natp_plus(x,y)`, the checked Peano closure schema
+`natp x → natp y → natp (x + y)`. This is the missing bridge for applying
+`plus_zero` and `plus_succ` to compound sums while constructing the upcoming
+associativity proof library.
+
 ## Roadmap
 
 Near term:

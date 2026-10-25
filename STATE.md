@@ -5,7 +5,7 @@ full bracket abstraction, checked lemma imports, and a reusable arithmetic libra
 Acceptance: executable closed proofs, primitive checked traces, synchronized trust
 and language documentation, and committed verified milestones.
 
-Stable anchor: v0.8.0 imported successor cancellation milestone, based on d79ec48 on main.
+Stable anchor: v0.9.0 Nat addition closure milestone, based on d79ec48 on main.
 - Added polymorphic `S` / `ax_S(f,g,x) : S f g x = f x (g x)` with transactional
   sort checking and reserved-constant freshness protection.
 - Bracket abstraction now uses S for general variable duplication and guarded Φ
@@ -14,7 +14,7 @@ Stable anchor: v0.8.0 imported successor cancellation milestone, based on d79ec4
 - Added `examples/double_reflexivity.zp`: `∀n. n + n = n + n` in 3 source steps.
 - Deep display checks depth/node budgets iteratively and falls back to iterative
   structural rendering; 2,000-level term and quantified variant pass default stack.
-- Local validation: `cargo test` passed 148 tests including doctest; `cargo clippy
+- Local validation: `cargo test` passed 149 tests including doctest; `cargo clippy
   --all-targets` passed. Targeted S trace comparison also passed.
 - Added `import NAME = "path.zp"`; imported scripts replay in the same Kernel,
   require closed conclusions, and retain prefixed primitive traces.
@@ -30,7 +30,7 @@ Stable anchor: v0.8.0 imported successor cancellation milestone, based on d79ec4
 Validation channel: local only. Reuse the evidence above while executable inputs
 remain unchanged; documentation/version changes do not need repetition.
 
-Next continuation: organize a theorem library and parameterized aliases, then add and parameterized aliases, then add
+Next continuation: use Nat closure to construct a theorem library and parameterized aliases, then add and parameterized aliases, then add
 successor nonzero/injectivity axioms and a reusable Peano arithmetic library.
 Imports must replay/check in the owning kernel; never deserialize Thm. The overall
 goal remains active and must not be marked complete yet.
