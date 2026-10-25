@@ -46,7 +46,8 @@ macros, and the executable `examples/succ_separation.zp` /
 
 v0.9.0 adds the closed `compound_plus_zero.zp` and `compound_left_zero_congr.zp` lemmas using `ax_natp_plus`,
 `plus_zero`, `unfold_pred`, `mp`, and `deduct`. The new
-`plus_assoc_zero.zp` component composes the two sides with equality transitivity. It also adds the sort-checked `natp` addition closure schema, the prerequisite
+`plus_assoc_zero.zp` component composes the two sides with equality transitivity,
+and `plus_assoc_succ.zp` supplies the successor case from an induction hypothesis. It also adds the sort-checked `natp` addition closure schema, the prerequisite
 for applying arithmetic lemmas to compound sums.
 
 The remaining usability objective is reusable theorem-library organization

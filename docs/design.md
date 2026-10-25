@@ -482,7 +482,9 @@ future associativity and commutativity derivations. The first closed client is
 `compound_plus_zero.zp`, which demonstrates the full assumption/instantiation/
 normalization/deduction pipeline on a compound sum. `compound_left_zero_congr.zp` adds the nested
 plus rewrite component, with orientation checked by the kernel. `plus_assoc_zero.zp` then composes the
-left and right zero equations using `ax_eq_trans`.
+left and right zero equations using `ax_eq_trans`. `plus_assoc_succ.zp` shows
+the successor case: recursive equations are rewritten through the induction
+hypothesis and composed with transitivity.
 
 ## 7.4 Peano successor separation
 

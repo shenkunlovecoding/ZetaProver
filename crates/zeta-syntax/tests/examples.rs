@@ -21,6 +21,7 @@ const SUCC_CANCEL_IMPORTED: &str = include_str!("../../../examples/succ_cancel_i
 const COMPOUND_PLUS_ZERO: &str = include_str!("../../../examples/compound_plus_zero.zp");
 const COMPOUND_LEFT_ZERO: &str = include_str!("../../../examples/compound_left_zero_congr.zp");
 const PLUS_ASSOC_ZERO: &str = include_str!("../../../examples/plus_assoc_zero.zp");
+const PLUS_ASSOC_SUCC: &str = include_str!("../../../examples/plus_assoc_succ.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -728,6 +729,18 @@ fn checks_imported_successor_cancellation() {
         .iter()
         .any(|s| s.rule == "import/ax_succ_injective"));
     assert!(execution.steps.iter().any(|s| s.rule == "deduct"));
+}
+
+#[test]
+fn checks_plus_assoc_succ_component() {
+    let (kernel, execution) = run(PLUS_ASSOC_SUCC);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((((a b +) c +) (a (b c +) +) =) ((a natp) ((b natp) ((c natp) (((a b +) (c succ) +) (a (b (c succ) +) +) =) →) →) →) →)"
+    );
+    assert!(execution.steps.iter().any(|s| s.rule == "ax_plus_succ"));
+    assert!(execution.steps.iter().any(|s| s.rule == "ax_eq_trans"));
 }
 
 #[test]
