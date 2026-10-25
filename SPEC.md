@@ -258,7 +258,8 @@ h = assume($natp_x)                 # {natp x} ⊢ natp x
 step = deduct(@proof, $natp_x)      # Γ ⊢ natp x → P
 ```
 
-The executor records the hypothesis set of every step.  A script is accepted
+The executor records the hypothesis set of every step. `deduct_mp` is only a
+source convenience: its trace contains a normal `mp` followed by `deduct`.  A script is accepted
 only if its final derivation is closed (`Γ = ∅`); an open final step is a
 fail-stop error, just like a failed kernel rule.
 

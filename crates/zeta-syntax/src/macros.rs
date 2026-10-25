@@ -308,6 +308,21 @@ pub fn fold_pred(
     Ok(expansion)
 }
 
+/// `deduct_mp(@premise, @implication, H)` expands to `mp; deduct`.
+pub fn deduct_mp(
+    kernel: &mut Kernel,
+    premise: &Thm,
+    implication: &Thm,
+    hypothesis: TermId,
+) -> Result<Expansion, Error> {
+    let applied = kernel.mp(premise, implication)?;
+    let result = kernel.deduct(&applied, hypothesis)?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("mp", applied);
+    expansion.push("deduct", result);
+    Ok(expansion)
+}
+
 /// `rewrite_then_mp(@a_eq_b, @premise, @implication)` expands to
 /// `rewrite(@a_eq_b, @premise); mp(@rewritten, @implication)`.
 pub fn rewrite_then_mp(

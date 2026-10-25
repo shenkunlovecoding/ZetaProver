@@ -93,6 +93,12 @@ pub enum Call {
     },
     /// `unfold_i(@thm, x)`
     UnfoldI { target: String, x: TermExpr },
+    /// `deduct_mp(@premise, @implication, H)`
+    DeductMp {
+        premise: String,
+        implication: String,
+        hypothesis: TermExpr,
+    },
     /// `rewrite_then_mp(@equation, @premise, @implication)`
     RewriteThenMp {
         eq: String,
@@ -135,6 +141,7 @@ impl Call {
             Call::InstantiateMp { .. } => "instantiate_mp",
             Call::UnfoldPhi { .. } => "unfold_phi",
             Call::UnfoldI { .. } => "unfold_i",
+            Call::DeductMp { .. } => "deduct_mp",
             Call::RewriteThenMp { .. } => "rewrite_then_mp",
             Call::NatInd { .. } => "nat_ind",
             Call::UnfoldPred { .. } => "unfold_pred",
@@ -585,6 +592,14 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
             Ok(Call::UnfoldI {
                 target: step_reference(args[0], line)?,
                 x: parse_term_at(args[1], line, "argument of `unfold_i`")?,
+            })
+        }
+        "deduct_mp" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::DeductMp {
+                premise: step_reference(args[0], line)?,
+                implication: step_reference(args[1], line)?,
+                hypothesis: parse_term_at(args[2], line, "hypothesis of `deduct_mp`")?,
             })
         }
         "rewrite_then_mp" => {
@@ -1065,6 +1080,18 @@ fn run_step(
             let x = intern_term(kernel, term_env, x)?;
             let expansion =
                 macros::unfold_i(kernel, target, x).map_err(|err| format!("unfold_i: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::DeductMp {
+            premise,
+            implication,
+            hypothesis,
+        } => {
+            let premise = lookup_thm(thm_env, premise)?;
+            let implication = lookup_thm(thm_env, implication)?;
+            let hypothesis = intern_term(kernel, term_env, hypothesis)?;
+            let expansion = macros::deduct_mp(kernel, premise, implication, hypothesis)
+                .map_err(|err| format!("deduct_mp: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::RewriteThenMp {

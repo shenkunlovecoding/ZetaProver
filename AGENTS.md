@@ -52,11 +52,13 @@ Lean / Gentzen 风格：
   `(P False →)`，bare `¬` 为 `(→ False C)`；矛盾与否定引入复用 `mp` / `deduct`。
 - v0.6.0：多态 `S` + `ax_S`；支持 Nat/Prop/函数层复制和嵌套 λ；应用头通过
   `atom_term` 保留身份，Φ 优化只用于已推断出的 Nat→Prop；深层 display 迭代输出。
+- v0.8.0：`deduct_mp(@premise,@implication,H)` 将 imported lemma 的 `mp` +
+  `deduct` 组合压缩为 source macro，trace 仍展开为两个 primitive steps。
 - v0.8.0：`ax_succ_ne_zero()` 与 `ax_succ_injective(x,y)`，分别表达
   `¬(succ 0 = 0)` 与后继单射；`examples/succ_separation.zp` 可执行检查。
 - v0.7.0：`import NAME = "path.zp"` 在同一 Kernel 中重放并检查外部脚本；
   导入 theorem 必须 closed，trace 以 `NAME::` / `import/` 保留审计信息，嵌套上限 32。
-- 当前验证状态（v0.8.0）：默认栈 `cargo test` 146 passed，0 failed（含 doctest）；
+- 当前验证状态（v0.8.0）：默认栈 `cargo test` 147 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构

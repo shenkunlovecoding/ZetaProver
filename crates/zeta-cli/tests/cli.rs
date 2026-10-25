@@ -93,6 +93,7 @@ fn rules_lists_the_action_space() {
         "forall_intro",
         "assume",
         "deduct",
+        "deduct_mp",
         "instantiate_mp",
         "unfold_phi",
         "unfold_i",

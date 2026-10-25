@@ -351,6 +351,9 @@ executed again, every primitive step is checked, its final derivation must be
 closed, and only that checked `Thm` is bound in the importing script. Nested
 imports resolve relative to their containing file and are bounded to 32 levels.
 The imported primitive trace is included in `--verbose` and `--json` output.
+The `deduct_mp(@premise, @implication, H)` macro packages the common
+`mp`-then-`deduct` cancellation pattern and expands to exactly those two
+primitive steps.
 See [examples/imported_zero.zp](examples/imported_zero.zp). to see the
 primitive `ax_S` / `ax_I` / `ax_Phi` expansion. `λn. n + n` now elaborates to
 `S + I`, while existing compact M3 terms and its 47-step trace are preserved.

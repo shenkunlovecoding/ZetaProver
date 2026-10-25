@@ -255,6 +255,13 @@ pub const MACROS: &[MacroInfo] = &[
         summary: "unfold I x = x in a theorem",
     },
     MacroInfo {
+        name: "deduct_mp",
+        arity: 3,
+        signature: "deduct_mp(@premise, @implication, H)",
+        expansion: "mp(@premise, @implication); deduct(@mp, H)",
+        summary: "apply an implication to a premise and discharge its premise",
+    },
+    MacroInfo {
         name: "rewrite_then_mp",
         arity: 3,
         signature: "rewrite_then_mp(@a_eq_b, @premise, @implication)",
@@ -399,6 +406,7 @@ mod tests {
             "forall_intro" => vec!["x", "x", "@a"],
             "assume" => vec!["(0 natp)"],
             "deduct" => vec!["@a", "(0 natp)"],
+            "deduct_mp" => vec!["@a", "@b", "(0 natp)"],
             "instantiate_mp" => vec!["@a", "x", "x"],
             "unfold_phi" => vec!["@a", "x", "x", "x", "x"],
             "unfold_i" => vec!["@a", "x"],

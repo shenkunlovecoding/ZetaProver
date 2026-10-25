@@ -691,6 +691,16 @@ r = deduct(@u, (x natp))
 }
 
 #[test]
+fn deduct_mp_macro_expands_to_mp_and_deduct() {
+    let macro_source = "h = assume(((0 succ) ((0 succ) succ) =))\ni = ax_succ_injective(0, (0 succ))\nr = deduct_mp(@h, @i, ((0 succ) ((0 succ) succ) =))";
+    let primitive_source = "h = assume(((0 succ) ((0 succ) succ) =))\ni = ax_succ_injective(0, (0 succ))\nm = mp(@h, @i)\nr = deduct(@m, ((0 succ) ((0 succ) succ) =))";
+    let (mk, me) = run(macro_source);
+    let (pk, pe) = run(primitive_source);
+    assert_eq!(trace(&mk, &me), trace(&pk, &pe));
+    assert!(me.conclusion.is_closed());
+}
+
+#[test]
 fn checks_imported_successor_cancellation() {
     let (kernel, execution) = run(SUCC_CANCEL_IMPORTED);
     assert!(execution.conclusion.is_closed());

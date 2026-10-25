@@ -479,6 +479,13 @@ The concrete examples `succ_injective_zero_succ.zp` and
 closed specialization, import it in the same Kernel, then compose it with `mp`
 and `deduct`. General parameterized theorem instantiation remains future work.
 
+### Deduction composition macro
+
+`deduct_mp(@premise, @implication, H)` is an untrusted derived macro that emits
+`mp(@premise,@implication)` then `deduct(@mp,H)`. It is useful immediately after
+importing a concrete lemma, but does not add kernel power or hide hypotheses.
+Its primitive trace is tested against the hand-written two-step script.
+
 ## 7.4 Checked lemma imports
 
 The script layer accepts `import NAME = "path.zp"`. This is not a serialized

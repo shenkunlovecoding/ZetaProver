@@ -279,6 +279,12 @@ all parameter sort constraints roll back when construction fails. The schemas
 add no inference power outside the declared Peano model and cannot construct a
 proof of `False` directly.
 
+### Deduction composition macro
+
+The executor macro `deduct_mp` emits two ordinary kernel calls, `mp` and
+`deduct`, and returns the latter. It cannot construct a theorem directly; the
+same hypothesis union and exact discharge checks apply.
+
 ### Checked lemma imports
 
 `import NAME = "path.zp"` is an executor convenience, not a trusted rule. The
