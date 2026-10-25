@@ -5,7 +5,7 @@
 //!
 //! Ordinary terms are printed structurally.  Only a universally quantified
 //! predicate is *interpreted*: the renderer applies the body to a fresh display
-//! variable and evaluates the combinator equations `I`, `K`, `B`, `C`, `Φ`, so
+//! variable and evaluates the combinator equations `I`, `K`, `B`, `C`, `S`, `Φ`, so
 //!
 //! ```text
 //! (∀ (→ natp (= (+ 0 C) I Φ) Φ))
@@ -22,11 +22,80 @@ use zeta_core::{Kernel, TermId};
 ///
 /// Examples: `((0 + 0) = 0)`, `∀n. (natp(n) → ((n + 0) = n))`.
 pub fn pretty(kernel: &Kernel, term: TermId) -> String {
+    // Node budgets do not bound call-stack depth. Inspect iteratively before
+    // constructing the recursive display-only view (including its Drop).
+    if !within_view_limits(kernel, term) {
+        return structural(kernel, term);
+    }
     let mut budget = Budget::new();
     match view(kernel, term, &mut budget) {
         Some(value) => render(&value, &mut Budget::new()),
         None => kernel.rpn(term),
     }
+}
+
+/// Keep recursive view construction, cloning and interpretation shallow.
+fn within_view_limits(kernel: &Kernel, term: TermId) -> bool {
+    let mut pending = vec![(term, 0usize)];
+    let mut nodes = 0;
+    while let Some((term, depth)) = pending.pop() {
+        nodes += 1;
+        if depth > 128 || nodes > 20_000 {
+            return false;
+        }
+        if let Some((_, args)) = kernel.as_app(term) {
+            pending.extend(args.iter().map(|arg| (*arg, depth + 1)));
+        }
+    }
+    true
+}
+
+/// Structural notation without recursive calls or owned recursive values.
+/// Deep quantifiers stay as applications rather than interpreting a predicate.
+fn structural(kernel: &Kernel, term: TermId) -> String {
+    enum Task<'a> {
+        Term(TermId),
+        Text(&'a str),
+    }
+    let mut pending = vec![Task::Term(term)];
+    let mut out = String::new();
+    while let Some(task) = pending.pop() {
+        let term = match task {
+            Task::Text(text) => {
+                out.push_str(text);
+                continue;
+            }
+            Task::Term(term) => term,
+        };
+        let Some((head, args)) = kernel.as_app(term) else {
+            out.push_str(kernel.atom_name_of(term).expect("atomic term"));
+            continue;
+        };
+        let head = kernel.atom_name(head);
+        if head == "→" && args.len() == 2 && args[1] == kernel.consts().falsity {
+            out.push('¬');
+            pending.push(Task::Term(args[0]));
+        } else if matches!(head, "=" | "→" | "+") && args.len() == 2 {
+            out.push('(');
+            pending.push(Task::Text(")"));
+            pending.push(Task::Term(args[1]));
+            pending.push(Task::Text(" "));
+            pending.push(Task::Text(head));
+            pending.push(Task::Text(" "));
+            pending.push(Task::Term(args[0]));
+        } else {
+            out.push_str(head);
+            out.push('(');
+            pending.push(Task::Text(")"));
+            for (index, arg) in args.iter().enumerate().rev() {
+                pending.push(Task::Term(*arg));
+                if index > 0 {
+                    pending.push(Task::Text(", "));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// A display-only view of a term.
@@ -120,6 +189,13 @@ fn normalize_app(head: String, args: Vec<View>, budget: &mut Budget) -> Option<V
             let fy = apply(f, vec![y], budget)?;
             let fyx = apply(fy, vec![x], budget)?;
             apply(fyx, args[3..].to_vec(), budget)
+        }
+        "S" if args.len() >= 3 => {
+            let x = args[2].clone();
+            let fx = apply(args[0].clone(), vec![x.clone()], budget)?;
+            let gx = apply(args[1].clone(), vec![x], budget)?;
+            let body = apply(fx, vec![gx], budget)?;
+            apply(body, args[3..].to_vec(), budget)
         }
         "Φ" if args.len() >= 4 => {
             let f = args[0].clone();
@@ -263,6 +339,24 @@ mod tests {
             term = k.app(c.comb_i, &[term]);
         }
         let rendered = pretty(&k, term);
-        assert!(rendered.starts_with("I("), "{rendered}");
+        assert_eq!(
+            rendered,
+            format!("{}0{}", "I(".repeat(2_000), ")".repeat(2_000))
+        );
+        let quantified = k.app(c.forall, &[term]);
+        assert_eq!(pretty(&k, quantified), format!("∀({rendered})"));
+    }
+
+    #[test]
+    fn iterative_structural_notation_matches_ordinary_rendering() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let sum = k.app(c.plus, &[c.zero, c.zero]);
+        let eq = k.app(c.eq, &[sum, c.zero]);
+        let not_eq = k.app(c.imp, &[eq, c.falsity]);
+        let applied = k.app(c.comb_phi, &[c.imp, c.natp, c.natp, c.zero]);
+        for term in [c.zero, sum, eq, not_eq, applied] {
+            assert_eq!(structural(&k, term), pretty(&k, term));
+        }
     }
 }

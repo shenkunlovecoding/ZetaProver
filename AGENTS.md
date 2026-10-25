@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.5.0`（Cargo workspace version）。
+- 版本：`v0.6.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -25,10 +25,11 @@ Lean / Gentzen 风格：
   | M1 | `∀n. natp n → natp n` | `examples/universal_identity.zp`，8 步 |
   | M2 | `∀n. natp n → n + 0 = n` | `examples/plus_zero_universal.zp` + primitive twin，21 步 |
   | M3 | `∀n. natp n → 0 + n = n` | `examples/zero_plus_universal.zp`，52 步 |
+  | S abstraction | `∀n. n + n = n + n` | `examples/double_reflexivity.zp`，3 个源证明步骤 |
   | tooling | λ 表面语法 + bracket abstraction + `unfold_pred`/`fold_pred` | `examples/zero_plus_universal_short.zp`，18 个源步骤 / 47 个 primitive 步骤 |
 
-- v0.4.0 新增能力：
-  - `λx. body` 表面语法；bracket abstraction 编译为 `I/K/B/C/Φ`；
+- v0.4.0-v0.6.0 新增能力：
+  - `λx. body` 表面语法；bracket abstraction 编译为 `I/K/B/C/S/Φ`；
   - `unfold_pred(@thm, p, x)` 把 `p x` 规范化为 combinator normal form；
   - `fold_pred(@thm, p, x)` 把 normal form 折回 `p x`；
   - 上述宏都是 untrusted elaboration，逐步展开为 primitive kernel calls；
@@ -49,7 +50,9 @@ Lean / Gentzen 风格：
   - derived macro `nat_ind(p, @base, @step)`。
 - v0.5.0：`False : Prop`、`ax_false_elim(P) : False → P`；表面 `(P ¬)` 编译为
   `(P False →)`，bare `¬` 为 `(→ False C)`；矛盾与否定引入复用 `mp` / `deduct`。
-- 当前验证状态（v0.5.0）：`RUST_MIN_STACK=8388608 cargo test` 129 passed，0 failed；
+- v0.6.0：多态 `S` + `ax_S`；支持 Nat/Prop/函数层复制和嵌套 λ；应用头通过
+  `atom_term` 保留身份，Φ 优化只用于已推断出的 Nat→Prop；深层 display 迭代输出。
+- 当前验证状态（v0.6.0）：默认栈 `cargo test` 138 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构
@@ -76,7 +79,7 @@ docs/                 trust / design 文档
 - `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏，包括
   `unfold_pred` / `fold_pred` 的 proof-producing normalizer（支持组合子前缀
   的额外参数，用 `congr` 补齐）。
-- `crates/zeta-syntax/src/bracket.rs` — bracket abstraction（λ → I/K/B/C/Φ）。
+- `crates/zeta-syntax/src/bracket.rs` — bracket abstraction（λ → I/K/B/C/S/Φ）。
 - `crates/zeta-syntax/src/rules.rs` — 公开 rule/arity 表（parser 与 CLI 共用）。
 - `docs/design.md` — 参数、泛化、deduction、M3 归纳证明设计。
 - `docs/trust.md` — trust model、逐条 soundness 论证、限制。
@@ -166,10 +169,8 @@ cargo run -q -- rules
 已知限制：
 
 - 否定定义为 `P → False`；没有经典双重否定消去或排中律；
-- 2000 层 display 测试在默认线程栈上溢出；全套本地验证使用 8 MiB 栈，
-  后续应修复 display 的深度资源限制；
-- bracket abstraction 没有 `S`：`λn. n + n` 这类需要在 Nat 层复制变量的项
-  仍会被 sort gate 拒绝；当前只支持在 Prop 层复制的谓词；
+- 深层 display 超过 128 层或 20000 节点时输出结构表示，不解释量词；
+  其他 parser/kernel/normalizer 的全局资源上限尚未保证；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，
   这是保守行为；
 - 没有 lemma import / 定理库，`zero_plus_universal_short.zp` 仍内联重证
@@ -181,7 +182,7 @@ cargo run -q -- rules
 建议下一步（按优先级）：
 
 1. Peano 后继非零与单射公理／引理；
-2. 完整 bracket abstraction：增加 `S` 或限制/扩展的组合子基；
+2. 通用函数项 display 与抽象工具易用性；
 3. lemma import / 定理库，复用 `zero_plus_zero`、`zero_plus_succ`；
 4. Peano 引理库：结合律、交换律、分配律、`plus_succ` 复用；
 5. proof compression / GVN；

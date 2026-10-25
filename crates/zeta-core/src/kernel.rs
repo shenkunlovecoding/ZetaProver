@@ -51,7 +51,7 @@
 //!
 //! * equality: reflexivity, symmetry, transitivity
 //! * equivalence elimination: `(p = q) → (p → q)`, `(p = q) → (q → p)`
-//! * combinators: `I`, `K`, `B`, `C`, `Φ`
+//! * combinators: `I`, `K`, `B`, `C`, `S`, `Φ`
 //! * arithmetic: `natp 0`, `∀x. natp x → natp (succ x)`,
 //!   `∀x. natp x → x + 0 = x`, the successor recursion equation
 //!   `natp x → natp y → x + succ y = succ (x + y)`, and the induction schema
@@ -103,6 +103,8 @@ pub struct Consts {
     pub comb_b: TermId,
     /// `C`
     pub comb_c: TermId,
+    /// `S`
+    pub comb_s: TermId,
     /// `Φ`
     pub comb_phi: TermId,
     pub(crate) eq_head: AtomId,
@@ -166,7 +168,7 @@ pub struct Kernel {
     id: u64,
     arena: Arena,
     consts: Consts,
-    builtin_atoms: [AtomId; 13],
+    builtin_atoms: [AtomId; 14],
     sort: SortCtx,
     param_sorts: HashMap<AtomId, Ty>,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
@@ -197,6 +199,7 @@ impl Kernel {
         let comb_k = arena.atom("K");
         let comb_b = arena.atom("B");
         let comb_c = arena.atom("C");
+        let comb_s = arena.atom("S");
         let comb_phi = arena.atom("Φ");
 
         let eq_head = arena.as_atom(eq).expect("`=` is atomic");
@@ -214,6 +217,7 @@ impl Kernel {
             comb_k,
             comb_b,
             comb_c,
+            comb_s,
             comb_phi,
             eq_head,
             imp_head,
@@ -231,6 +235,7 @@ impl Kernel {
             arena.as_atom(comb_k).expect("atom"),
             arena.as_atom(comb_b).expect("atom"),
             arena.as_atom(comb_c).expect("atom"),
+            arena.as_atom(comb_s).expect("atom"),
             arena.as_atom(comb_phi).expect("atom"),
         ];
 
@@ -264,6 +269,12 @@ impl Kernel {
     /// surface-syntax prefix.
     pub fn fresh_atom(&mut self, hint: &str) -> TermId {
         self.arena.fresh_atom(hint)
+    }
+
+    /// Recovers the exact atom term, including unregistered fresh atoms.
+    /// Unlike looking up its display name, this preserves binder identity.
+    pub fn atom_term(&mut self, atom: AtomId) -> TermId {
+        self.arena.app_atom(atom, &[])
     }
 
     /// Builds the curried application `head(args...)`.
@@ -322,6 +333,24 @@ impl Kernel {
         let result = match self.infer(term) {
             Ok(ty) => matches!(self.sort.resolve(&ty), Ty::Arrow(..)),
             Err(_) => false,
+        };
+        self.sort.restore(substitution);
+        self.param_sorts = parameters;
+        result
+    }
+
+    /// Read-only query for the specialized Nat-to-Prop fork optimization.
+    /// Both sorts must follow from inference, rather than being forced by the
+    /// query. Unknown sorts use the general S abstraction instead.
+    pub fn term_is_nat_predicate_body(&mut self, body: TermId, param: TermId) -> bool {
+        let substitution = self.sort.snapshot();
+        let parameters = self.param_sorts.clone();
+        let result = match self.infer(body) {
+            Ok(ty) if self.sort.resolve(&ty) == Ty::Prop => match self.infer(param) {
+                Ok(ty) => self.sort.resolve(&ty) == Ty::Nat,
+                Err(_) => false,
+            },
+            _ => false,
         };
         self.sort.restore(substitution);
         self.param_sorts = parameters;
@@ -509,7 +538,7 @@ impl Kernel {
     /// persistent sort variable per kernel.
     fn atom_type(&mut self, atom: AtomId) -> Ty {
         // Order matches the construction of `builtin_atoms` in `new`.
-        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, phi] =
+        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi] =
             self.builtin_atoms;
         if atom == falsity {
             Ty::Prop
@@ -550,6 +579,14 @@ impl Kernel {
             Ty::arrow(
                 Ty::arrow(a.clone(), Ty::arrow(b_ty.clone(), c_ty.clone())),
                 Ty::arrow(b_ty, Ty::arrow(a, c_ty)),
+            )
+        } else if atom == s {
+            let a = self.sort.fresh();
+            let b_ty = self.sort.fresh();
+            let c_ty = self.sort.fresh();
+            Ty::arrow(
+                Ty::arrow(a.clone(), Ty::arrow(b_ty.clone(), c_ty.clone())),
+                Ty::arrow(Ty::arrow(a.clone(), b_ty), Ty::arrow(a, c_ty)),
             )
         } else if atom == phi {
             let a = self.sort.fresh();
@@ -736,7 +773,7 @@ impl Kernel {
     ///
     /// 1. `param` is an atom,
     /// 2. `param` is not one of the reserved constants (`0`, `succ`, `+`, `=`,
-    ///    `→`, `∀`, `natp`, `I`, `K`, `B`, `C`, `Φ`, `False`),
+    ///    `→`, `∀`, `natp`, `I`, `K`, `B`, `C`, `S`, `Φ`, `False`),
     /// 3. `pred(param)` is exactly the theorem's proposition,
     /// 4. `param` does not occur in `pred` (the eigenvariable condition), and
     /// 5. `param` does not occur in any undischarged hypothesis of the
@@ -1048,6 +1085,16 @@ impl Kernel {
         let lhs = self.app(self.consts.comb_c, &[f, x, y]);
         let fy = self.app1(f, y);
         let rhs = self.app1(fy, x);
+        let prop = self.eq_term(lhs, rhs);
+        self.make(prop)
+    }
+
+    /// `⊢ S f g x = f x (g x)`, polymorphic in input and result sorts.
+    pub fn ax_s(&mut self, f: TermId, g: TermId, x: TermId) -> Result<Thm, Error> {
+        let lhs = self.app(self.consts.comb_s, &[f, g, x]);
+        let fx = self.app1(f, x);
+        let gx = self.app1(g, x);
+        let rhs = self.app1(fx, gx);
         let prop = self.eq_term(lhs, rhs);
         self.make(prop)
     }

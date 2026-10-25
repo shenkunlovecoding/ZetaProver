@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.5.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.6.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -19,7 +19,7 @@ before the kernel sees it.
 > It has universal generalization (`forall_intro`) over admissible arbitrary
 > parameters and Hilbert deduction (`assume` / `deduct` / `close`) with explicit,
 > immutable hypothesis sets — no Gentzen context.  The surface language also
-> supports `λx. body`, compiled by bracket abstraction into `I/K/B/C/Φ`.  This is
+> supports `λx. body`, compiled by bracket abstraction into `I/K/B/C/S/Φ`.  This is
 > still not a mathematics library.
 
 ```console
@@ -120,12 +120,13 @@ implication. No classical double-negation-elimination axiom is assumed.
 ```console
 cargo run -q -- check examples/not_false.zp
 cargo run -q -- check examples/double_negation_intro.zp --json
-RUST_MIN_STACK=8388608 cargo test
+cargo test
 ```
 
-The 8 MiB test-thread stack accommodates the existing 2,000-level recursive
-display test on the current local toolchain. A plain `cargo test` hit stack
-overflow there; bounded-depth display is still follow-up work.
+Deep display trees are checked iteratively before interpretation. Trees deeper
+than 128 levels or exceeding the 20,000-node view budget use an iterative
+structural renderer; deep quantifiers stay as applications. The 2,000-level
+display regression now passes with the default test-thread stack.
 
 ## The calculus
 
@@ -172,6 +173,7 @@ theorem is reconstructed against the intended simply typed signature
 environment, and an ill-sorted instance is rejected at the kernel boundary:
 
 ```text
+False : Prop
 0 : Nat                     succ : Nat -> Nat
 + : Nat -> Nat -> Nat       natp : Nat -> Prop
 = : A -> A -> Prop          → : Prop -> Prop -> Prop
@@ -179,6 +181,7 @@ environment, and an ill-sorted instance is rejected at the kernel boundary:
 I : A -> A                  K : A -> B -> A
 B : (B -> C) -> (A -> B) -> A -> C
 C : (A -> B -> C) -> B -> A -> C
+S : (A -> B -> C) -> (A -> B) -> A -> C
 Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
 ```
 
@@ -198,6 +201,7 @@ I x         = x
 K x y       = x
 B f g x     = f (g x)
 C f x y     = f y x
+S f g x     = f x (g x)
 Φ f g h x   = f (g x) (h x)      -- APL-style fork
 ```
 
@@ -287,7 +291,7 @@ The abstraction rules are:
 [x] M          = K M                       if x ∉ M
 [x] (M N)      = C ([x] M) N               if x ∈ M, x ∉ N
 [x] (M N)      = B M ([x] N)               if x ∉ M, x ∈ N
-[x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
+[x] (M N)      = S ([x] M) ([x] N)       if x ∈ M, x ∈ N
 ```
 
 `Φ` is the APL-style fork.  The elaborator also η-reduces `B M I` to `M`, but
@@ -299,11 +303,24 @@ Bound variables are compiled to **unregistered** atoms: a free atom with the
 same textual name is a different `AtomId`, so `λx. x#0` is
 `K (x#0)` rather than the identity function.
 
-**Limitation.** The kernel has no `S` combinator, and `Φ` is specialized to
-proposition-valued results.  Bracket abstraction therefore supports predicates
-that duplicate a variable at the proposition level (`λn. n = n`,
-`λn. p n → p n`), but not terms that duplicate a natural-valued variable
-(`λn. n + n = n`); the sort gate rejects those.  Adding `S` is future work.
+`S` is polymorphic, so repeated variables work at Nat, Prop and function sorts.
+`Φ` remains a specialized Nat-to-Prop optimization, selected only when a
+read-only sort query establishes both sorts. Unknown sorts use `S`. Application
+heads are recovered by atom identity, preserving fresh binders in nested lambdas.
+
+For example, the following three source steps prove `∀n. n + n = n + n`:
+
+```text
+term p = λn. ((n n +) (n n +) =)
+refl = ax_eq_refl((x x +))
+instance = fold_pred(@refl, $p, x)
+result = forall_intro($p, x, @instance)
+check ($p ∀)
+```
+
+Run `cargo run -q -- check examples/double_reflexivity.zp --json` to see the
+primitive `ax_S` / `ax_I` / `ax_Phi` expansion. `λn. n + n` now elaborates to
+`S + I`, while existing compact M3 terms and its 47-step trace are preserved.
 
 The full lambda + macro M3 proof is
 [`examples/zero_plus_universal_short.zp`](examples/zero_plus_universal_short.zp):
@@ -484,7 +501,7 @@ path        := '(' INT* ')'
 
 * `(t1 ... tn)` applies the last element to the preceding ones.
 * `$name` refers to a `term` definition; `@name` refers to a proof step.
-* `λx. body` is bracket-abstracted to `I/K/B/C/Φ`; the body is written in the
+* `λx. body` is bracket-abstracted to `I/K/B/C/S/Φ`; the body is written in the
   same RPN syntax, e.g. `λn. ((0 n +) n =)` is `λn. 0 + n = n`.
 * `unfold_pred(@thm, p, x)` replaces `p x` by its combinator normal form;
   `fold_pred(@thm, p, x)` folds it back.
@@ -586,13 +603,13 @@ ZetaProver is designed around a finite action space and immediate local feedback
 7. **No `$d`, no `$f`, no binder in the kernel.**  The surface `λx. body` is
    compiled away by bracket abstraction; the kernel still has no
    capture-avoiding substitution, no capture and no α-equivalence.
-8. **Bracket abstraction is untrusted.**  It builds `I/K/B/C/Φ` terms before the
+8. **Bracket abstraction is untrusted.**  It builds `I/K/B/C/S/Φ` terms before the
    kernel sees them; the kernel only checks the resulting propositions.
 9. **Explicit hypothesis sets, not a context.**  `assume`/`deduct` attach an
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.5.0 checker replays them sequentially.
+   possible, but the v0.6.0 checker replays them sequentially.
 
 ---
 
@@ -619,16 +636,13 @@ ZetaProver is designed around a finite action space and immediate local feedback
 
 ### Current expressive limits
 
-The v0.5.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.6.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, discharge explicit hypotheses, run genuine induction
 proofs, and elaborate `λx. body` into point-free combinators.  It cannot yet:
 
 * **eliminate double negation classically** — `¬P` is `P → False`, and no
   excluded-middle or double-negation-elimination axiom is supplied;
-* **duplicate a Nat-valued variable in bracket abstraction** — there is no `S`
-  combinator, so `λn. n + n = n` is rejected by the sort gate; proposition-level
-  duplication works;
 * **import lemmas / reuse a theorem library** — `zero_plus_zero` is still
   re-proved inline in the short M3 script;
 * **provide a large arithmetic library** — M3 proves one induction theorem;
@@ -642,7 +656,7 @@ proofs, and elaborate `λx. body` into point-free combinators.  It cannot yet:
 ```text
 crates/zeta-core/      trusted kernel (term arena, sort gate, Thm, rules, axioms)
 crates/zeta-syntax/    untrusted parsing, display, bracket abstraction, macros, executor
-  src/bracket.rs       λx. body  →  I/K/B/C/Φ
+  src/bracket.rs       λx. body  →  I/K/B/C/S/Φ
 crates/zeta-cli/       untrusted `zetaprover` binary
 examples/              checked proof scripts (M0, M1, M2, M3, tooling)
 docs/trust.md          trust model, soundness argument, limitations
@@ -658,8 +672,7 @@ notes.md               design notes
 Near term:
 
 1. Peano successor separation: nonzero and injectivity.
-2. Complete bracket abstraction: add `S`, or explicitly delimit the supported
-   fragment; also add a display layer that turns combinators back into binders.
+2. More readable general function display and reusable abstraction tooling.
 3. Lemma import / a theorem library (`zero_plus_zero`, `zero_plus_succ`, …).
 4. More Peano arithmetic: associativity, commutativity, distributivity and a
    reusable induction lemma library.

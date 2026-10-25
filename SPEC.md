@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.5.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.6.0 (implemented)**.
 
-Milestone status at v0.5.0:
+Milestone status at v0.6.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -14,7 +14,7 @@ Milestone status at v0.5.0:
 | False / defined negation / ex falso | implemented | `examples/not_false.zp`, `examples/double_negation_intro.zp` |
 | deduction / implication introduction | implemented with explicit hypothesis sets | §8, `docs/design.md` |
 
-The v0.5.0 implementation covers the trusted core, the sort gate, universal
+The v0.6.0 implementation covers the trusted core, the sort gate, universal
 generalization, Hilbert deduction, all three milestones, λ/bracket abstraction
 and the `unfold_pred` / `fold_pred` derived macros, plus primitive falsity and
 defined negation.
@@ -120,6 +120,7 @@ I x         = x
 K x y       = x
 B f g x     = f (g x)
 C f x y     = f y x
+S f g x     = f x (g x)
 Φ f g h x   = f (g x) (h x)
 ```
 
@@ -179,7 +180,7 @@ and elaborates it with standard bracket abstraction:
 [x] M          = K M                       if x ∉ M
 [x] (M N)      = C ([x] M) N               if x ∈ M, x ∉ N
 [x] (M N)      = B M ([x] N)               if x ∉ M, x ∈ N
-[x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
+[x] (M N)      = S ([x] M) ([x] N)       if x ∈ M, x ∈ N
 ```
 
 The elaborator also η-reduces `B M I` to `M`, but only after a read-only
@@ -198,13 +199,18 @@ atom with the same textual name; `Kernel::fresh_atom` makes the placeholder
 unreachable by name lookup, so a programmatic `TermExpr::Atom("x#n")` cannot
 capture it.
 
-**Limitation.** There is no `S` combinator and `Φ` is specialized to
-proposition-valued results.  Abstraction is therefore supported for predicates
-that duplicate a variable at the proposition level (`λn. n = n`,
-`λn. p n → p n`), but not for terms that duplicate a natural-valued variable
-(`λn. n + n = n`).  The latter produces an ill-sorted term and is rejected by
-the sort gate.  A complete bracket abstraction would require `S` (or a
-different combinator basis) and is future work.
+`S` has signature `(A → B → C) → (A → B) → A → C` and equation
+`S f g x = f x (g x)`. The general abstraction rule supports duplication at
+Nat, Prop and function sorts. The optimized Φ fork is used only when read-only
+inference proves the body is Prop and the bound parameter is Nat; unknown or
+incompatible sorts use S. The query restores all sort bindings on every path.
+`Kernel::atom_term` recovers application heads without a name lookup, preserving
+fresh atom identity across function-position occurrences and nested binders.
+The output is still checked to contain no bound atom.
+
+`examples/double_reflexivity.zp` proves `∀n. n + n = n + n`. Tests also cover
+Prop-valued duplication, function arguments, nested lambdas, ill-sorted
+self-application, and primitive S normalization with extra spine arguments.
 
 ## 5. Proof Trace Format
 
@@ -284,6 +290,7 @@ Every theorem-producing rule re-checks the sort of its conclusion; see §7. `rew
 Current axiom schemas:
 
 ```text
+ax_false_elim(p)     ⊢ False → p
 ax_eq_refl(a)        ⊢ a = a
 ax_eq_sym(a, b)      ⊢ (a = b) → (b = a)
 ax_eq_trans(a,b,c)   ⊢ (a = b) → (b = c) → (a = c)
@@ -294,6 +301,7 @@ ax_I(x)              ⊢ I x = x
 ax_K(x,y)             ⊢ K x y = x
 ax_B(f,g,x)           ⊢ B f g x = f (g x)
 ax_C(f,x,y)           ⊢ C f x y = f y x
+ax_S(f,g,x)           ⊢ S f g x = f x (g x)
 ax_Phi(f,g,h,x)       ⊢ Φ f g h x = f (g x) (h x)
 
 ax_natp_0()          ⊢ natp 0
@@ -318,6 +326,7 @@ The AST remains untagged, and the intended signature environment is enforced at
 the theorem-producing boundary by `zeta-core/src/sort.rs`:
 
 ```text
+False   : Prop
 0       : Nat
 succ    : Nat → Nat
 +       : Nat → Nat → Nat
@@ -329,11 +338,12 @@ I       : A → A
 K       : A → B → A
 B       : (B → C) → (A → B) → A → C
 C       : (A → B → C) → B → A → C
-Φ       : (A → B → Prop) → (N → A) → (N → B) → N → Prop
+S       : (A → B → C) → (A → B) → A → C
+Φ       : (A → B → Prop) → (Nat → A) → (Nat → B) → Nat → Prop
 ```
 
 The checker is first-order unification with an occurs check.  Polymorphic
-constants (`=`, `I`, `K`, `B`, `C`, `Φ`) are instantiated with fresh variables
+constants (`=`, `I`, `K`, `B`, `C`, `S`, `Φ`) are instantiated with fresh variables
 per occurrence; every other atom is a parameter with one persistent sort per
 kernel.  A proposition is accepted only if it can be assigned sort `Prop`.
 
@@ -370,7 +380,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.5.0; the texts below state the results
+All three milestones are checked at v0.6.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`
@@ -526,7 +536,7 @@ phase:
 - Lean/Metamath import/export;
 - RL training, beam search or model serving;
 - parallel checking;
-- additional combinators (including `S`);
+- combinators beyond `I/K/B/C/S/Φ`;
 - aggressive proof compression;
 - classical double-negation elimination.
 
@@ -534,6 +544,6 @@ The three quantified theorems are executable, the deduction layer is
 implemented without a mutable context, bracket abstraction and predicate
 normalization are available as untrusted elaboration, the key ill-sorted terms
 and malformed deductions are rejected, and the trusted kernel and flat proof
-format are intact. The next implementation work is complete
-bracket abstraction (with `S` or an explicit fragment), lemma import and a
+format are intact. General S abstraction and deep structural display are
+implemented. The next implementation work is checked lemma import and a
 larger Peano lemma library (associativity, commutativity, `plus_succ`).

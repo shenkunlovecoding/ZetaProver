@@ -1,0 +1,6 @@
+# Nat-valued duplication in a lambda, checked through primitive S equations.
+term p = λn. ((n n +) (n n +) =)
+refl = ax_eq_refl((x x +))
+instance = fold_pred(@refl, $p, x)
+result = forall_intro($p, x, @instance)
+check ($p ∀)

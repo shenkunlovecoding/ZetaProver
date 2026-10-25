@@ -8,7 +8,7 @@
 //! kernel; it cannot construct a theorem.
 //!
 //! Bracket abstraction ([`term_text`]'s `λx. body` surface syntax) is also
-//! untrusted elaboration: it compiles a lambda into `I`, `K`, `B`, `C`, `Φ`
+//! untrusted elaboration: it compiles a lambda into `I`, `K`, `B`, `C`, `S`, `Φ`
 //! terms before the kernel ever sees them.
 
 #![forbid(unsafe_code)]

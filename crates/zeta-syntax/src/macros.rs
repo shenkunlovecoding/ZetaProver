@@ -136,6 +136,7 @@ fn as_prefix_redex(kernel: &Kernel, term: TermId) -> Option<(&'static str, usize
         "K" => ("ax_K", 2),
         "B" => ("ax_B", 3),
         "C" => ("ax_C", 3),
+        "S" => ("ax_S", 3),
         "Φ" => ("ax_Phi", 4),
         _ => return None,
     };
@@ -152,6 +153,7 @@ fn redex_axiom(kernel: &mut Kernel, rule: &str, args: &[TermId]) -> Result<Thm, 
         "ax_K" => kernel.ax_k(args[0], args[1]),
         "ax_B" => kernel.ax_b(args[0], args[1], args[2]),
         "ax_C" => kernel.ax_c(args[0], args[1], args[2]),
+        "ax_S" => kernel.ax_s(args[0], args[1], args[2]),
         "ax_Phi" => kernel.ax_phi(args[0], args[1], args[2], args[3]),
         other => return Err(format!("unknown combinator axiom `{other}`")),
     };

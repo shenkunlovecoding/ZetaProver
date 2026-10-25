@@ -488,14 +488,11 @@ mod tests {
     }
 
     #[test]
-    fn bracket_abstraction_reports_unsupported_nat_level_duplication() {
+    fn bracket_abstraction_supports_nat_level_duplication() {
         let mut k = Kernel::new();
         let env = HashMap::new();
         let lambda = intern(&mut k, &env, &parse_ok("λn. ((n n +) n =)")).unwrap();
         let applied = k.app(lambda, &[k.consts().zero]);
-        // The kernel has no S combinator, so the generated Φ for `n + n` is
-        // ill-sorted when the predicate is applied to a natural.
-        let err = k.ensure_prop(applied).expect_err("Φ cannot return Nat");
-        assert_eq!(err.kind(), zeta_core::ErrorKind::IllSorted);
+        k.ensure_prop(applied).expect("S can return Nat");
     }
 }

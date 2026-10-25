@@ -121,6 +121,12 @@ pub const AXIOMS: &[AxiomInfo] = &[
         summary: "C f x y = f y x",
     },
     AxiomInfo {
+        name: "ax_S",
+        arity: 3,
+        signature: "ax_S(f, g, x)",
+        summary: "S f g x = f x (g x)",
+    },
+    AxiomInfo {
         name: "ax_Phi",
         arity: 4,
         signature: "ax_Phi(f, g, h, x)",
@@ -255,7 +261,7 @@ pub const MACROS: &[MacroInfo] = &[
         arity: 3,
         signature: "unfold_pred(@thm, p, x)",
         expansion: "ax_eq_refl/ax_* + rewrite_at (p x = normal); rewrite(@eq, @thm)",
-        summary: "replace p x by its I/K/B/C/Φ normal form in a theorem",
+        summary: "replace p x by its I/K/B/C/S/Φ normal form in a theorem",
     },
     MacroInfo {
         name: "fold_pred",

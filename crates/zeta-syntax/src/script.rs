@@ -1008,6 +1008,7 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_K" => kernel.ax_k(terms[0], terms[1]),
         "ax_B" => kernel.ax_b(terms[0], terms[1], terms[2]),
         "ax_C" => kernel.ax_c(terms[0], terms[1], terms[2]),
+        "ax_S" => kernel.ax_s(terms[0], terms[1], terms[2]),
         "ax_Phi" => kernel.ax_phi(terms[0], terms[1], terms[2], terms[3]),
         "ax_natp_0" => kernel.ax_natp_0(),
         "ax_natp_succ" => kernel.ax_natp_succ(),

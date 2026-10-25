@@ -103,6 +103,7 @@ fn rules_lists_the_action_space() {
         "ax_false_elim",
         "ax_plus_0",
         "ax_plus_succ",
+        "ax_S",
         "ax_Phi",
         "ax_nat_ind",
         "Sort discipline",
@@ -269,4 +270,13 @@ fn checks_negation_examples_and_json_hypotheses() {
     assert!(stdout.contains("\"step_count\": 5"), "{stdout}");
     assert!(stdout.contains("\"hypotheses\""), "{stdout}");
     assert!(stdout.contains("False"), "{stdout}");
+}
+
+#[test]
+fn checks_nat_duplication_example_with_s_trace() {
+    let output = run(&["check", &example("double_reflexivity.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("∀n. ((n + n) = (n + n))"), "{stdout}");
+    assert!(stdout.contains("\"rule\": \"ax_S\""), "{stdout}");
 }

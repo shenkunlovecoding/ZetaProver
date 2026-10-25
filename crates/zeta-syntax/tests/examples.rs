@@ -535,6 +535,7 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_K" => "0, (0 succ)",
             "ax_B" => "natp, succ, 0",
             "ax_C" => "+, 0, (0 succ)",
+            "ax_S" => "+, I, 0",
             "ax_Phi" => "→, natp, natp, 0",
             "ax_natp_0" | "ax_natp_succ" | "ax_plus_0" => "",
             "ax_plus_succ" => "0, (0 succ)",
@@ -603,4 +604,75 @@ fn open_falsity_and_ill_sorted_negation_are_rejected() {
         let script = parse_script(source).unwrap();
         assert!(execute(&script, &mut Kernel::new()).is_err(), "{source}");
     }
+}
+
+#[test]
+fn double_reflexivity_uses_s_and_displays_a_universal_peano_formula() {
+    let (k, e) = run(include_str!("../../../examples/double_reflexivity.zp"));
+    assert!(e.conclusion.is_closed());
+    assert_eq!(
+        zeta_syntax::pretty(&k, e.conclusion.prop()),
+        "∀n. ((n + n) = (n + n))"
+    );
+    assert!(e.steps.iter().any(|step| step.rule == "ax_S"));
+    assert!(!k.rpn(e.conclusion.prop()).contains('#'));
+}
+
+#[test]
+fn general_abstraction_handles_prop_function_and_nested_binders() {
+    let cases = [
+        "term p = λq. (q q →)\nh = assume(False)\nr = deduct(@h, False)\nf = fold_pred(@r, $p, False)",
+        "term p = λf. ((0 f) (0 f) =)\nr = ax_eq_refl((0 succ))\nf = fold_pred(@r, $p, succ)",
+        "term p = λf. λx. ((x f) (x f) =)\nterm q = (natp $p)\nr = ax_eq_refl((x natp))\nf = fold_pred(@r, $q, x)\ng = forall_intro($q, x, @f)",
+        "term p = λf. λx. (x f)\nterm q = (natp $p)\nr = ax_natp_0()\nf = fold_pred(@r, $q, 0)",
+    ];
+    for source in cases {
+        let (k, e) = run(source);
+        assert!(e.conclusion.is_closed());
+        assert!(!k.rpn(e.conclusion.prop()).contains('#'), "{source}");
+    }
+    let script = parse_script("term p = λf. (f f)\nr = ax_eq_refl((0 $p))").unwrap();
+    assert!(execute(&script, &mut Kernel::new()).is_err());
+}
+
+#[test]
+fn s_prefix_normalization_matches_its_primitive_trace_and_keeps_hypotheses() {
+    let (k, e) = run("term p = (K I natp S)\nh = assume((x natp))\nf = fold_pred(@h, $p, x)\nu = unfold_pred(@f, $p, x)\nr = deduct(@u, (x natp))");
+    let primitive = "
+term p = (K I natp S)
+h = assume((x natp))
+s = ax_S(K, I, natp)
+sx = congr(@s, x)
+k = ax_K(natp, (natp I))
+kx = congr(@k, x)
+eq = rewrite_at(@kx, @sx, (1))
+sym = ax_eq_sym((x $p), (x natp))
+rev = mp(@eq, @sym)
+f = rewrite(@rev, @h)
+s2 = ax_S(K, I, natp)
+sx2 = congr(@s2, x)
+k2 = ax_K(natp, (natp I))
+kx2 = congr(@k2, x)
+eq2 = rewrite_at(@kx2, @sx2, (1))
+u = rewrite(@eq2, @f)
+r = deduct(@u, (x natp))
+";
+    let (pk, pe) = run(primitive);
+    assert_eq!(trace(&k, &e), trace(&pk, &pe));
+    let hypotheses = |kernel: &Kernel, execution: &Execution| {
+        execution
+            .steps
+            .iter()
+            .map(|s| {
+                s.hypotheses
+                    .iter()
+                    .map(|h| kernel.rpn(*h))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(hypotheses(&k, &e), hypotheses(&pk, &pe));
+    assert_eq!(e.steps[e.steps.len() - 2].hypotheses.len(), 1);
+    assert!(e.conclusion.is_closed());
+    assert_eq!(k.rpn(e.conclusion.prop()), "((x natp) (x natp) →)");
 }

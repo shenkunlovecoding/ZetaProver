@@ -2,7 +2,7 @@
 
 ## Current Objective
 
-**Current version: v0.5.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.6.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  This phase adds the
 three ingredients the induction proof needs:
 
@@ -27,8 +27,16 @@ negation `(P ¬) = (P False →)`. Checked examples prove `¬False` in 2 steps a
 `mp` and `deduct`, preserving the explicit hypothesis discipline. Classical
 double-negation elimination is not provided.
 
-The overall usability objective remains open: complete Nat-valued bracket
-abstraction, checked lemma imports, successor separation axioms, and reusable
+v0.6.0 adds polymorphic S abstraction, including Nat/Prop/function duplication
+and nested binders. `examples/double_reflexivity.zp` proves
+`∀n. n + n = n + n` in three source proof steps. S prefix normalization is
+compared step-for-step with primitive calls, including hypothesis sets. The
+existing M3 proof keeps its compact representation and 47-step trace. Deep
+structural display now uses an explicit stack and passes its 2,000-level
+regression at the default thread-stack size.
+
+The overall usability objective remains open: checked lemma imports,
+successor separation axioms, and reusable
 Peano arithmetic lemmas (including associativity and commutativity).
 
 The project's core design remains unchanged:
@@ -195,7 +203,7 @@ and elaborates it with bracket abstraction:
 [x] M          = K M                       if x ∉ M
 [x] (M N)      = C ([x] M) N               if x ∈ M, x ∉ N
 [x] (M N)      = B M ([x] N)               if x ∉ M, x ∈ N
-[x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
+[x] (M N)      = S ([x] M) ([x] N)       if x ∈ M, x ∈ N
 ```
 
 η-reduction (`B M I = M`) is applied, so `λn. natp n` becomes `natp`.
@@ -207,8 +215,8 @@ unfold_pred(@thm, p, x)   p x  ⟹  combinator normal form
 fold_pred(@thm, p, x)     combinator normal form  ⟹  p x
 ```
 
-They expand to primitive `ax_*` / `rewrite_at` / `rewrite` calls; the trusted
-kernel is unchanged.
+They expand to primitive `ax_*` / `rewrite_at` / `rewrite` calls. The kernel
+provides the checked S equation alongside I/K/B/C/Φ.
 
 ### Acceptance criteria
 
@@ -218,8 +226,8 @@ kernel is unchanged.
 - the normalizer handles the `Φ`/`C`/`I` chain of `P0 0` and the
   `Φ`/`B`/`I` chain of `step_pred x`;
 - `unfold_pred` / `fold_pred` are exposed in the rule table and parser;
-- Nat-valued duplication (`λn. n + n = n`) is rejected by the sort gate, and
-  the limitation is documented;
+- Nat-valued duplication (`λn. n + n = n`) is accepted; tests cover Prop and
+  function sorts, nested binders, read-only Φ optimization and S prefix traces;
 - all tests and `cargo clippy --all-targets` pass.
 
 ## Required Work Between Milestones
@@ -259,7 +267,7 @@ calls and is tested against the hand-expanded proof.
 - parallel proof checking;
 - aggressive proof compression;
 - classical double-negation elimination or excluded middle;
-- additional combinators beyond `I`, `K`, `B`, `C`, `Φ`.
+- additional combinators beyond `I`, `K`, `B`, `C`, `S`, `Φ`.
 
 ## Definition of Done
 
@@ -276,7 +284,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.5.0)
+## Status (v0.6.0)
 
 All Definition-of-Done items above are met:
 
@@ -294,18 +302,18 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `RUST_MIN_STACK=8388608 cargo test` passes (129 tests). The default stack
-   overflowed in the 2,000-level display test; this resource limitation is open.
-   `cargo clippy --all-targets` is clean, and
+5. `cargo test` passes (138 tests, including the doctest) at default stack size.
+   The 2,000-level display test and its quantified variant pass without an
+   enlarged-stack workaround. `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /
    `examples/zero_plus_universal_short.zp` print
    `∀n. (natp(n) → ((0 + n) = n))`.
 6. λ/bracket abstraction and `unfold_pred` / `fold_pred` are exercised end to
    end in `examples/zero_plus_universal_short.zp`.  Regressions cover
    prefix redexes with extra spine arguments (`congr`), type-safe η, and
-   same-named free atoms; the missing-`S` limitation is documented.
-7. The next extension points (Peano separation axioms, complete bracket abstraction
-   with `S`, lemma import, a larger arithmetic library, proof compression) are
+   same-named free atoms, fresh function heads, nested lambdas and S duplication.
+7. The next extension points (Peano separation axioms, lemma import, a larger
+   arithmetic library, proof compression) are
    separate roadmap items.
 
 The milestone status is kept in sync with `SPEC.md`, `README.md`,

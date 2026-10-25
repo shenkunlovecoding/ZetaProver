@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.5.0**:
+Status at **v0.6.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -16,7 +16,7 @@ Status at **v0.5.0**:
 | universal generalization | implemented | `Kernel::forall_intro` |
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
 | successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
-| λ surface syntax / bracket abstraction | implemented (untrusted, partial without `S`) | `crates/zeta-syntax/src/bracket.rs` |
+| λ surface syntax / bracket abstraction | implemented (untrusted, general S basis) | `crates/zeta-syntax/src/bracket.rs` |
 | predicate unfold/fold macros | implemented as proof-producing normalizers | `unfold_pred`, `fold_pred` in `crates/zeta-syntax/src/macros.rs` |
 | derived-rule macros | implemented, including `nat_ind` | `crates/zeta-syntax/src/macros.rs` |
 
@@ -346,7 +346,7 @@ induction, including the expanded rule names and propositions.  The lambda +
 macro M3 example uses `unfold_pred` / `fold_pred`; §7.1 describes the
 proof-producing normalizer.
 
-## 7.1 Bracket abstraction and predicate normalizers (v0.4.0)
+## 7.1 Bracket abstraction and predicate normalizers (v0.6.0)
 
 ### Lambda surface syntax
 
@@ -359,11 +359,11 @@ ASCII `\x. body`) and elaborates it with standard bracket abstraction in
 [x] M          = K M                       if x ∉ M
 [x] (M N)      = C ([x] M) N               if x ∈ M, x ∉ N
 [x] (M N)      = B M ([x] N)               if x ∉ M, x ∈ N
-[x] (M N)      = Φ ([x] M) I ([x] N)       if x ∈ M, x ∈ N
+[x] (M N)      = S ([x] M) ([x] N)       if x ∈ M, x ∈ N
 ```
 
-For an application whose head and earlier arguments do not mention `x`, the
-optimized rule
+For a Nat-to-Prop body whose head and earlier arguments do not mention `x`,
+the optimized rule
 
 ```text
 [x] (h a1 … an) = Φ (h a1 … a_{n-2}) ([x] a_{n-1}) ([x] a_n)
@@ -391,19 +391,24 @@ abstraction result is checked to be free of the bound atom.
 The lambda result is an untrusted term; the kernel's sort gate validates it
 when it is used in a theorem.
 
-### Limitation: no `S`
+### General S abstraction and specialized fork
 
-`Φ` has the specialized signature
+`S : (A → B → C) → (A → B) → A → C` handles the branch in which the variable
+occurs on both sides of an application. It returns Nat, Prop or a function,
+so `λn. n + n` elaborates to `S + I` and nested/function-valued lambdas work.
+The trusted schema `ax_S(f,g,x)` proves `S f g x = f x (g x)` through the same
+transactional sort gate as every other axiom.
 
-```text
-Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
-```
+Φ keeps its specialized Nat-to-Prop signature. The compact fork optimization
+runs only when `term_is_nat_predicate_body(body, param)` infers a Prop body
+and a Nat parameter, without forcing an unknown sort. This read-only query
+restores the substitution and parameter table on success and failure. Existing
+M3 predicates keep their canonical form and 47-step expanded proof.
 
-so it can duplicate a variable at the **proposition** level, but not at the
-natural-number level.  Predicates such as `λn. n = n` and
-`λn. p n → p n` elaborate; `λn. n + n = n` produces an ill-sorted term and is
-rejected by the sort gate.  A complete bracket abstraction needs `S`, which is
-deliberately not in the current combinator basis.
+Application heads are recovered with `Kernel::atom_term(head)`, which preserves
+exact atom identity. Re-interning a fresh binder's display name would create a
+new free atom and break nested lambdas and bound function heads. Tests cover
+`λf. λx. f x`, nested predicates, and duplication at Prop/function sorts.
 
 ### Proof-producing normalizer
 
@@ -413,7 +418,8 @@ equations
 
 ```text
 I x = x,  K x y = x,  B f g x = f (g x),
-C f x y = f y x,  Φ f g h x = f (g x) (h x)
+C f x y = f y x,  S f g x = f x (g x),
+Φ f g h x = f (g x) (h x)
 ```
 
 and produce a proof of `p x = normal` using only primitive calls:
@@ -460,16 +466,24 @@ ex-falso instance. Script tests compare negation with its explicit implication
 trace and exercise lambda predicates, first-class negation and aliases through
 `fold_pred` / `unfold_pred`.
 
+## 7.3 Deep structural display
+
+Before building a recursive display view, an explicit stack checks depth and
+node count. Inputs exceeding depth 128 or 20,000 visited nodes use an iterative
+structural renderer, including when wrapped in a quantifier. The fallback keeps
+ordinary infix/negation notation but prints quantifiers as applications instead
+of interpreting their predicates. It does not build recursively owned Views,
+so construction, rendering and dropping the deep tree avoid stack recursion.
+The 2,000-level regression checks the complete output at default stack size.
+This is not a general resource-bound claim for all normalization or kernel APIs.
+
 ## 8. Explicit next extension points
 
 These are separate tasks, not hidden shortcuts in the milestone proofs:
 
 1. **Peano separation axioms**: successor nonzero and injectivity, now
    expressible using `False` and negation.
-2. **Complete bracket abstraction**: add `S` (or explicitly delimit the
-   supported fragment) so Nat-valued duplication such as `λn. n + n = n`
-   elaborates; also add a display layer that turns combinators back into
-   binders.
+2. **General function display** and reusable abstraction tooling.
 3. **Lemma import / theorem library**, so closed lemmas such as
    `zero_plus_zero` are reused instead of re-proved inline.
 4. **Quantified Peano lemmas** (associativity, commutativity, distributivity,

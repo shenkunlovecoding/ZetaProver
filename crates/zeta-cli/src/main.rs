@@ -224,13 +224,14 @@ fn print_rules() {
     }
 
     println!("\nSort discipline (checked at the kernel boundary, no AST tags):");
+    println!("  {:<34}", "False : Prop");
     println!("  {:<34}", "0 : Nat, succ : Nat -> Nat");
     println!("  {:<34}", "+ : Nat -> Nat -> Nat");
     println!("  {:<34}", "natp : Nat -> Prop");
     println!("  {:<34}", "= : A -> A -> Prop");
     println!("  {:<34}", "→ : Prop -> Prop -> Prop");
     println!("  {:<34}", "∀ : (Nat -> Prop) -> Prop");
-    println!("  {:<34} usual combinator signatures", "I, K, B, C, Φ");
+    println!("  {:<34} usual combinator signatures", "I, K, B, C, S, Φ");
     println!("  every other atom is a parameter with one persistent sort");
     println!("  ill-sorted instances (e.g. `natp (natp 0)`) are rejected");
 

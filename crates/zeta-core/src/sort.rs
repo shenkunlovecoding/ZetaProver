@@ -17,11 +17,12 @@
 //! K       : A -> B -> A
 //! B       : (B -> C) -> (A -> B) -> A -> C
 //! C       : (A -> B -> C) -> B -> A -> C
+//! S       : (A -> B -> C) -> (A -> B) -> A -> C
 //! Φ       : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
 //! ```
 //!
 //! The checker is a small first-order unification engine.  Polymorphic
-//! constants (`=`, `I`, `K`, `B`, `C`, `Φ`) are instantiated with fresh type
+//! constants (`=`, `I`, `K`, `B`, `C`, `S`, `Φ`) are instantiated with fresh type
 //! variables at each occurrence.  Any other atom is a *parameter*: it is a
 //! placeholder for one admissible, arbitrary value, so it receives a single
 //! persistent type variable per [`crate::Kernel`] and must be used at one sort

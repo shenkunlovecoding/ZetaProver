@@ -1,5 +1,5 @@
 //! Bracket abstraction: compile `λx. body` into the point-free combinator
-//! vocabulary `I`, `K`, `B`, `C`, `Φ`.
+//! vocabulary `I`, `K`, `B`, `C`, `S`, `Φ`.
 //!
 //! This module is **untrusted elaboration**.  It only builds terms; it never
 //! constructs a [`zeta_core::Thm`].  A bug here can make the elaborator reject
@@ -13,7 +13,7 @@
 //! [x] M           = K M                     if x ∉ M
 //! [x] (M N)       = C ([x] M) N             if x ∈ M, x ∉ N
 //! [x] (M N)       = B M ([x] N)             if x ∉ M, x ∈ N
-//! [x] (M N)       = Φ ([x] M) I ([x] N)     if x ∈ M, x ∈ N
+//! [x] (M N)       = S ([x] M) ([x] N)     if x ∈ M, x ∈ N
 //! [x] (h a1 … an) = Φ (h a1 … a_{n-2}) ([x] a_{n-1}) ([x] a_n)
 //!                                             when h and the earlier
 //!                                             arguments do not mention x
@@ -22,22 +22,8 @@
 //! The last rule is the optimized form that produces the canonical
 //! `Φ(=, (+ 0), I)` for `λn. 0 + n = n` instead of an `Φ`/`B` chain.
 //!
-//! # Limitation: no `S`
-//!
-//! The kernel's `Φ` is specialized to proposition-valued results
-//! (`Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop`).  It is
-//! therefore enough for the predicates used by the prover, but it cannot
-//! duplicate a *natural-number-valued* variable.  For example
-//!
-//! ```text
-//! λn. n + n = n
-//! ```
-//!
-//! needs a function-level duplicator (`S`), which the kernel deliberately does
-//! not have.  The elaborator still produces a term (using `Φ` for the `+ n n`
-//! application), and the kernel's sort gate rejects it when it is used.  Terms
-//! that duplicate only at the proposition level (`λn. n = n`, `λn. p n → p n`)
-//! are supported.
+//! S handles duplication at every simply typed sort. The compact Φ fork is
+//! used only when read-only inference establishes a Nat input and Prop result.
 
 use zeta_core::{AtomId, Kernel, TermId};
 
@@ -91,13 +77,12 @@ fn abstract_term(
         return Ok(kernel.app(consts.comb_k, &[body]));
     };
     let args = args.to_vec();
-    let head_name = kernel.atom_name(head).to_owned();
-    let head_term = kernel.atom(&head_name);
+    let head_term = kernel.atom_term(head);
 
     // Optimized rule for an application whose last two arguments mention the
     // variable, while the head and the earlier arguments do not.  This is what
     // turns `λn. 0 + n = n` into `Φ(=, (+ 0), I)`.
-    if head != var_atom && args.len() >= 2 {
+    if head != var_atom && args.len() >= 2 && kernel.term_is_nat_predicate_body(body, var) {
         let split = args.len() - 2;
         let (prefix_args, last_two) = args.split_at(split);
         let left_has = occurs(kernel, last_two[0], var_atom);
@@ -129,7 +114,7 @@ fn abstract_term(
         (true, true) => {
             let f = abstract_term(kernel, var, var_atom, prefix)?;
             let g = abstract_term(kernel, var, var_atom, last)?;
-            Ok(kernel.app(consts.comb_phi, &[f, consts.comb_i, g]))
+            Ok(kernel.app(consts.comb_s, &[f, g]))
         }
         (true, false) => {
             let f = abstract_term(kernel, var, var_atom, prefix)?;

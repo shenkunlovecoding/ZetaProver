@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.5.0 prototype.
+and what is explicitly **not** claimed by the v0.6.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.5.0 |
+| prototype hole | v0.6.0 |
 |----------------|------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -101,7 +101,7 @@ model, and every rule preserves truth.
 
 The kernel is untyped but *sort-checked*.  `sort.rs` contains a first-order
 unification checker over the signatures above.  Polymorphic constants (`=`,
-`I`, `K`, `B`, `C`, `Φ`) are instantiated with fresh variables per occurrence;
+`I`, `K`, `B`, `C`, `S`, `Φ`) are instantiated with fresh variables per occurrence;
 every other atom is a parameter with one persistent sort per kernel instance.
 A proposition is accepted only if it can be assigned sort `Prop`.
 
@@ -271,20 +271,35 @@ the dependency on assumptions machine-visible.  The script executor applies the
 same closure condition to the final step, so a `.zp` proof cannot report an
 open derivation as a theorem.
 
+### Polymorphic S
+
+`S : (A → B → C) → (A → B) → A → C` denotes the function
+`S f g x = f x (g x)`. The schema `ax_S(f,g,x)` is equality of those values,
+valid in the same simply typed function model as B and C, including Nat,
+Prop and function results. Its constructor calls the existing sort gate and
+rolls back parameter bindings on failure. S is reserved and cannot be an
+eigenparameter. No theorem constructor or hypothesis manipulation is added.
+
 ### Bracket abstraction and predicate macros (untrusted)
 
 `term_text.rs` accepts `λx. body` and `bracket.rs` compiles it to
-`I/K/B/C/Φ`.  This is *term construction only*: it never creates a `Thm`.  The
+`I/K/B/C/S/Φ`.  This is *term construction only*: it never creates a `Thm`.  The
 resulting term still has to pass the kernel's sort gate when it is used in a
 theorem.  Bound variables are renamed with `Kernel::fresh_atom`, which creates
 an **unregistered** atom: `atom(name)` later creates a different `AtomId`, so a
 free atom with the same textual name cannot be captured.  The elaborator also
-rejects a result that still contains the bound atom.
+rejects a result that still contains the bound atom. `Kernel::atom_term`
+recovers the original atom identity when rebuilding an application head, so
+unregistered binders are never replaced by registered same-named free atoms.
 
 η-reduction `B M I = M` is guarded by `Kernel::term_is_function`, a read-only
 sort query that always rolls its bindings back.  Without the guard, an
 ill-typed `λx. 0 x` would silently become the constant `0` and the later sort
 gate would see a different, valid proposition.
+
+The compact Φ optimization uses a read-only body/parameter query: inference
+must establish Prop/Nat respectively, otherwise abstraction uses general S.
+Both query outcomes restore sort bindings; the query constructs no theorem.
 
 `unfold_pred` / `fold_pred` are proof-producing normalizers.  They reduce
 combinator prefixes with the corresponding `ax_*` equations, use `congr` to
@@ -334,15 +349,13 @@ different (or rejected) proof, not an unsound theorem.
   set is part of every `Thm`, and only `close` accepts `Γ = ∅`.
 * **No classical negation elimination.** Negation means `P → False`; no
   double-negation elimination or excluded-middle axiom is introduced.
-* **Bracket abstraction is partial.**  `λx. body` is elaborated to
-  `I/K/B/C/Φ`, but the combinator basis has no `S` and `Φ` only returns `Prop`.
-  Nat-valued duplication such as `λn. n + n = n` is rejected by the sort gate;
-  only proposition-level duplication is supported.  There is no inverse
-  display layer that turns combinators back into binders, and no sections.
+* **Display is an interpretation, not a kernel rule.** General function terms
+  remain structural outside quantifiers. Deep inputs use iterative structural
+  output instead of predicate interpretation; the kernel never consumes it.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.5.0 does not do so.
+  in parallel, but v0.6.0 does not do so.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
   repeated proof steps are not yet factored into lemmas.
 
@@ -352,7 +365,7 @@ different (or rejected) proof, not an unsound theorem.
 cargo tree -p zeta-core          # no dependencies
 grep -rn "unsafe" crates/zeta-core/src
 cargo test -p zeta-core          # kernel rules, sorts and direct proofs
-RUST_MIN_STACK=8388608 cargo test # parser, macros, examples and CLI
+cargo test                       # parser, macros, examples and CLI
 ```
 
 The kernel's logical content is short enough to read in one sitting:
@@ -361,7 +374,7 @@ inference rules (`mp`, `rewrite`, `rewrite_at`, `forall_intro`, `assume`,
 `deduct`, `close`) and the axiom constructors;
 [`sort.rs`](../crates/zeta-core/src/sort.rs) contains the sort gate.
 
-The 2,000-level recursive display test overflows the default test-thread stack
-on the current local toolchain; the full-suite evidence uses an 8 MiB thread
-stack (`RUST_MIN_STACK=8388608`). This is a display resource limitation, not a
-logical validation bypass. Bounded-depth rendering remains follow-up work.
+Deep inputs (depth over 128 or more than 20,000 visited nodes) bypass recursive
+View construction and use iterative structural output. The 2,000-level display
+regression now passes at the default test-thread stack size, including under a
+quantifier. Other kernel/parser/normalizer resource bounds are not claimed.

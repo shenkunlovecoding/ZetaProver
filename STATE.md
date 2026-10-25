@@ -5,25 +5,23 @@ full bracket abstraction, checked lemma imports, and a reusable arithmetic libra
 Acceptance: executable closed proofs, primitive checked traces, synchronized trust
 and language documentation, and committed verified milestones.
 
-Stable anchor: v0.5.0 logical foundation, based on f6e9e78 on main.
-- Reserved False : Prop; ax_false_elim(P) : False → P.
-- Surface (P ¬) elaborates to P → False; bare ¬ is C → False.
-- Contradiction uses mp; negation introduction uses deduct. Both preserve the
-  existing hypothesis discipline. No classical double-negation elimination.
-- Executable examples: not_false.zp (2 steps), double_negation_intro.zp (5 steps).
-- Local validation: RUST_MIN_STACK=8388608 cargo test passed all 129 tests,
-  including the doctest; cargo clippy --all-targets passed. CLI checks run by
-  integration tests include both new examples and JSON hypothesis output.
-- A plain cargo test failed with stack overflow in the existing 2000-level
-  recursive display test. The 8 MiB test-thread stack is an explicit workaround,
-  not evidence of default-stack success. Bounded-depth rendering remains open.
-- README, SPEC, GOAL, design, trust and AGENTS synchronized for v0.5.0.
+Stable anchor: v0.6.0 S abstraction milestone, based on 34419cc on main.
+- Added polymorphic `S` / `ax_S(f,g,x) : S f g x = f x (g x)` with transactional
+  sort checking and reserved-constant freshness protection.
+- Bracket abstraction now uses S for general variable duplication and guarded Φ
+  only when the body is inferred as Prop with a Nat parameter.
+- `Kernel::atom_term` preserves unregistered binder identity in function heads.
+- Added `examples/double_reflexivity.zp`: `∀n. n + n = n + n` in 3 source steps.
+- Deep display checks depth/node budgets iteratively and falls back to iterative
+  structural rendering; 2,000-level term and quantified variant pass default stack.
+- Local validation: `cargo test` passed 138 tests including doctest; `cargo clippy
+  --all-targets` passed. Targeted S trace comparison also passed.
+- README, SPEC, GOAL, design, trust and AGENTS synchronized for v0.6.0.
 
 Validation channel: local only. Reuse the evidence above while executable inputs
-remain unchanged; version metadata/documentation changes do not need repetition.
+remain unchanged; documentation/version changes do not need repetition.
 
-Next continuation: fix display stack usage with a bounded or iterative structural
-renderer, validating the affected deep-term test at default stack size. Then add
-complete Nat-valued bracket abstraction, checked same-kernel lemma imports,
-successor nonzero/injectivity and a reusable arithmetic library. These remain open;
-the overall goal is active and must not be marked complete yet.
+Next continuation: add checked same-kernel lemma imports, then successor nonzero
+and injectivity axioms/lemmas, followed by a reusable Peano arithmetic library.
+Imports must replay/check in the owning kernel; never deserialize Thm. The overall
+goal remains active and must not be marked complete yet.

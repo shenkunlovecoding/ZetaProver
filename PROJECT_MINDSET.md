@@ -1,7 +1,7 @@
 # ZetaProver project model
 
-Last updated: 2026-10-25 03:01 UTC
-Basis: v0.5.0 logical foundation worktree, based on f6e9e78
+Last updated: 2026-10-25 03:15 UTC
+Basis: v0.6.0 S-abstraction worktree, based on 34419cc
 
 ZetaProver is a Rust workspace for machine-generated Hilbert proofs. Proofs are
 flat SSA dependency DAGs; canonical terms are hash-consed postfix application
@@ -26,14 +26,14 @@ prevent cross-instance theorem or term reuse.
 False is a reserved Prop constant; ax_false_elim(P) proves False → P, not False.
 Surface (P ¬) elaborates to P → False; bare ¬ is C → False. Contradiction uses
 mp; negation introduction uses deduct. No classical double-negation elimination
-is assumed. Lambda uses unregistered fresh atoms and compiles to I/K/B/C/Φ;
-Φ is Prop-valued and cannot handle Nat-valued duplication. Macro normalization
-produces primitive proof steps and lifts prefix equations with congr.
+is assumed. Lambda uses unregistered fresh atoms and compiles to I/K/B/C/S/Φ;
+S handles duplication at Nat, Prop and function sorts, while Φ is a guarded
+Nat-to-Prop optimization. Macro normalization produces primitive proof steps and
+lifts prefix equations with congr. Deep display uses iterative structural output
+past depth 128 or 20,000 nodes.
 
-Validation is local for the current batch. RUST_MIN_STACK=8388608 cargo test
-passes 129 tests (including the doctest); cargo clippy --all-targets is clean.
-Plain cargo test hit stack overflow in the existing 2000-level recursive display
-test on the current toolchain. Bounded-depth display is an open follow-up.
+Validation is local for the current batch. cargo test passes 138 tests (including
+the doctest) at the default stack size; cargo clippy --all-targets is clean.
 
 Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an
 automatic commit. See STATE.md for current continuation. Remaining main scope:
