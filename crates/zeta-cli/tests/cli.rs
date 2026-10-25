@@ -148,6 +148,18 @@ fn checks_the_universal_zero_plus_induction() {
 }
 
 #[test]
+fn checks_imported_successor_cancellation() {
+    let output = run(&["check", &example("succ_cancel_imported.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("\"rule\": \"import/ax_succ_injective\""),
+        "{stdout}"
+    );
+    assert!(stdout.contains("\"rule\": \"deduct\""), "{stdout}");
+}
+
+#[test]
 fn checks_successor_separation_example() {
     let output = run(&["check", &example("succ_separation.zp"), "--json"]);
     assert!(output.status.success(), "{output:?}");

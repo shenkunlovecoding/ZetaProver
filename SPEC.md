@@ -330,7 +330,9 @@ second argument.  The left-zero rules used by M3 are derived instances:
 `0 + succ y = succ (0 + y)` is `ax_plus_succ(0, y)` after discharging its two
 `natp` guards.
 
-The exact Rust signatures are authoritative for implementation.
+The exact Rust signatures are authoritative for implementation. The executable
+examples also demonstrate importing a concrete successor-injectivity instance
+and discharging its equality premise.
 
 ## 7. Signature Discipline
 

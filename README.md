@@ -330,7 +330,10 @@ ax_succ_injective(x, y) : (succ x = succ y) → x = y
 ```
 
 The executable [succ_separation.zp](examples/succ_separation.zp) checks both
-schemas while ending in the closed nonzero theorem. These are equality
+schemas while ending in the closed nonzero theorem. The concrete specialization
+[succ_injective_zero_succ.zp](examples/succ_injective_zero_succ.zp) is imported by
+[succ_cancel_imported.zp](examples/succ_cancel_imported.zp), where `mp` and `deduct`
+turn it into a closed cancellation implication. These are equality
 negations, since `succ 0 → False` would be ill-sorted in the fixed calculus.
 
 ### Checked lemma imports

@@ -1,0 +1,6 @@
+# Reuse a checked imported specialization and discharge its premise.
+import inj = "succ_injective_zero_succ.zp"
+h = assume(((0 succ) ((0 succ) succ) =))
+cancel = mp(@h, @inj)
+result = deduct(@cancel, ((0 succ) ((0 succ) succ) =))
+check (((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)

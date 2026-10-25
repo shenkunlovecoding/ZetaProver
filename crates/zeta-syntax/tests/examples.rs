@@ -16,6 +16,8 @@ const ZERO_PLUS_UNIVERSAL_SHORT: &str =
     include_str!("../../../examples/zero_plus_universal_short.zp");
 const IMPORTED_ZERO: &str = include_str!("../../../examples/imported_zero.zp");
 const SUCC_SEPARATION: &str = include_str!("../../../examples/succ_separation.zp");
+const SUCC_INJECTIVE_LEMMA: &str = include_str!("../../../examples/succ_injective_zero_succ.zp");
+const SUCC_CANCEL_IMPORTED: &str = include_str!("../../../examples/succ_cancel_imported.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -686,6 +688,32 @@ r = deduct(@u, (x natp))
     assert_eq!(e.steps[e.steps.len() - 2].hypotheses.len(), 1);
     assert!(e.conclusion.is_closed());
     assert_eq!(k.rpn(e.conclusion.prop()), "((x natp) (x natp) →)");
+}
+
+#[test]
+fn checks_imported_successor_cancellation() {
+    let (kernel, execution) = run(SUCC_CANCEL_IMPORTED);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)"
+    );
+    assert!(execution.steps.iter().any(|s| s.name == "inj::lemma"));
+    assert!(execution
+        .steps
+        .iter()
+        .any(|s| s.rule == "import/ax_succ_injective"));
+    assert!(execution.steps.iter().any(|s| s.rule == "deduct"));
+}
+
+#[test]
+fn checks_concrete_successor_injective_lemma() {
+    let (kernel, execution) = run(SUCC_INJECTIVE_LEMMA);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)"
+    );
 }
 
 #[test]

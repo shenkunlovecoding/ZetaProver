@@ -5,7 +5,7 @@ full bracket abstraction, checked lemma imports, and a reusable arithmetic libra
 Acceptance: executable closed proofs, primitive checked traces, synchronized trust
 and language documentation, and committed verified milestones.
 
-Stable anchor: v0.8.0 successor separation milestone, based on 7f835e1 on main.
+Stable anchor: v0.8.0 imported successor cancellation milestone, based on d79ec48 on main.
 - Added polymorphic `S` / `ax_S(f,g,x) : S f g x = f x (g x)` with transactional
   sort checking and reserved-constant freshness protection.
 - Bracket abstraction now uses S for general variable duplication and guarded Φ
@@ -14,12 +14,13 @@ Stable anchor: v0.8.0 successor separation milestone, based on 7f835e1 on main.
 - Added `examples/double_reflexivity.zp`: `∀n. n + n = n + n` in 3 source steps.
 - Deep display checks depth/node budgets iteratively and falls back to iterative
   structural rendering; 2,000-level term and quantified variant pass default stack.
-- Local validation: `cargo test` passed 142 tests including doctest; `cargo clippy
+- Local validation: `cargo test` passed 146 tests including doctest; `cargo clippy
   --all-targets` passed. Targeted S trace comparison also passed.
 - Added `import NAME = "path.zp"`; imported scripts replay in the same Kernel,
   require closed conclusions, and retain prefixed primitive traces.
 - `examples/imported_zero.zp` reuses `plus_0_0.zp`; nested paths are relative to
   each containing file and capped at 32 levels.
+- Added concrete imported successor cancellation examples using `mp`/`deduct`.
 - Added `ax_succ_ne_zero()` and `ax_succ_injective(x,y)` with executable
   `examples/succ_separation.zp`.
 - README, SPEC, GOAL, design, trust and AGENTS synchronized for v0.7.0.

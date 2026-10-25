@@ -56,7 +56,7 @@ Lean / Gentzen 风格：
   `¬(succ 0 = 0)` 与后继单射；`examples/succ_separation.zp` 可执行检查。
 - v0.7.0：`import NAME = "path.zp"` 在同一 Kernel 中重放并检查外部脚本；
   导入 theorem 必须 closed，trace 以 `NAME::` / `import/` 保留审计信息，嵌套上限 32。
-- 当前验证状态（v0.8.0）：默认栈 `cargo test` 142 passed，0 failed（含 doctest）；
+- 当前验证状态（v0.8.0）：默认栈 `cargo test` 146 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构

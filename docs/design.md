@@ -474,6 +474,11 @@ because only propositions may be implication antecedents. Injectivity requires
 its arguments to infer as Nat; unknown parameters are allowed to unify to Nat,
 while explicitly proposition-sorted arguments are rejected transactionally.
 
+The concrete examples `succ_injective_zero_succ.zp` and
+`succ_cancel_imported.zp` show the current source-level library pattern: export a
+closed specialization, import it in the same Kernel, then compose it with `mp`
+and `deduct`. General parameterized theorem instantiation remains future work.
+
 ## 7.4 Checked lemma imports
 
 The script layer accepts `import NAME = "path.zp"`. This is not a serialized
