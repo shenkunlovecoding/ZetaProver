@@ -151,6 +151,14 @@ fn checks_the_universal_zero_plus_induction() {
 }
 
 #[test]
+fn checks_plus_assoc_zero_component() {
+    let output = run(&["check", &example("plus_assoc_zero.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"rule\": \"ax_eq_trans\""), "{stdout}");
+}
+
+#[test]
 fn checks_compound_left_zero_rewrite_lemma() {
     let output = run(&["check", &example("compound_left_zero_congr.zp"), "--json"]);
     assert!(output.status.success(), "{output:?}");

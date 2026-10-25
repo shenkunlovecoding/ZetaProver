@@ -61,8 +61,8 @@ Lean / Gentzen 风格：
   `¬(succ 0 = 0)` 与后继单射；`examples/succ_separation.zp` 可执行检查。
 - v0.9.0：`ax_natp_plus(x,y)` 提供 `natp x → natp y → natp (x + y)`，为
   结合律/交换律在复合和式上的引理实例化提供 Nat 闭包；`compound_plus_zero.zp`
-已用该闭包完成第一个复合和式闭合引理，并新增 nested-plus rewrite component。
-- 当前验证状态（v0.9.0）：默认栈 `cargo test` 155 passed，0 failed（含 doctest）；
+已用该闭包完成第一个复合和式闭合引理，并新增 nested-plus rewrite component 与 `plus_assoc_zero.zp` base component。
+- 当前验证状态（v0.9.0）：默认栈 `cargo test` 157 passed，0 failed（含 doctest）；
   `cargo clippy --all-targets` clean。
 
 ## 架构
