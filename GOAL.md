@@ -1,5 +1,30 @@
 # ZetaProver Goals
 
+## Checked library-import milestone
+
+v0.13.0 turns `import` from "one theorem per file" into a library mechanism.
+The kernel rules, axioms and sort semantics are unchanged; only two untrusted
+support APIs were added (`Kernel::scoped_atom`, `Kernel::is_constant_name`).
+
+- **Multi-theorem exports.**  A file exports every named step (`@lib::step`,
+  including open `assume` derivations), its `term` definitions (`$lib::term`)
+  and its conclusion (`@lib`).  `examples/library_multi.zp` publishes three
+  items; `examples/library_use.zp` uses all of them.
+- **Private parameters.**  A free atom of an imported file becomes a distinct
+  kernel atom displayed `param@lib` and addressed as `$lib::param`.  Importing a
+  lemma can no longer pin the importer's atoms of the same spelling; two sibling
+  libraries may use `a` at different sorts.  Regression:
+  `imported_parameters_get_a_private_atom_namespace`.
+- **Import-time substitution.**  `import inj = "library_param.zp"
+  (x := 0, y := (0 succ))` elaborates the arguments in the importing scope and
+  replays the file, so a schema file replaces a hand-written specialization.
+  `examples/library_param_use.zp` instantiates the same file twice;
+  `examples/succ_cancel_imported.zp` no longer needs a concrete duplicate.
+- **Per-run replay cache.**  Imports are keyed by canonical path, source digest,
+  source text and substitutions; a diamond import is checked once and its reuse
+  is marked `import/cached/` in the trace.  Nothing is deserialized, so the
+  cache cannot make a theorem appear.
+
 ## Checked point-free helper milestone
 
 v0.12.0 adds three untrusted derived macros and a readable `check` comparison.
@@ -64,7 +89,7 @@ and indexed/parameterized source aliases remain open.
 
 ## Current Objective
 
-**Current version: v0.12.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.13.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -379,7 +404,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.12.0)
+## Status (v0.13.0)
 
 All Definition-of-Done items above are met:
 
@@ -397,7 +422,7 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (202 tests, including the doctest) at default stack size.
+5. `cargo test` passes (228 tests, including the doctest) at default stack size.
    The 2,000-level display test and its quantified variant pass without an
    enlarged-stack workaround. `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /
@@ -407,8 +432,9 @@ All Definition-of-Done items above are met:
    end in `examples/zero_plus_universal_short.zp`.  Regressions cover
    prefix redexes with extra spine arguments (`congr`), type-safe η, and
    same-named free atoms, fresh function heads, nested lambdas and S duplication.
-7. The next extension points (theorem-library organization, a larger arithmetic
-   library, proof compression, parallel checking) are separate roadmap items.
+7. The next extension points (filling the theorem library, a library index and
+   dependency query, proof compression, parallel checking, a cross-run proof
+   certificate) are separate roadmap items.
 
 The milestone status is kept in sync with `SPEC.md`, `README.md`,
 `docs/design.md` and `docs/trust.md`.

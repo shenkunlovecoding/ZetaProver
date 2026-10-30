@@ -31,6 +31,6 @@ pub use rules::{
 };
 pub use script::{
     execute, execute_with_base, parse_script, Call, Check, ExecError, ExecutedStep, Execution,
-    ImportDef, ParseError, Script, Step, TermDef,
+    ImportBinding, ImportDef, ParseError, Script, Step, TermDef,
 };
-pub use term_text::{intern, parse_term, TermExpr, TermParseError};
+pub use term_text::{intern, intern_scoped, parse_term, AtomScope, TermExpr, TermParseError};

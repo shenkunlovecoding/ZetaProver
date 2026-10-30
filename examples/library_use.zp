@@ -1,0 +1,11 @@
+# Import a multi-lemma library and use three different exported items:
+# a closed theorem (`@multi::w`), the file conclusion (`@multi`), and an
+# open derivation whose hypothesis the caller discharges (`@multi::h`).
+import multi = "library_multi.zp"
+# The importer's own `a` is a Prop parameter.  The library's free atoms are
+# private (`name@multi`), so importing it cannot pin this `a` to Nat.
+h_prop = assume(a)
+d_prop = deduct(@h_prop, a)
+step = mp(@multi::w, @multi)
+again = deduct(@multi::h, $multi::zero_natp)
+check ($multi::zero_natp $multi::zero_natp →)

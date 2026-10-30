@@ -384,6 +384,29 @@ fn checks_successor_separation_example() {
 }
 
 #[test]
+fn checks_the_library_import_example() {
+    let output = run(&["check", &example("library_use.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    // Every named step of the imported file is replayed and addressable.
+    for name in ["multi::h", "multi::w", "multi::discharged"] {
+        assert!(
+            stdout.contains(&format!("\"name\": \"{name}\"")),
+            "{stdout}"
+        );
+    }
+    // The imported open derivation keeps its hypothesis in the JSON report.
+    assert!(
+        stdout.contains("\"name\": \"multi::h\", \"rule\": \"import/assume\""),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("\"hypotheses\": [\"(0 natp)\"]"),
+        "{stdout}"
+    );
+}
+
+#[test]
 fn checks_imported_lemma_example() {
     let output = run(&["check", &example("imported_zero.zp"), "--json"]);
     assert!(output.status.success(), "{output:?}");

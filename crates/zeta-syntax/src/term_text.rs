@@ -238,6 +238,88 @@ impl Parser {
     }
 }
 
+/// Resolution of free atom names for one script file.
+///
+/// A top-level script uses [`AtomScope::top`], which defers to the kernel's
+/// global atom table exactly like the surface syntax always did.  An
+/// **imported** file gets a private scope instead: every free atom that is not
+/// a fixed vocabulary constant becomes an unregistered kernel atom displayed as
+/// `name@import`, and an import-time substitution (`import lib = "x.zp"
+/// (a := 0)`) binds a parameter to a caller term instead of creating an atom.
+///
+/// Scoping is what keeps `import` composable: loading a lemma whose parameter
+/// `a` is used at `Nat` can no longer pin the importer's own `a`, in either
+/// direction.  It is untrusted elaboration - the kernel only sees atoms.
+#[derive(Debug, Default, Clone)]
+pub struct AtomScope {
+    /// Import name used to display private parameters; `None` for top level.
+    prefix: Option<String>,
+    /// Substitutions requested by the importing script, by parameter name.
+    subst: HashMap<String, TermId>,
+    /// Names already resolved in this scope (private atoms and substitutions).
+    bound: HashMap<String, TermId>,
+}
+
+impl AtomScope {
+    /// The scope of a top-level script: no renaming, no substitutions.
+    pub fn top() -> Self {
+        Self::default()
+    }
+
+    /// The private scope of `import NAME = ...`.
+    pub fn scoped(prefix: impl Into<String>) -> Self {
+        Self {
+            prefix: Some(prefix.into()),
+            ..Self::default()
+        }
+    }
+
+    /// Binds a parameter name to a caller term (`(name := term)`).
+    pub fn substitute(&mut self, name: &str, term: TermId) {
+        self.subst.insert(name.to_owned(), term);
+    }
+
+    /// Every parameter this scope resolved, private atoms and substitutions
+    /// alike.  Importers re-export these as `$NAME::param`.
+    pub fn bindings(&self) -> &HashMap<String, TermId> {
+        &self.bound
+    }
+
+    /// Substitutions that never matched a free atom of the file.
+    pub fn unused_substitutions(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .subst
+            .keys()
+            .filter(|name| !self.bound.contains_key(*name))
+            .cloned()
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn resolve(&mut self, kernel: &mut Kernel, name: &str) -> TermId {
+        if let Some(term) = self.bound.get(name) {
+            return *term;
+        }
+        if let Some(term) = self.subst.get(name) {
+            let term = *term;
+            self.bound.insert(name.to_owned(), term);
+            return term;
+        }
+        let Some(prefix) = self.prefix.as_deref() else {
+            return kernel.atom(name);
+        };
+        if kernel.is_constant_name(name) {
+            return kernel.atom(name);
+        }
+        // Only parameters are scoped; the display marker keeps two imports of
+        // the same spelling distinguishable in trace output.
+        let term = kernel.scoped_atom(&format!("{name}@{prefix}"));
+        self.bound.insert(name.to_owned(), term);
+        term
+    }
+}
+
 /// Interns a term expression, resolving `$name` references.
 ///
 /// The error is a plain message; the script layer adds line and step context.
@@ -246,8 +328,18 @@ pub fn intern(
     env: &HashMap<String, TermId>,
     expr: &TermExpr,
 ) -> Result<TermId, String> {
+    intern_scoped(kernel, env, &mut AtomScope::top(), expr)
+}
+
+/// Interns a term expression inside an [`AtomScope`].
+pub fn intern_scoped(
+    kernel: &mut Kernel,
+    env: &HashMap<String, TermId>,
+    scope: &mut AtomScope,
+    expr: &TermExpr,
+) -> Result<TermId, String> {
     let mut ctx = InternCtx { scopes: Vec::new() };
-    intern_at(kernel, env, expr, 0, &mut ctx)
+    intern_at(kernel, env, scope, expr, 0, &mut ctx)
 }
 
 /// Mutable state for one term elaboration.
@@ -264,6 +356,7 @@ struct InternCtx {
 fn intern_at(
     kernel: &mut Kernel,
     env: &HashMap<String, TermId>,
+    scope: &mut AtomScope,
     expr: &TermExpr,
     depth: usize,
     ctx: &mut InternCtx,
@@ -273,8 +366,8 @@ fn intern_at(
     }
     match expr {
         TermExpr::Atom(name) => {
-            for scope in ctx.scopes.iter().rev() {
-                if let Some(term) = scope.get(name) {
+            for frame in ctx.scopes.iter().rev() {
+                if let Some(term) = frame.get(name) {
                     return Ok(*term);
                 }
             }
@@ -297,7 +390,9 @@ fn intern_at(
             if name == "↔" {
                 return Ok(kernel.consts().eq);
             }
-            Ok(kernel.atom(name))
+            // Not bound lexically and not surface sugar: this is a constant or
+            // a parameter, resolved by the enclosing import scope.
+            Ok(scope.resolve(kernel, name))
         }
         TermExpr::Ref(name) => env
             .get(name)
@@ -313,8 +408,8 @@ fn intern_at(
             // primitive spelling (no combinator redex to reduce).
             if let TermExpr::Atom(name) = head {
                 if matches!(name.as_str(), "≥" | ">") && args.len() == 2 {
-                    let first = intern_at(kernel, env, &args[0], depth + 1, ctx)?;
-                    let second = intern_at(kernel, env, &args[1], depth + 1, ctx)?;
+                    let first = intern_at(kernel, env, scope, &args[0], depth + 1, ctx)?;
+                    let second = intern_at(kernel, env, scope, &args[1], depth + 1, ctx)?;
                     let c = kernel.consts();
                     let relation = if name == "≥" { c.le } else { c.lt };
                     return Ok(kernel.app(relation, &[second, first]));
@@ -322,9 +417,9 @@ fn intern_at(
             }
             let mut arg_ids = Vec::with_capacity(args.len());
             for arg in args {
-                arg_ids.push(intern_at(kernel, env, arg, depth + 1, ctx)?);
+                arg_ids.push(intern_at(kernel, env, scope, arg, depth + 1, ctx)?);
             }
-            let head = intern_at(kernel, env, head, depth + 1, ctx)?;
+            let head = intern_at(kernel, env, scope, head, depth + 1, ctx)?;
             let c = kernel.consts();
             let negation = kernel.app(c.comb_c, &[c.imp, c.falsity]);
             // Saturated negation elaborates to its implication definition,
@@ -337,10 +432,10 @@ fn intern_at(
         }
         TermExpr::Lambda { param, body } => {
             let fresh = kernel.fresh_atom(param);
-            let mut scope = HashMap::new();
-            scope.insert(param.clone(), fresh);
-            ctx.scopes.push(scope);
-            let body_result = intern_at(kernel, env, body, depth + 1, ctx);
+            let mut binding = HashMap::new();
+            binding.insert(param.clone(), fresh);
+            ctx.scopes.push(binding);
+            let body_result = intern_at(kernel, env, scope, body, depth + 1, ctx);
             ctx.scopes.pop();
             let body_term = body_result?;
             crate::bracket::abstract_over(kernel, fresh, body_term)

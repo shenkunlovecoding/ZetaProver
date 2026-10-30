@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.12.0`（Cargo workspace version）。
+- 版本：`v0.13.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -109,8 +109,26 @@ Lean / Gentzen 风格：
   - `check` 支持可读 `λ` 目标：两边在新鲜参数上归一化后比较；不匹配仍拒绝。
   - 示例：`examples/point_free_helpers.zp`；`left_succ_plus.zp` 已改写为
     `inst` + `generalize` 写法（109 步，原 121 步）。
-- 当前验证状态（v0.12.0）：默认栈 `cargo test` 216 passed，0 failed（含 doctest）；
-  `cargo clippy --all-targets` clean；全部 40 个 examples 检查通过。
+- v0.13.0：库式 import（多定理导出、参数作用域、导入时替换、单次运行缓存）。
+  内核规则、公理与 sort 语义不变；只新增两个 untrusted 支撑 API
+  （`Kernel::scoped_atom`、`Kernel::is_constant_name`）。
+  - 一个文件就是库模块：`@NAME`（终定理）、`@NAME::step`（每个具名步骤，
+    含 open 步骤）、嵌套导入结论、`$NAME::term`（该文件的 `term` 定义）、
+    `$NAME::param`（私有参数）。
+  - 自由参数私有化：导入文件的 `a` 变成 `a@NAME` 的独立 atom，不再把调用者的
+    `a` 钉成 Nat/Prop；两个兄弟库可以用同名不同 sort 的 `a`。
+  - `import NAME = "f.zp" (param := term, ...)`：在调用者作用域 elaborate
+    实参后重放整文件，得到该实例的定理；未匹配任何自由参数的绑定被拒绝，
+    保留常量不可绑定。它取代了 `*_imported.zp` / `*_instantiated.zp`
+    这类手工特化文件（`succ_injective_zero_succ.zp` 已删除，
+    `succ_cancel_imported.zp` 改用 `(x := 0, y := (0 succ))`）。
+  - 单次运行内的 import 缓存：key = canonical path + 内容摘要 + 替换向量；
+    菱形导入只检查一次，命中步骤在 trace 中标记 `import/cached/`。
+    从不序列化 `Thm`，跨进程缓存被明确排除。
+  - 新示例：`library_multi.zp`、`library_use.zp`、`library_param.zp`、
+    `library_param_use.zp`。
+- 当前验证状态（v0.13.0）：默认栈 `cargo test` 228 passed，0 failed（含 doctest）；
+  `cargo clippy --all-targets` clean；全部 43 个 examples 检查通过。
 
 ## 架构
 
@@ -129,7 +147,7 @@ docs/                 trust / design 文档
   `mp`/`congr`/`rewrite`/`rewrite_at`/`forall_intro`、`fresh_atom`、
   `term_is_function`、全部公理构造器。
 - `crates/zeta-core/src/term.rs` — term arena；`fresh_atom` 生成不可按名
-  查找的内部绑定变量。
+  查找的内部绑定变量；`scoped_atom` 生成同名但身份独立的 import 作用域 atom。
 - `crates/zeta-core/src/sort.rs` — 固定签名环境的 sort 重建；失败回滚。
 - `crates/zeta-core/tests/induction.rs` — M3 的内核级参考证明。
 - `crates/zeta-core/tests/arithmetic_closure.rs` — `ax_natp_plus` 的
@@ -237,7 +255,8 @@ cargo run -q -- rules
   其他 parser/kernel/normalizer 的全局资源上限尚未保证；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化，
   这是保守行为；
-- 目前只有 source replay import，还没有索引化 theorem library / 参数化别名；
+- import 仍是 source replay：没有跨进程的证明证书缓存，也没有独立索引文件；
+  被导入文件的最后一步必须 closed（中间 open 步骤可以被调用者 `deduct`）；
 - 算术库已包含 M3、完整三变量加法结合律、`a ≤ a+k`、`b≤a → b+(a-b)=a`、
   `a≤b ↔ ∃k. a+k=b`、`a-a=0`；交换律、分配律、`a-b=0 ↔ a≤b`、
   `(a-b)-c = a-(b+c)`、trichotomy 尚未完成；
@@ -246,9 +265,9 @@ cargo run -q -- rules
 
 建议下一步（按优先级）：
 
-1. theorem library 组织与参数化 lemma 复用；
-2. Peano 引理库：交换律、分配律、`plus_succ` 复用（`ax_natp_plus`
-   提供复合和式的 Nat 闭包）；
+1. Peano 引理库本体（交换律、分配律）——库机制已就绪；
+2. 减法/序剩余目标：`a-b=0 ↔ a≤b`、`(a-b)-c = a-(b+c)`、trichotomy
+   （证明计划见 `docs/design.md`）；
 3. 通用函数项 display 与抽象工具易用性；
 4. proof compression / GVN；
 5. 依赖 DAG 的并行检查；

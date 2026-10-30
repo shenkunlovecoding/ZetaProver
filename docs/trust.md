@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.12.0 prototype.
+and what is explicitly **not** claimed by the v0.13.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.12.0 |
+| prototype hole | v0.13.0 |
 |----------------|---------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -434,11 +434,39 @@ checks run before `make_with`, so a failed attempt cannot return a theorem.
 executor parses the referenced source and invokes the same primitive executor
 with the same `Kernel`; therefore sort checks, kernel ownership, hypothesis
 union and final closure are replayed. Only a closed imported `Thm` is inserted
-into the caller's theorem environment. Imported trace entries are retained with
-an `import/` prefix, so omission or substitution cannot hide a proof step from
-JSON/verbose audit output. Relative nested paths and a 32-level cap are parser /
-executor resource policy, not logical assumptions. No `Thm` fields cross a file
-boundary.
+as `@NAME`; every other export (`@NAME::step`, `$NAME::term`, `$NAME::param`) is
+a value the file itself produced, never a fabricated one. Imported trace entries
+are retained with an `import/` prefix, so omission or substitution cannot hide a
+proof step from JSON/verbose audit output. Relative nested paths and a 32-level
+cap are parser / executor resource policy, not logical assumptions. No `Thm`
+fields cross a file boundary.
+
+Three elaborator features surround that replay, and none of them adds a kernel
+rule:
+
+* **Namespaced exports.** `@NAME::step` is a lookup in the executor's theorem
+  environment. An open step keeps its hypothesis set, so a caller can only use
+  it through ordinary `deduct`; the kernel still enforces closure at the end of
+  the importing script.
+* **Private parameters.** A free atom of an imported file is interned through
+  `Kernel::scoped_atom`, which creates an **unregistered** atom with a distinct
+  `AtomId` (displayed `param@NAME`). It is an ordinary parameter as far as the
+  sort gate is concerned: it gets its own persistent sort variable, exactly like
+  any other unbound atom. The change removes a composition hazard, not a proof
+  obligation - previously the shared parameter table let loading a lemma
+  constrain the sorts the caller could use for the same spelling, so the
+  well-sortedness of a script depended on import order.
+* **Import-time substitution.** `(param := term)` replays the file with the
+  caller's term in place of the parameter. Every rule is re-run, so the instance
+  is checked from the axioms; this is schematic instantiation of an already
+  checked derivation, not a new inference step. A binding that matches no free
+  parameter is rejected, and reserved constants cannot be bound.
+
+The per-run import cache stores `Thm` values that this kernel produced earlier in
+the same run, keyed by canonical path, source digest, source text and the
+substitution vector. It never deserializes a theorem and never skips a rule for
+an instance it has not already checked, so a cache hit cannot introduce an
+unchecked derivation. Cache hits stay visible as `import/cached/` trace entries.
 
 ### Polymorphic S
 
@@ -548,9 +576,11 @@ kernel has already checked the theorem that is reported.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.12.0 does not do so.
+  in parallel, but v0.13.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
-  available to the checker and imports run sequentially in one kernel.
+  available to the checker, imports run sequentially in one kernel, and the
+  replay cache is per process.  A cross-run cache would need a proof
+  certificate format with its own trusted checker.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
   repeated proof steps are not yet factored into lemmas.
 

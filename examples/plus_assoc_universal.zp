@@ -1,6 +1,6 @@
 # Addition associativity, generalized over all three natural arguments.
 # Every imported proof is replayed in this kernel.
-import assoc_c = "plus_assoc_induct_c.zp"
+import assoc_c = "plus_assoc_induct_c.zp" (a := a, b := b)
 term by_b = λb. ((b natp) ((λc. ((c natp) (((a b +) c +) (a (b c +) +) =) →)) ∀) →)
 term by_a = λa. ((a natp) ((λb. ((b natp) ((λc. ((c natp) (((a b +) c +) (a (b c +) +) =) →)) ∀) →)) ∀) →)
 a_nat = assume((a natp))

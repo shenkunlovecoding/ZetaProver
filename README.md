@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.12.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.13.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -25,6 +25,13 @@ before the kernel sees it.
 > `generalize(x, @thm)` and `normalize(@thm)`, and makes `check` compare a
 > readable `λ` target with the folded predicate by normalizing both sides at a
 > fresh parameter.  No kernel rule or axiom changes.
+>
+> v0.13.0 turns `import` into a library mechanism: a file exports every named
+> step (`@lib::step`), its `term` definitions (`$lib::term`) and its
+> conclusion (`@lib`); free parameters become private atoms so loading a lemma
+> can no longer pin the importer's sort table; `(param := term)` instantiates a
+> parameterized file at import time; and a diamond import is checked once per
+> run.  Kernel rules and axioms are unchanged.
 >
 > v0.11.0 adds truncated subtraction (`-` with `a - 0 = a`, `0 - b = 0`,
 > `succ a - succ b = a - b`), disjunction (`∨` with intro/elim), function
@@ -358,11 +365,13 @@ ax_succ_injective(x, y) : (succ x = succ y) → x = y
 ```
 
 The executable [succ_separation.zp](examples/succ_separation.zp) checks both
-schemas while ending in the closed nonzero theorem. The concrete specialization
-[succ_injective_zero_succ.zp](examples/succ_injective_zero_succ.zp) is imported by
-[succ_cancel_imported.zp](examples/succ_cancel_imported.zp), where `mp` and `deduct`
-turn it into a closed cancellation implication. These are equality
-negations, since `succ 0 → False` would be ill-sorted in the fixed calculus.
+schemas while ending in the closed nonzero theorem.
+[library_param.zp](examples/library_param.zp) exports injectivity as a *schema*
+with free parameters `x` and `y`; [succ_cancel_imported.zp](examples/succ_cancel_imported.zp)
+instantiates it with `import inj = "library_param.zp" (x := 0, y := (0 succ))`
+and turns it into a closed cancellation implication with `mp` and `deduct`.
+These are equality negations, since `succ 0 → False` would be ill-sorted in the
+fixed calculus.
 
 ### Nat closure for addition
 
@@ -372,7 +381,7 @@ schema. It keeps compound sums such as `a + b` inside the Nat fragment, so
 library grows. The kernel-level shape is pinned by
 [`tests/arithmetic_closure.rs`](crates/zeta-core/tests/arithmetic_closure.rs).
 
-### Checked lemma imports
+### Checked library imports
 
 A proof can replay another `.zp` file in the same kernel with:
 
@@ -384,12 +393,53 @@ result = mp(@zero, @sym)
 
 Imports are untrusted file orchestration only: the imported script is parsed and
 executed again, every primitive step is checked, its final derivation must be
-closed, and only that checked `Thm` is bound in the importing script. Nested
-imports resolve relative to their containing file and are bounded to 32 levels.
-The imported primitive trace is included in `--verbose` and `--json` output;
+closed, and no `Thm` field crosses a file boundary. Nested imports resolve
+relative to their containing file and are bounded to 32 levels. The imported
+primitive trace is included in `--verbose` and `--json` output;
 `examples/imported_zero.zp` shows the replayed `ax_S` / `ax_I` / `ax_Phi`
 expansion, and `λn. n + n` elaborates to `S + I` while the compact M3 terms keep
 their existing 47-step trace.
+
+One file is a library module, so a single import exposes all of its content:
+
+| reference | meaning |
+|-----------|---------|
+| `@lib` | the file's final (closed) theorem |
+| `@lib::step` | every named step, including open `assume` derivations |
+| `@lib::nested` | a nested import's conclusion, recursively qualified |
+| `$lib::term` | every `term` definition of the file |
+| `$lib::param` | the file's private parameter atom |
+
+[library_multi.zp](examples/library_multi.zp) publishes a closed theorem, a term
+definition and an open derivation in three steps;
+[library_use.zp](examples/library_use.zp) uses all of them and discharges the
+open one with `deduct`.
+
+Parameters are private to the import.  A free atom of an imported file is not
+the caller's atom of the same spelling: it is interned as a distinct atom,
+displayed `param@lib` and addressed as `$lib::param`.  Before v0.13.0 the shared
+parameter table meant that loading a lemma which used `a` at `Nat` pinned the
+caller's `a`, so a later `a` at `Prop` was rejected - and the other way round.
+The regression is covered by `imported_parameters_get_a_private_atom_namespace`.
+
+`(param := term)` instantiates a schema at import time:
+
+```text
+import inj = "library_param.zp" (x := 0, y := (0 succ))
+```
+
+The binding is elaborated in the importing scope and the whole file is replayed,
+so the instance is re-checked from the axioms; a binding that matches no free
+parameter (or names a reserved constant) is rejected.
+[library_param_use.zp](examples/library_param_use.zp) imports the same file
+twice with different substitutions and gets two independent theorems.
+
+Within one run an import is checked at most once: the cache key is the canonical
+path, the source digest and text, and the substitution vector.  Reused steps
+stay in the trace with an `import/cached/` rule prefix, so audit output is still
+complete.  The cache never serializes a theorem and never skips a rule for an
+instance it has not already checked; it is per process, because a cross-run
+cache would be a proof-certificate format rather than an import optimization.
 
 The `exfalso(@false, P)` macro packages False elimination, while
 `deduct_mp(@premise, @implication, H)` packages the common
@@ -567,45 +617,50 @@ left-to-right walk used by `rewrite` and the explicit argument path used by
 ```text
 script      := (line)*
 line        := 'term' IDENT '=' term
-             | 'import' IDENT '=' STRING
+             | 'import' IDENT '=' STRING ['(' IDENT ':=' term
+                                         (',' IDENT ':=' term)* ')']
              | 'check' term
              | IDENT '=' call
              | '#' comment
              | <blank>
 
-call        := 'mp' '(' '@' IDENT ',' '@' IDENT ')'
-             | 'congr' '(' '@' IDENT ',' term ')'
-             | 'rewrite' '(' '@' IDENT ',' '@' IDENT ')'
-             | 'rewrite_at' '(' '@' IDENT ',' '@' IDENT ',' path ')'
-             | 'forall_intro' '(' term ',' term ',' '@' IDENT ')'
+call        := 'mp' '(' '@' NAME ',' '@' NAME ')'
+             | 'congr' '(' '@' NAME ',' term ')'
+             | 'rewrite' '(' '@' NAME ',' '@' NAME ')'
+             | 'rewrite_at' '(' '@' NAME ',' '@' NAME ',' path ')'
+             | 'forall_intro' '(' term ',' term ',' '@' NAME ')'
              | 'assume' '(' term ')'
-             | 'deduct' '(' '@' IDENT ',' term ')'
+             | 'deduct' '(' '@' NAME ',' term ')'
              | macro
              | AXIOM [ '(' [term (',' term)*] ')' ]
 
-macro       := 'instantiate_mp' '(' '@' IDENT ',' term ',' term ')'
-             | 'unfold_phi' '(' '@' IDENT ',' term ',' term ',' term ',' term ')'
-             | 'unfold_i' '(' '@' IDENT ',' term ')'
-             | 'exfalso' '(' '@' IDENT ',' term ')'
-             | 'deduct_mp' '(' '@' IDENT ',' '@' IDENT ',' term ')'
-             | 'rewrite_then_mp' '(' '@' IDENT ',' '@' IDENT ',' '@' IDENT ')'
-             | 'nat_ind' '(' term ',' '@' IDENT ',' '@' IDENT ')'
-             | 'unfold_pred' '(' '@' IDENT ',' term ',' term ')'
-             | 'fold_pred' '(' '@' IDENT ',' term ',' term ')'
-             | 'inst' '(' '@' IDENT ',' term ')'
-             | 'generalize' '(' term ',' '@' IDENT ')'
-             | 'normalize' '(' '@' IDENT ')'
+macro       := 'instantiate_mp' '(' '@' NAME ',' term ',' term ')'
+             | 'unfold_phi' '(' '@' NAME ',' term ',' term ',' term ',' term ')'
+             | 'unfold_i' '(' '@' NAME ',' term ')'
+             | 'exfalso' '(' '@' NAME ',' term ')'
+             | 'deduct_mp' '(' '@' NAME ',' '@' NAME ',' term ')'
+             | 'rewrite_then_mp' '(' '@' NAME ',' '@' NAME ',' '@' NAME ')'
+             | 'nat_ind' '(' term ',' '@' NAME ',' '@' NAME ')'
+             | 'unfold_pred' '(' '@' NAME ',' term ',' term ')'
+             | 'fold_pred' '(' '@' NAME ',' term ',' term ')'
+             | 'inst' '(' '@' NAME ',' term ')'
+             | 'generalize' '(' term ',' '@' NAME ')'
+             | 'normalize' '(' '@' NAME ')'
 
 term        := ATOM
-             | '$' IDENT
+             | '$' NAME
              | '(' term+ ')'
              | ('λ' | '\\') IDENT '.' term
+NAME        := IDENT ('::' IDENT)*
 path        := '(' INT* ')'
 STRING      := '"' [^"]* '"'
 ```
 
 * `(t1 ... tn)` applies the last element to the preceding ones.
 * `$name` refers to a `term` definition; `@name` refers to a proof step.
+* `NAME` may be qualified: `@lib::lemma` and `$lib::P` address items exported by
+  `import lib = "..."`.  The `param@lib` spelling in display output is a private
+  atom and is not accepted in source; write `$lib::param` instead.
 * `λx. body` is bracket-abstracted to `I/K/B/C/S/Φ`; the body is written in the
   same RPN syntax, e.g. `λn. ((0 n +) n =)` is `λn. 0 + n = n`.
 * `unfold_pred(@thm, p, x)` replaces `p x` by its combinator normal form;
@@ -722,7 +777,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.12.0 checker replays them sequentially.
+   possible, but the v0.13.0 checker replays them sequentially.
 
 ---
 
@@ -799,7 +854,7 @@ equations `a - 0 = a`, `0 - b = 0`, `succ a - succ b = a - b` plus
 
 - `succ a + b = succ (a + b)` (`left_succ_plus.zp`);
 - `a ≤ a + k` (`le_self_plus.zp`);
-- `b ≤ a → b + (a - b) = a` (`sub_add.zp`, 574 steps);
+- `b ≤ a → b + (a - b) = a` (`sub_add.zp`, 562 steps);
 - `a ≤ b = ∃k. a + k = b` (`le_exists_add.zp`, using `sub_add` and `ex_elim`);
 - `a + k = b → a ≤ b` (`plus_eq_le.zp`, a corollary of the characterization);
 - `a - a = 0` (`sub_self.zp`).
@@ -817,12 +872,13 @@ case-split infrastructure.
 
 ### Current expressive limits
 
-The v0.12.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.13.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, eliminate existentials through a fresh parameter,
 discharge explicit hypotheses, run genuine induction proofs, elaborate
 `λx. body` into point-free combinators, use primitive order relations, and
-replay checked lemmas from other scripts.  It cannot yet:
+replay checked library files with namespaced exports, private parameters and
+import-time substitution.  It cannot yet:
 
 * **eliminate double negation classically** — `¬P` is `P → False`, and no
   excluded-middle or double-negation-elimination axiom is supplied;
@@ -834,7 +890,9 @@ replay checked lemmas from other scripts.  It cannot yet:
 * **provide a large arithmetic library** — universal addition associativity and
   the subtraction lemmas above are checked; commutativity, distributivity,
   `a - b = 0 ↔ a ≤ b`, `(a-b)-c = a-(b+c)` and trichotomy remain future work;
-* **compress repeated sub-derivations** — GVN/lemma extraction is planned.
+* **compress repeated sub-derivations** — GVN/lemma extraction is planned;
+* **cache a library across runs** — imports replay per process; a persistent
+  cache would require a proof-certificate format with its own checker.
 
 ---
 
@@ -845,7 +903,7 @@ crates/zeta-core/      trusted kernel (term arena, sort gate, Thm, rules, axioms
 crates/zeta-syntax/    untrusted parsing, display, bracket abstraction, macros, executor
   src/bracket.rs       λx. body  →  I/K/B/C/S/Φ
 crates/zeta-cli/       untrusted `zetaprover` binary
-examples/              checked proof scripts (M0-M3, tooling, imports, separation, exists, iff, order)
+examples/              checked proof scripts (M0-M3, tooling, library imports, separation, exists, iff, order)
 docs/trust.md          trust model, soundness argument, limitations
 docs/design.md         parameters, generalization, deduction and the M3 induction
 SPEC.md                the design spec
@@ -860,9 +918,11 @@ notes.md               design notes
 
 Near term:
 
-1. Indexed theorem-library organization and parameterized aliases.
-2. More Peano arithmetic: commutativity, distributivity and a
-   reusable induction lemma library on top of `ax_natp_plus`.
+1. Fill the theorem library: commutativity, distributivity and a reusable
+   induction lemma library on top of `ax_natp_plus` (the import mechanism -
+   multi-theorem files, namespaced exports, substitutions and the per-run cache -
+   is in place).
+2. A library index file and dependency query on top of the per-run cache.
 3. Order and existential library: addition monotonicity, trichotomy, and the
    `x ≤ y ↔ ∃k. x + k = y` characterization.
 4. Proof compression by factoring repeated sub-derivations (GVN).

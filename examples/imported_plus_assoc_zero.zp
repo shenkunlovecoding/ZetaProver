@@ -1,5 +1,5 @@
 # Reuse the checked associativity base component from the arithmetic library.
-import assoc0 = "plus_assoc_zero.zp"
+import assoc0 = "plus_assoc_zero.zp" (a := a, b := b)
 a = assume((a natp))
 b = assume((b natp))
 with_a = mp(@a, @assoc0)

@@ -1,8 +1,11 @@
 # ZetaProver checked proof sources
 
 These scripts are checked proof sources, not trusted shortcuts. `import` replays
-all source steps in the caller's kernel and preserves `NAME::` / `import/`
-trace labels.
+all source steps in the caller's kernel and preserves `NAME::` / `import/` trace
+labels.  A file is a library module: `@lib` is its conclusion, `@lib::step`
+every named step, `$lib::term` every term definition, and `$lib::param` a
+private parameter atom.  `(param := term)` instantiates a schema at import time,
+and a repeated import within one run is reused with `import/cached/` labels.
 
 ## Addition associativity components
 
@@ -12,8 +15,11 @@ trace labels.
   hypothesis:
   `IH → natp(a) → natp(b) → natp(c) →
   (a + b) + succ(c) = a + (b + succ(c))`.
-- `imported_plus_assoc_zero.zp` — replay and compose the base component.
-- `imported_plus_assoc_succ.zp` — replay and compose the successor component.
+- `imported_plus_assoc_zero.zp` — replay and compose the base component,
+  imported with `(a := a, b := b)` so the component shares this file's
+  parameters.
+- `imported_plus_assoc_succ.zp` — same for the successor component, with
+  `(a := a, b := b, c := c)`.
 - `plus_assoc_components.zp` — unified entrypoint importing both components and
   composing the successor case.
 
@@ -21,7 +27,8 @@ The complete proof is now available:
 
 - `plus_assoc_induct_c.zp` — 111-step induction wrapper with explicit Nat
   conditions on a,b and a universal conclusion over c.
-- `plus_assoc_universal.zp` — 161-step closed universal theorem over a,b,c.
+- `plus_assoc_universal.zp` — 161-step closed universal theorem over a,b,c
+  (imports the induction wrapper at `(a := a, b := b)`).
 - `plus_assoc_instantiated.zp` — 221-step import and specialization at the
   compound argument a=0+0, with b=c=0.
 
@@ -57,9 +64,9 @@ No `≥`, `>` or `↔` kernel constant is introduced.
 - `nat_cases.zp` — `∀b. natp b → (b = 0 ∨ ∃k. b = succ k)` (98 steps).
 - `sub_self.zp` — `∀a. natp a → a - a = 0` (87 steps).
 - `sub_add.zp` — `∀a b. natp a → natp b → (b ≤ a → b + (a - b) = a)`
-  (574 steps; imports the three helper lemmas).
+  (562 steps; imports the three helper lemmas).
 - `le_exists_add.zp` — `∀a b. natp a → natp b → ((a ≤ b) = ∃k. a + k = b)`
-  (779 steps including imports).
+  (767 steps including imports).
 - `plus_eq_le.zp` — `a + k = b → a ≤ b`, the backward half packaged as a
   direct implication.
 - `order_more.zp` — addition monotonicity/cancellation axiom instances.
@@ -73,5 +80,18 @@ targets; the proof plans are in `docs/design.md`.
   induction references.
 - `compound_plus_zero.zp` and `compound_left_zero_congr.zp` demonstrate Nat
   closure and nested-term rewriting.
-- `succ_separation.zp`, `succ_injective_zero_succ.zp`, and
-  `succ_cancel_imported.zp` cover successor separation and imported cancellation.
+- `succ_separation.zp` covers successor separation; `succ_cancel_imported.zp`
+  instantiates `library_param.zp` at `(x := 0, y := (0 succ))` and discharges
+  the resulting equality premise.
+
+## Library imports
+
+- `library_multi.zp` — a three-item library: a closed `natp(0)` theorem, a
+  `term` definition and an open `assume` derivation.
+- `library_use.zp` — imports it and uses `@multi::w`, `@multi`,
+  `@multi::h` (discharged with `deduct`) and `$multi::zero_natp`.
+- `library_param.zp` — successor injectivity as a schema with free parameters
+  `x` and `y`.
+- `library_param_use.zp` — imports that schema twice, at
+  `(x := 0, y := (0 succ))` and `(x := a, y := b)`, getting two independent
+  theorems.

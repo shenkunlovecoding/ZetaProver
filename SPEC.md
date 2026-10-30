@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.12.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.13.0 (implemented)**.
 
-Milestone status at v0.12.0:
+Milestone status at v0.13.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -23,10 +23,10 @@ Milestone status at v0.12.0:
 | addition monotonicity / cancellation | implemented | `examples/order_more.zp` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
 | Peano successor separation | implemented | `examples/succ_separation.zp` |
-| checked same-kernel imports | implemented (source replay) | `examples/imported_zero.zp`, `examples/succ_cancel_imported.zp` |
+| checked library imports | implemented (multi-theorem exports, scoped parameters, import-time substitution, per-run replay cache) | `examples/library_use.zp`, `examples/library_param_use.zp` |
 | `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
-The v0.12.0 implementation covers the trusted core, the sort gate, universal
+The v0.13.0 implementation covers the trusted core, the sort gate, universal
 generalization and existential elimination, Hilbert deduction, all three M
 milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
 macros, primitive falsity and defined negation, Peano successor separation,
@@ -243,12 +243,41 @@ The current script language supports:
 
 ```text
 import NAME = "relative/path.zp"
+import NAME = "relative/path.zp" (param := term, ...)
 ```
 
 An import replays the referenced script in the same kernel, requires a closed
-final derivation, binds its theorem under `@NAME`, and prefixes its primitive
-trace as `NAME::...`. Paths are resolved relative to the importing file; nested
-imports are capped at 32 levels.
+final derivation, and prefixes its primitive trace as `NAME::...`.  A file is a
+library module, so one import exposes all of its named content:
+
+| reference | meaning |
+|-----------|---------|
+| `@NAME` | the file's final (closed) theorem |
+| `@NAME::step` | every named step of the file, including open derivations |
+| `@NAME::nested` | a nested import's conclusion, recursively qualified |
+| `$NAME::term` | every `term` definition of the file |
+| `$NAME::param` | the file's parameter atom, see below |
+
+A free atom of an imported file is *private to that import*: it is interned as a
+distinct kernel atom displayed as `param@NAME`, so importing a lemma cannot pin
+the importer's atoms of the same spelling.  The caller's addressable spelling is
+`$NAME::param`; the `@` form is display only.  A `(param := term)` binding
+elaborates `term` in the importing scope and replays the file with that
+substitution, which is how a schema file is instantiated without a
+hand-written specialization file.  A binding that matches no free parameter, or
+that names a reserved constant, is rejected.
+
+Within one run, an import is checked at most once: the cache key is the
+canonical path, the source digest, the source text and the substitution vector.
+Reused steps are still listed in the trace, with an `import/cached/` rule
+prefix.  The cache is per process - imports are source replay, never a
+serialized theorem - and the imported file's final derivation must still be
+closed even though its intermediate open steps are exported.
+
+Paths are resolved relative to the importing file; nested imports are capped at
+32 levels.  `import` declarations execute before the steps of their file
+regardless of line order, and `term` definitions are elaborated before the
+imports.
 
 
 ```text
@@ -399,8 +428,9 @@ congruence/reflection, the strict/weak bridge `x < y ↔ succ x ≤ y`, and
 `(b a ≤)` and `(a b >)` to `(b a <)`; neither is a kernel constant.
 
 The exact Rust signatures are authoritative for implementation. The executable
-examples also demonstrate importing a concrete successor-injectivity instance
-and discharging its equality premise.
+examples also instantiate a parameterized successor-injectivity schema at import
+time (`examples/library_param_use.zp`, `examples/succ_cancel_imported.zp`) and
+discharge its equality premise.
 
 ## 7. Signature Discipline
 
@@ -473,7 +503,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.12.0; the texts below state the results
+All three milestones are checked; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`
@@ -620,7 +650,8 @@ The current kernel does claim:
 - untrusted λ elaboration / bracket abstraction and the `unfold_pred` /
   `fold_pred` normalizer macros (§4.1, §10);
 - the `natp` addition closure and Peano successor separation schemas (§6);
-- checked same-kernel source imports (§5);
+- checked library imports: multi-theorem exports, private parameter scopes,
+  import-time substitution and the per-run replay cache (§5);
 - `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros that expand
   to primitive calls (§10).
 
@@ -632,7 +663,9 @@ It does not claim:
   `x ≤ y ↔ ∃k. x + k = y` are checked; trichotomy and `a-b=0 ↔ a≤b` are not);
 - classical double-negation elimination or excluded middle;
 - decidability or completeness;
-- import/export compatibility with Lean, Coq, Isabelle or Metamath.
+- import/export compatibility with Lean, Coq, Isabelle or Metamath;
+- a cross-run theorem cache or a portable proof-object format (imports are
+  replayed source, cached only within one process).
 
 These are tracked limitations, not hidden behavior.  The detailed trust
 argument is in `docs/trust.md`.

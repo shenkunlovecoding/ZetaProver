@@ -1,5 +1,5 @@
 # Reuse the checked associativity successor component from the library.
-import assocs = "plus_assoc_succ.zp"
+import assocs = "plus_assoc_succ.zp" (a := a, b := b, c := c)
 a = assume((a natp))
 b = assume((b natp))
 c = assume((c natp))

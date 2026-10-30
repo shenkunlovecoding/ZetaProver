@@ -1,6 +1,6 @@
 # Unified arithmetic-library entrypoint for associativity components.
-import base = "plus_assoc_zero.zp"
-import succ = "plus_assoc_succ.zp"
+import base = "plus_assoc_zero.zp" (a := a, b := b)
+import succ = "plus_assoc_succ.zp" (a := a, b := b, c := c)
 a = assume((a natp))
 b = assume((b natp))
 c = assume((c natp))

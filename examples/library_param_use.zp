@@ -1,0 +1,8 @@
+# Instantiate the same parameterized lemma twice in one file.
+# Each import is re-checked with its own substitution, so the two instances are
+# independent theorems (no shared free atoms).
+import inst0 = "library_param.zp" (x := 0, y := (0 succ))
+import inst1 = "library_param.zp" (x := a, y := b)
+h = assume(((a succ) (b succ) =))
+result = deduct_mp(@h, @inst1, ((a succ) (b succ) =))
+check (((a succ) (b succ) =) (a b =) →)

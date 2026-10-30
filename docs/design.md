@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.12.0**:
+Status at **v0.13.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -22,7 +22,7 @@ Status at **v0.12.0**:
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
 | `≥` / `>` / `↔` surface sugar | implemented (untrusted, zero kernel cost) | `crates/zeta-syntax/src/term_text.rs` |
-| checked lemma imports | implemented (source replay) | `import NAME = "path.zp"` in `crates/zeta-syntax/src/script.rs` |
+| checked lemma imports | implemented (source replay, namespaced exports, parameter scoping, import-time substitution, per-run cache) | `import NAME = "path.zp" [(p := t, ...)]` in `crates/zeta-syntax/src/script.rs` |
 | λ surface syntax / bracket abstraction | implemented (untrusted, general S basis) | `crates/zeta-syntax/src/bracket.rs` |
 | predicate unfold/fold macros | implemented as proof-producing normalizers | `unfold_pred`, `fold_pred` in `crates/zeta-syntax/src/macros.rs` |
 | derived-rule macros | implemented, including `nat_ind`, `exfalso`, `deduct_mp`, `iff_intro`, `weaken` | `crates/zeta-syntax/src/macros.rs` |
@@ -503,11 +503,12 @@ because only propositions may be implication antecedents. Injectivity requires
 its arguments to infer as Nat; unknown parameters are allowed to unify to Nat,
 while explicitly proposition-sorted arguments are rejected transactionally.
 
-The concrete examples `succ_injective_zero_succ.zp` and
-`succ_cancel_imported.zp` show the current source-level library pattern: export a
-closed specialization, import it in the same Kernel, then compose it with `mp`
-and `deduct`. Quantified theorems can be reused through `instantiate_mp` and `unfold_pred`;
-parameterized source aliases remain future work.
+The examples `library_param.zp` and `succ_cancel_imported.zp` show the
+source-level library pattern: export a closed schema with free parameters,
+instantiate it at import time with `(x := 0, y := (0 succ))`, then compose it
+with `mp` and `deduct`. Quantified theorems can also be reused through
+`instantiate_mp` and `unfold_pred`; §7.5 documents the export, scoping and cache
+rules.
 
 ### False elimination macro
 
@@ -545,17 +546,72 @@ the corresponding kernel theorem's hypothesis set.
 
 ## 7.5 Checked lemma imports
 
-The script layer accepts `import NAME = "path.zp"`. This is not a serialized
-`Thm` interchange format: the untrusted executor reads and parses the file,
-then replays every declaration and primitive rule against the caller's existing
-`Kernel`. The imported script's final derivation must be closed. Its `Thm` is
-then the sole value bound to `@NAME`; imported steps are copied into the parent
-trace with `NAME::` names and `import/` rule prefixes for auditability.
+The script layer accepts
+
+```text
+import NAME = "path.zp"
+import NAME = "path.zp" (param := term, ...)
+```
+
+This is not a serialized `Thm` interchange format: the untrusted executor reads
+and parses the file, then replays every declaration and primitive rule against
+the caller's existing `Kernel`. The imported script's final derivation must be
+closed, and no `Thm` field ever crosses a file boundary.
+
+**One file is a library module.**  A single import exports all of its named
+content, so lemmas no longer need one file each:
+
+| reference | meaning |
+|-----------|---------|
+| `@NAME` | the file's final (closed) theorem |
+| `@NAME::step` | every named step, including open `assume` derivations |
+| `@NAME::nested` | a nested import's conclusion, recursively qualified |
+| `$NAME::term` | every `term` definition of the file |
+| `$NAME::param` | the private parameter atom described below |
+
+Open imported steps keep their hypothesis set, so the caller can discharge them
+with `deduct`; the closure gate applies only to the file's last derivation.
+
+**Parameters are private to the import.**  A free atom of an imported file is
+not the caller's atom of the same spelling: each import gets a private atom
+namespace, displayed as `param@NAME`, and the caller spells it as
+`$NAME::param`.  This is what makes composition order-independent.  Before
+v0.13.0 the kernel's persistent parameter sort made loading a lemma depend on
+which names the caller had already used: importing a file that used `a` at `Nat`
+pinned the caller's `a`, so a later `a` at `Prop` was rejected (and conversely).
+Two sibling libraries may now reuse a spelling at different sorts.
+
+**Substitutions instantiate the schema.**
+
+```text
+import inj = "library_param.zp" (x := 0, y := (0 succ))
+```
+
+elaborates `0` and `0 succ` in the importing scope and replays the file with
+`x`, `y` bound to them, so every exported theorem of that import mentions the
+caller's terms.  A binding that matches no free parameter is rejected ("not a
+free parameter"), and reserved constants cannot be bound.  Substitution adds no
+kernel power: the whole file is still replayed rule by rule, so every instance
+is re-checked from the axioms.  This replaces hand-written specialization
+files; `examples/succ_cancel_imported.zp` now instantiates
+`examples/library_param.zp` instead of importing a concrete duplicate.
+
+**One replay per run.**  Imports are cached by canonical path, source digest and
+the substitution vector (the source text is compared too, so a digest collision
+can only cost a replay).  A second import of the same instance in one run reuses
+the `Thm` values that this very kernel already produced; its trace entries carry
+an `import/cached/` rule prefix, so `--verbose` / `--json` still contain the
+full derivation.  Nothing is deserialized and no rule is skipped, so the cache
+cannot make a theorem appear.  The cache is per process by design: a cross-run
+cache would have to trust serialized proof state, which would be a proof
+certificate format rather than an import optimization.
 
 Resolution is relative to the containing file's directory, so nested theorem
 files are relocatable as a tree. A 32-level recursion cap prevents cycles or
-malicious nesting from exhausting the host stack. The kernel's `Thm` remains
-opaque and kernel-tagged; no theorem fields are deserialized or fabricated.
+malicious nesting from exhausting the host stack.  `import` declarations are
+executed before the steps of their file regardless of line order, and `term`
+definitions are elaborated before the imports, so a `term` definition cannot
+refer to `$NAME::term`.  The kernel's `Thm` remains opaque and kernel-tagged.
 
 ## 7.6 Deep structural display
 
@@ -720,9 +776,10 @@ The following targets have a clear plan but are not yet checked:
 These are separate tasks, not hidden shortcuts in the milestone proofs:
 
 1. **General function display** and reusable abstraction tooling.
-2. **Indexed theorem library and parameterized aliases**: source-replay imports
-   exist (`examples/imported_zero.zp`), but there is no theorem index or
-   parameterized source aliases yet; quantified theorem reuse is supported.
+2. **Indexed theorem library**: multi-theorem files, namespaced exports
+   (`@lib::step`, `$lib::term`), parameter scoping and import-time
+   substitution exist (§7.5), so a library is a tree of `.zp` files.  There is
+   no separate index file, no dependency-graph query and no cross-run cache.
 3. **Further quantified Peano lemmas** (commutativity, distributivity,
    `a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)`, trichotomy, …) and a larger induction
    library.

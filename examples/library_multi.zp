@@ -1,0 +1,11 @@
+# A small library file: every named step is exported to importers.
+#
+#   import multi = "library_multi.zp"
+#
+# then `@multi::w`, `@multi::discharged`, `@multi::h` (open) and
+# `$multi::zero_natp` are all available, without giving each lemma its own file.
+term zero_natp = (0 natp)
+h = assume($zero_natp)
+w = ax_natp_0()
+discharged = deduct(@h, $zero_natp)
+check ($zero_natp $zero_natp →)

@@ -29,17 +29,33 @@ use zeta_core::{Kernel, TermId, Thm};
 use crate::display;
 use crate::macros;
 use crate::rules::{axiom_arity, is_known_rule, rule_arity};
-use crate::term_text::{self, TermExpr};
+use crate::term_text::{self, AtomScope, TermExpr};
 
 /// A checked theorem-script import (`import NAME = "path.zp"`).
+///
+/// Importing replays the file in the caller's kernel, exposes every named step
+/// as `@NAME::step`, and additionally binds `NAME` itself to the file's final
+/// (closed) theorem.  Optional `(param := term)` bindings instantiate the
+/// file's free parameters instead of giving each one a private atom.
 #[derive(Debug, Clone)]
 pub struct ImportDef {
     /// Name bound to the imported closed theorem.
     pub name: String,
     /// Source path, resolved relative to the current process directory.
     pub path: String,
+    /// Parameter substitutions, in source order.
+    pub bindings: Vec<ImportBinding>,
     /// One-based source line.
     pub line: usize,
+}
+
+/// One `import` parameter substitution (`param := term`).
+#[derive(Debug, Clone)]
+pub struct ImportBinding {
+    /// Free parameter name of the imported file.
+    pub name: String,
+    /// Caller term bound to that parameter.
+    pub expr: TermExpr,
 }
 
 /// A named term definition (`term NAME = ...`).
@@ -341,25 +357,119 @@ fn parse_import_def(rest: &str, line: usize) -> Result<ImportDef, ParseError> {
             message: format!("invalid import name `{name}`"),
         });
     }
-    let path = rest[eq_index + 1..].trim();
-    if path.len() < 2 || !path.starts_with('"') || !path.ends_with('"') {
+    let after_eq = rest[eq_index + 1..].trim();
+    let Some(quoted) = after_eq.strip_prefix('"') else {
         return Err(ParseError {
             line,
             message: "import path must be a quoted string".to_owned(),
         });
-    }
-    let path = &path[1..path.len() - 1];
+    };
+    let Some(close) = quoted.find('"') else {
+        return Err(ParseError {
+            line,
+            message: "unterminated import path string".to_owned(),
+        });
+    };
+    let path = &quoted[..close];
     if path.is_empty() || path.contains('\0') {
         return Err(ParseError {
             line,
             message: "import path cannot be empty".to_owned(),
         });
     }
+    let tail = quoted[close + 1..].trim();
+    let bindings = if tail.is_empty() {
+        Vec::new()
+    } else {
+        parse_import_bindings(tail, line)?
+    };
     Ok(ImportDef {
         name: name.to_owned(),
         path: path.to_owned(),
+        bindings,
         line,
     })
+}
+
+/// Parses the optional `(param := term, ...)` suffix of an `import` line.
+fn parse_import_bindings(tail: &str, line: usize) -> Result<Vec<ImportBinding>, ParseError> {
+    if !tail.starts_with('(') {
+        return Err(ParseError {
+            line,
+            message: format!("expected `(param := term, ...)` after the import path, got `{tail}`"),
+        });
+    }
+    let Some(close) = matching_paren(tail) else {
+        return Err(ParseError {
+            line,
+            message: "unclosed `(` in import parameter list".to_owned(),
+        });
+    };
+    let trailing = tail[close + 1..].trim();
+    if !trailing.is_empty() {
+        return Err(ParseError {
+            line,
+            message: format!("unexpected trailing input `{trailing}` after import parameters"),
+        });
+    }
+    let mut bindings: Vec<ImportBinding> = Vec::new();
+    for part in split_args(&tail[1..close], line)? {
+        let Some(colon_eq) = find_top_level_assign(part) else {
+            return Err(ParseError {
+                line,
+                message: format!("expected `param := term` in import binding `{part}`"),
+            });
+        };
+        let name = part[..colon_eq].trim();
+        if !is_identifier(name) {
+            return Err(ParseError {
+                line,
+                message: format!("invalid import parameter name `{name}`"),
+            });
+        }
+        if bindings.iter().any(|binding| binding.name == name) {
+            return Err(ParseError {
+                line,
+                message: format!("duplicate import parameter `{name}`"),
+            });
+        }
+        let expr_src = part[colon_eq + 2..].trim();
+        if expr_src.is_empty() {
+            return Err(ParseError {
+                line,
+                message: format!("missing term for import parameter `{name}`"),
+            });
+        }
+        let expr = parse_term_at(expr_src, line, &format!("in import parameter `{name}`"))?;
+        bindings.push(ImportBinding {
+            name: name.to_owned(),
+            expr,
+        });
+    }
+    if bindings.is_empty() {
+        return Err(ParseError {
+            line,
+            message: "empty import parameter list".to_owned(),
+        });
+    }
+    Ok(bindings)
+}
+
+/// Finds the first `:=` outside parentheses.
+fn find_top_level_assign(source: &str) -> Option<usize> {
+    let bytes = source.as_bytes();
+    let mut depth = 0i32;
+    let mut index = 0usize;
+    while index + 1 < bytes.len() {
+        match bytes[index] {
+            b'(' => depth += 1,
+            b')' => depth -= 1,
+            b':' if depth == 0 && bytes[index + 1] == b'=' => return Some(index),
+            _ => {}
+        }
+        index += 1;
+    }
+    None
 }
 
 fn parse_term_def(rest: &str, line: usize) -> Result<TermDef, ParseError> {
@@ -784,7 +894,8 @@ fn step_reference(source: &str, line: usize) -> Result<String, ParseError> {
             message: format!("expected a step reference `@name`, got `{source}`"),
         });
     };
-    if !is_identifier(name) {
+    // `@lib::lemma` addresses a step exported by `import lib = "..."`.
+    if !is_qualified_name(name) {
         return Err(ParseError {
             line,
             message: format!("invalid step reference `@{name}`"),
@@ -840,11 +951,24 @@ fn is_identifier(name: &str) -> bool {
     chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
 }
 
+/// An identifier that may be qualified by import segments, e.g. `lib::lemma`.
+///
+/// Only step references and term references use this form; defining a step or
+/// term still requires a plain identifier, because the import namespace is the
+/// only way to synthesize a prefix.
+fn is_qualified_name(name: &str) -> bool {
+    !name.is_empty() && name.split("::").all(is_identifier)
+}
+
 // ---------------------------------------------------------------------------
 // execution
 // ---------------------------------------------------------------------------
 
 /// A checked step, with its resulting proposition.
+///
+/// Steps replayed from an import keep their `NAME::` prefix; an import that a
+/// previous import in the same run already checked is listed with an
+/// `import/cached/` rule prefix instead of being replayed.
 #[derive(Debug, Clone)]
 pub struct ExecutedStep {
     /// Step name.
@@ -865,6 +989,10 @@ pub struct ExecutedStep {
 /// A successful execution always has a closed conclusion (`Γ = ∅`); open
 /// intermediate steps from `assume` are allowed only when they are discharged
 /// by `deduct` before the script ends.
+///
+/// `steps` is the full trace, so it includes steps replayed from imports and
+/// steps reused from the per-run import cache; `steps.len()` is the trace size,
+/// not the number of rules the kernel actually ran in this process.
 #[derive(Debug, Clone)]
 pub struct Execution {
     /// All checked steps, in order.
@@ -909,17 +1037,76 @@ pub fn execute_with_base(
     kernel: &mut Kernel,
     base_dir: &Path,
 ) -> Result<Execution, ExecError> {
-    execute_at_depth(script, kernel, base_dir, 0)
+    let mut cache = HashMap::new();
+    let mut scope = AtomScope::top();
+    let result = run_script(script, kernel, &mut cache, base_dir, &mut scope, 0)?;
+    Ok(Execution {
+        steps: result.steps,
+        conclusion: result.conclusion,
+    })
 }
 
 const MAX_IMPORT_DEPTH: usize = 32;
 
-fn execute_at_depth(
+/// Everything one script file produces.
+///
+/// The public [`Execution`] only carries the trace and the final theorem;
+/// imports additionally need the named theorems, term definitions and the
+/// private parameter atoms of the file they replayed.
+#[derive(Debug, Clone)]
+struct RunResult {
+    /// Checked steps in order, including nested imports.
+    steps: Vec<ExecutedStep>,
+    /// The file's final theorem (always closed).
+    conclusion: Thm,
+    /// Every named theorem of the file, including nested import conclusions
+    /// (`b`) and the steps those imports exported (`b::x`).
+    thms: HashMap<String, Thm>,
+    /// Every `term` definition plus every imported term alias.
+    terms: HashMap<String, TermId>,
+    /// Free parameters the file's private scope resolved, whether to a fresh
+    /// atom (`a@lib`) or to an import substitution.
+    atoms: HashMap<String, TermId>,
+}
+
+/// One import already checked earlier in this run.
+#[derive(Debug, Clone)]
+struct CachedImport {
+    /// The exact source bytes the result was produced from.  A digest equality
+    /// is checked first for speed; comparing the text as well means a hash
+    /// collision can only cost a replay, never bind a theorem proved from
+    /// different text.
+    source: String,
+    result: RunResult,
+}
+
+/// Identity of a checked import inside one run.
+///
+/// Content is folded in so an edit between two imports of the same path can
+/// never alias; the substitutions are part of the key because they change the
+/// resulting theorem.  The cache never leaves the process.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct ImportKey {
+    path: PathBuf,
+    digest: u64,
+    bindings: Vec<(String, TermId)>,
+}
+
+fn source_digest(source: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    source.hash(&mut hasher);
+    hasher.finish()
+}
+
+fn run_script(
     script: &Script,
     kernel: &mut Kernel,
+    cache: &mut HashMap<ImportKey, CachedImport>,
     base_dir: &Path,
+    scope: &mut AtomScope,
     depth: usize,
-) -> Result<Execution, ExecError> {
+) -> Result<RunResult, ExecError> {
     if depth > MAX_IMPORT_DEPTH {
         return Err(ExecError {
             line: 1,
@@ -931,11 +1118,13 @@ fn execute_at_depth(
     let mut term_env: HashMap<String, TermId> = HashMap::new();
     for def in &script.terms {
         let term =
-            term_text::intern(kernel, &term_env, &def.expr).map_err(|message| ExecError {
-                line: def.line,
-                step: Some(format!("term ${}", def.name)),
-                message,
-                completed: 0,
+            term_text::intern_scoped(kernel, &term_env, scope, &def.expr).map_err(|message| {
+                ExecError {
+                    line: def.line,
+                    step: Some(format!("term ${}", def.name)),
+                    message,
+                    completed: 0,
+                }
             })?;
         term_env.insert(def.name.clone(), term);
     }
@@ -950,31 +1139,129 @@ fn execute_at_depth(
             message: format!("cannot read imported proof `{}`: {err}", import.path),
             completed: executed.len(),
         })?;
-        let imported = parse_script(&source).map_err(|err| ExecError {
-            line: import.line,
-            step: Some(format!("import {}", import.name)),
-            message: format!("cannot parse imported proof `{}`: {err}", import.path),
-            completed: executed.len(),
-        })?;
-        let imported_base = import_path.parent().unwrap_or(base_dir);
-        let imported_execution = execute_at_depth(&imported, kernel, imported_base, depth + 1)
-            .map_err(|err| ExecError {
-                line: import.line,
-                step: Some(format!("import {}", import.name)),
-                message: format!("imported proof `{}` failed: {err}", import.path),
-                completed: executed.len(),
-            })?;
-        for step in &imported_execution.steps {
+
+        // Substitutions are written in the *importing* file, so they resolve in
+        // the importing scope and may name its parameters or `$terms`.
+        let mut bindings: Vec<(String, TermId)> = Vec::with_capacity(import.bindings.len());
+        for binding in &import.bindings {
+            let step_name = format!("import {}", import.name);
+            if kernel.is_constant_name(&binding.name) {
+                return Err(ExecError {
+                    line: import.line,
+                    step: Some(step_name),
+                    message: format!(
+                        "cannot bind the reserved constant `{}`; only free parameters of the imported proof may be bound",
+                        binding.name
+                    ),
+                    completed: executed.len(),
+                });
+            }
+            let term = term_text::intern_scoped(kernel, &term_env, scope, &binding.expr).map_err(
+                |message| ExecError {
+                    line: import.line,
+                    step: Some(step_name),
+                    message: format!("import parameter `{}`: {message}", binding.name),
+                    completed: executed.len(),
+                },
+            )?;
+            bindings.push((binding.name.clone(), term));
+        }
+
+        let canonical = std::fs::canonicalize(&import_path).unwrap_or_else(|_| import_path.clone());
+        let mut key_bindings = bindings.clone();
+        key_bindings.sort_by(|left, right| left.0.cmp(&right.0));
+        let key = ImportKey {
+            path: canonical,
+            digest: source_digest(&source),
+            bindings: key_bindings,
+        };
+
+        // A diamond import reuses the theorem values already checked in this
+        // kernel.  Nothing is deserialized and no rule is skipped: the cached
+        // `Thm`s were produced by this very kernel earlier in this run.
+        let cached = cache
+            .get(&key)
+            .and_then(|cached| (cached.source == source).then(|| cached.result.clone()));
+        let (imported, replayed) = match cached {
+            Some(result) => (result, false),
+            None => {
+                let imported_script = parse_script(&source).map_err(|err| ExecError {
+                    line: import.line,
+                    step: Some(format!("import {}", import.name)),
+                    message: format!("cannot parse imported proof `{}`: {err}", import.path),
+                    completed: executed.len(),
+                })?;
+                let mut import_scope = AtomScope::scoped(&import.name);
+                for (name, term) in &bindings {
+                    import_scope.substitute(name, *term);
+                }
+                let imported_base = import_path.parent().unwrap_or(base_dir);
+                let result = run_script(
+                    &imported_script,
+                    kernel,
+                    cache,
+                    imported_base,
+                    &mut import_scope,
+                    depth + 1,
+                )
+                .map_err(|err| ExecError {
+                    line: import.line,
+                    step: Some(format!("import {}", import.name)),
+                    message: format!("imported proof `{}` failed: {err}", import.path),
+                    completed: executed.len(),
+                })?;
+                let unused = import_scope.unused_substitutions();
+                if !unused.is_empty() {
+                    return Err(ExecError {
+                        line: import.line,
+                        step: Some(format!("import {}", import.name)),
+                        message: format!(
+                            "import of `{}` binds {}, but that is not a free parameter of the imported proof",
+                            import.path,
+                            unused.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ")
+                        ),
+                        completed: executed.len(),
+                    });
+                }
+                cache.insert(
+                    key,
+                    CachedImport {
+                        source: source.clone(),
+                        result: result.clone(),
+                    },
+                );
+                (result, true)
+            }
+        };
+
+        let rule_prefix = if replayed { "import" } else { "import/cached" };
+        for step in &imported.steps {
             executed.push(ExecutedStep {
                 name: format!("{}::{}", import.name, step.name),
-                rule: format!("import/{}", step.rule),
+                rule: format!("{rule_prefix}/{}", step.rule),
                 prop: step.prop,
                 hypotheses: step.hypotheses.clone(),
                 line: import.line,
             });
         }
-        let imported_conclusion = imported_execution.conclusion;
-        thm_env.insert(import.name.clone(), imported_conclusion);
+        // P0: every named theorem of the file becomes addressable as
+        // `@NAME::step`, not just the final one.  Open steps keep their
+        // hypotheses, so the caller can discharge them with `deduct`.
+        for (name, thm) in &imported.thms {
+            thm_env.insert(format!("{}::{}", import.name, name), *thm);
+        }
+        // Term definitions and scoped parameters are namespaced the same way:
+        // `$NAME::term` and `$NAME::param` (the latter is how a caller spells a
+        // parameter that got a private atom).
+        for (name, term) in &imported.terms {
+            term_env.insert(format!("{}::{}", import.name, name), *term);
+        }
+        for (name, term) in &imported.atoms {
+            term_env
+                .entry(format!("{}::{}", import.name, name))
+                .or_insert(*term);
+        }
+        thm_env.insert(import.name.clone(), imported.conclusion);
     }
     let mut last_thm: Option<Thm> = script
         .imports
@@ -983,11 +1270,13 @@ fn execute_at_depth(
 
     for step in &script.steps {
         let parts =
-            run_step(kernel, &term_env, &thm_env, &step.call).map_err(|message| ExecError {
-                line: step.line,
-                step: Some(step.name.clone()),
-                message,
-                completed: executed.len(),
+            run_step(kernel, &term_env, scope, &thm_env, &step.call).map_err(|message| {
+                ExecError {
+                    line: step.line,
+                    step: Some(step.name.clone()),
+                    message,
+                    completed: executed.len(),
+                }
             })?;
         let total = parts.len();
         for (index, (rule, thm)) in parts.into_iter().enumerate() {
@@ -1045,11 +1334,13 @@ fn execute_at_depth(
 
     if let Some(check) = &script.check {
         let expected =
-            term_text::intern(kernel, &term_env, &check.expr).map_err(|message| ExecError {
-                line: check.line,
-                step: None,
-                message,
-                completed: executed.len(),
+            term_text::intern_scoped(kernel, &term_env, scope, &check.expr).map_err(|message| {
+                ExecError {
+                    line: check.line,
+                    step: None,
+                    message,
+                    completed: executed.len(),
+                }
             })?;
         kernel.ensure_prop(expected).map_err(|err| ExecError {
             line: check.line,
@@ -1073,9 +1364,12 @@ fn execute_at_depth(
         }
     }
 
-    Ok(Execution {
+    Ok(RunResult {
         steps: executed,
         conclusion,
+        thms: thm_env,
+        terms: term_env,
+        atoms: scope.bindings().clone(),
     })
 }
 
@@ -1116,6 +1410,7 @@ fn universal_predicate(kernel: &Kernel, prop: TermId) -> Option<TermId> {
 fn run_step(
     kernel: &mut Kernel,
     term_env: &HashMap<String, TermId>,
+    scope: &mut AtomScope,
     thm_env: &HashMap<String, Thm>,
     call: &Call,
 ) -> Result<Vec<(String, Thm)>, String> {
@@ -1130,7 +1425,7 @@ fn run_step(
         }
         Call::Congr { eq, arg } => {
             let equation = lookup_thm(thm_env, eq)?;
-            let arg = intern_term(kernel, term_env, arg)?;
+            let arg = intern_term(kernel, term_env, scope, arg)?;
             let thm = kernel
                 .congr(equation, arg)
                 .map_err(|err| format!("congr: {err}"))?;
@@ -1138,7 +1433,7 @@ fn run_step(
         }
         Call::CongrFun { eq, function } => {
             let equation = lookup_thm(thm_env, eq)?;
-            let function = intern_term(kernel, term_env, function)?;
+            let function = intern_term(kernel, term_env, scope, function)?;
             let thm = kernel
                 .congr_fun(equation, function)
                 .map_err(|err| format!("congr_fun: {err}"))?;
@@ -1162,8 +1457,8 @@ fn run_step(
         }
         Call::ForallIntro { thm, pred, param } => {
             let proof = lookup_thm(thm_env, thm)?;
-            let pred = intern_term(kernel, term_env, pred)?;
-            let param = intern_term(kernel, term_env, param)?;
+            let pred = intern_term(kernel, term_env, scope, pred)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
             let result = kernel
                 .forall_intro(pred, param, proof)
                 .map_err(|err| format!("forall_intro: {err}"))?;
@@ -1176,9 +1471,9 @@ fn run_step(
             exists,
             body,
         } => {
-            let pred = intern_term(kernel, term_env, pred)?;
-            let param = intern_term(kernel, term_env, param)?;
-            let conclusion = intern_term(kernel, term_env, conclusion)?;
+            let pred = intern_term(kernel, term_env, scope, pred)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
+            let conclusion = intern_term(kernel, term_env, scope, conclusion)?;
             let exists = lookup_thm(thm_env, exists)?;
             let body = lookup_thm(thm_env, body)?;
             let result = kernel
@@ -1187,7 +1482,7 @@ fn run_step(
             Ok(vec![("ex_elim".to_owned(), result)])
         }
         Call::Assume { prop } => {
-            let prop = intern_term(kernel, term_env, prop)?;
+            let prop = intern_term(kernel, term_env, scope, prop)?;
             let thm = kernel
                 .assume(prop)
                 .map_err(|err| format!("assume: {err}"))?;
@@ -1195,14 +1490,14 @@ fn run_step(
         }
         Call::Deduct { thm, hypothesis } => {
             let proof = lookup_thm(thm_env, thm)?;
-            let hypothesis = intern_term(kernel, term_env, hypothesis)?;
+            let hypothesis = intern_term(kernel, term_env, scope, hypothesis)?;
             let result = kernel
                 .deduct(proof, hypothesis)
                 .map_err(|err| format!("deduct: {err}"))?;
             Ok(vec![("deduct".to_owned(), result)])
         }
         Call::NatInd { pred, base, step } => {
-            let pred = intern_term(kernel, term_env, pred)?;
+            let pred = intern_term(kernel, term_env, scope, pred)?;
             let base = lookup_thm(thm_env, base)?;
             let step = lookup_thm(thm_env, step)?;
             let expansion = macros::nat_ind(kernel, pred, base, step)
@@ -1218,37 +1513,37 @@ fn run_step(
         }
         Call::Weaken { thm, proposition } => {
             let thm = lookup_thm(thm_env, thm)?;
-            let proposition = intern_term(kernel, term_env, proposition)?;
+            let proposition = intern_term(kernel, term_env, scope, proposition)?;
             let expansion =
                 macros::weaken(kernel, thm, proposition).map_err(|err| format!("weaken: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::UnfoldPred { target, pred, arg } => {
             let target = lookup_thm(thm_env, target)?;
-            let pred = intern_term(kernel, term_env, pred)?;
-            let arg = intern_term(kernel, term_env, arg)?;
+            let pred = intern_term(kernel, term_env, scope, pred)?;
+            let arg = intern_term(kernel, term_env, scope, arg)?;
             let expansion = macros::unfold_pred(kernel, target, pred, arg)
                 .map_err(|err| format!("unfold_pred: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::FoldPred { target, pred, arg } => {
             let target = lookup_thm(thm_env, target)?;
-            let pred = intern_term(kernel, term_env, pred)?;
-            let arg = intern_term(kernel, term_env, arg)?;
+            let pred = intern_term(kernel, term_env, scope, pred)?;
+            let arg = intern_term(kernel, term_env, scope, arg)?;
             let expansion = macros::fold_pred(kernel, target, pred, arg)
                 .map_err(|err| format!("fold_pred: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::Generalize { param, thm } => {
             let thm = lookup_thm(thm_env, thm)?;
-            let param = intern_term(kernel, term_env, param)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
             let expansion = macros::generalize(kernel, thm, param)
                 .map_err(|err| format!("generalize: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::Inst { univ, x } => {
             let univ = lookup_thm(thm_env, univ)?;
-            let x = intern_term(kernel, term_env, x)?;
+            let x = intern_term(kernel, term_env, scope, x)?;
             let expansion = macros::inst(kernel, univ, x).map_err(|err| format!("inst: {err}"))?;
             Ok(expansion_steps(expansion))
         }
@@ -1260,25 +1555,25 @@ fn run_step(
         }
         Call::InstantiateMp { univ, pred, x } => {
             let univ = lookup_thm(thm_env, univ)?;
-            let pred = intern_term(kernel, term_env, pred)?;
-            let x = intern_term(kernel, term_env, x)?;
+            let pred = intern_term(kernel, term_env, scope, pred)?;
+            let x = intern_term(kernel, term_env, scope, x)?;
             let expansion = macros::instantiate_mp(kernel, univ, pred, x)
                 .map_err(|err| format!("instantiate_mp: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::UnfoldPhi { target, f, g, h, x } => {
             let target = lookup_thm(thm_env, target)?;
-            let f = intern_term(kernel, term_env, f)?;
-            let g = intern_term(kernel, term_env, g)?;
-            let h = intern_term(kernel, term_env, h)?;
-            let x = intern_term(kernel, term_env, x)?;
+            let f = intern_term(kernel, term_env, scope, f)?;
+            let g = intern_term(kernel, term_env, scope, g)?;
+            let h = intern_term(kernel, term_env, scope, h)?;
+            let x = intern_term(kernel, term_env, scope, x)?;
             let expansion = macros::unfold_phi(kernel, target, f, g, h, x)
                 .map_err(|err| format!("unfold_phi: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::UnfoldI { target, x } => {
             let target = lookup_thm(thm_env, target)?;
-            let x = intern_term(kernel, term_env, x)?;
+            let x = intern_term(kernel, term_env, scope, x)?;
             let expansion =
                 macros::unfold_i(kernel, target, x).map_err(|err| format!("unfold_i: {err}"))?;
             Ok(expansion_steps(expansion))
@@ -1288,15 +1583,15 @@ fn run_step(
             proposition,
         } => {
             let falsity = lookup_thm(thm_env, falsity)?;
-            let proposition = intern_term(kernel, term_env, proposition)?;
+            let proposition = intern_term(kernel, term_env, scope, proposition)?;
             let expansion = macros::exfalso(kernel, falsity, proposition)
                 .map_err(|err| format!("exfalso: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::Deduct2 { thm, first, second } => {
             let theorem = lookup_thm(thm_env, thm)?;
-            let first = intern_term(kernel, term_env, first)?;
-            let second = intern_term(kernel, term_env, second)?;
+            let first = intern_term(kernel, term_env, scope, first)?;
+            let second = intern_term(kernel, term_env, scope, second)?;
             let expansion = macros::deduct2(kernel, theorem, first, second)
                 .map_err(|err| format!("deduct2: {err}"))?;
             Ok(expansion_steps(expansion))
@@ -1308,7 +1603,7 @@ fn run_step(
         } => {
             let premise = lookup_thm(thm_env, premise)?;
             let implication = lookup_thm(thm_env, implication)?;
-            let hypothesis = intern_term(kernel, term_env, hypothesis)?;
+            let hypothesis = intern_term(kernel, term_env, scope, hypothesis)?;
             let expansion = macros::deduct_mp(kernel, premise, implication, hypothesis)
                 .map_err(|err| format!("deduct_mp: {err}"))?;
             Ok(expansion_steps(expansion))
@@ -1328,7 +1623,7 @@ fn run_step(
         Call::Axiom { rule, terms } => {
             let mut ids = Vec::with_capacity(terms.len());
             for (index, expr) in terms.iter().enumerate() {
-                let id = term_text::intern(kernel, term_env, expr)
+                let id = term_text::intern_scoped(kernel, term_env, scope, expr)
                     .map_err(|message| format!("argument {}: {message}", index + 1))?;
                 ids.push(id);
             }
@@ -1341,9 +1636,10 @@ fn run_step(
 fn intern_term(
     kernel: &mut Kernel,
     term_env: &HashMap<String, TermId>,
+    scope: &mut AtomScope,
     expr: &TermExpr,
 ) -> Result<TermId, String> {
-    term_text::intern(kernel, term_env, expr)
+    term_text::intern_scoped(kernel, term_env, scope, expr)
 }
 
 fn expansion_steps(expansion: macros::Expansion) -> Vec<(String, Thm)> {

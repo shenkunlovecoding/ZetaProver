@@ -1,5 +1,5 @@
-# Reuse a checked imported specialization and discharge its premise.
-import inj = "succ_injective_zero_succ.zp"
+# Reuse a parameterized injectivity lemma and discharge its premise.
+import inj = "library_param.zp" (x := 0, y := (0 succ))
 h = assume(((0 succ) ((0 succ) succ) =))
 result = deduct_mp(@h, @inj, ((0 succ) ((0 succ) succ) =))
 check (((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)

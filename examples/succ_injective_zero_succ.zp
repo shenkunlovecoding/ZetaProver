@@ -1,3 +1,0 @@
-# Concrete specialization exported as a reusable checked lemma.
-lemma = ax_succ_injective(0, (0 succ))
-check (((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)

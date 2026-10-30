@@ -310,6 +310,27 @@ impl Kernel {
         self.arena.fresh_atom(hint)
     }
 
+    /// Creates an unregistered atom with the exact display name given.
+    ///
+    /// Import scoping uses this to give every imported script a private
+    /// parameter namespace: the atom is unreachable by name and its persistent
+    /// sort is tracked separately from any same-spelled atom of the importer,
+    /// so loading a lemma can never pin the caller's parameters.  Display is
+    /// untrusted and may therefore show the scope marker.
+    pub fn scoped_atom(&mut self, name: &str) -> TermId {
+        self.arena.scoped_atom(name)
+    }
+
+    /// Whether `name` is one of the fixed vocabulary constants.
+    ///
+    /// Every other atom name is a *parameter*: it receives a persistent sort
+    /// variable and can be bound differently by each importing scope.
+    pub fn is_constant_name(&self, name: &str) -> bool {
+        self.builtin_atoms
+            .iter()
+            .any(|atom| self.arena.atom_name(*atom) == name)
+    }
+
     /// Recovers the exact atom term, including unregistered fresh atoms.
     /// Unlike looking up its display name, this preserves binder identity.
     pub fn atom_term(&mut self, atom: AtomId) -> TermId {

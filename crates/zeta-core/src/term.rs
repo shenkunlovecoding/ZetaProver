@@ -156,6 +156,20 @@ impl Arena {
         self.intern(Node::Atom(atom))
     }
 
+    /// Creates an **unregistered** atom with the exact display name given.
+    ///
+    /// Like [`Arena::fresh_atom`] the atom is not entered into the atom-name
+    /// table, so it is distinct from every atom that [`Arena::atom`] can
+    /// return for the same string.  The caller is responsible for choosing a
+    /// display name that is unique inside the scope that will print it;
+    /// untrusted import scoping uses `parameter@import` for this.
+    pub fn scoped_atom(&mut self, name: &str) -> TermId {
+        let index = self.atom_names.len() as u32;
+        let atom = AtomId::new(self.id, index);
+        self.atom_names.push(name.to_owned());
+        self.intern(Node::Atom(atom))
+    }
+
     /// Interns an atom name and returns its identifier.
     pub fn atom_id(&mut self, name: &str) -> AtomId {
         if let Some(&id) = self.atom_ids.get(name) {

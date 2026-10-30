@@ -1,0 +1,8 @@
+# Parameterized lemma: `x` and `y` are free parameters of this file.
+#
+#   import inj = "library_param.zp" (x := 0, y := (0 succ))
+#
+# substitutes them at import time; without a substitution each parameter gets a
+# private atom, displayed as `x@inj`, and reachable as `$inj::x`.
+inj = ax_succ_injective(x, y)
+check (((x succ) (y succ) =) (x y =) →)

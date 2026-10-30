@@ -16,7 +16,10 @@ const ZERO_PLUS_UNIVERSAL_SHORT: &str =
     include_str!("../../../examples/zero_plus_universal_short.zp");
 const IMPORTED_ZERO: &str = include_str!("../../../examples/imported_zero.zp");
 const SUCC_SEPARATION: &str = include_str!("../../../examples/succ_separation.zp");
-const SUCC_INJECTIVE_LEMMA: &str = include_str!("../../../examples/succ_injective_zero_succ.zp");
+const LIBRARY_MULTI: &str = include_str!("../../../examples/library_multi.zp");
+const LIBRARY_USE: &str = include_str!("../../../examples/library_use.zp");
+const LIBRARY_PARAM: &str = include_str!("../../../examples/library_param.zp");
+const LIBRARY_PARAM_USE: &str = include_str!("../../../examples/library_param_use.zp");
 const SUCC_CANCEL_IMPORTED: &str = include_str!("../../../examples/succ_cancel_imported.zp");
 const COMPOUND_PLUS_ZERO: &str = include_str!("../../../examples/compound_plus_zero.zp");
 const COMPOUND_LEFT_ZERO: &str = include_str!("../../../examples/compound_left_zero_congr.zp");
@@ -889,7 +892,7 @@ fn checks_imported_successor_cancellation() {
         kernel.rpn(execution.conclusion.prop()),
         "(((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)"
     );
-    assert!(execution.steps.iter().any(|s| s.name == "inj::lemma"));
+    assert!(execution.steps.iter().any(|s| s.name == "inj::inj"));
     assert!(execution
         .steps
         .iter()
@@ -1030,13 +1033,25 @@ fn checks_compound_plus_zero_lemma() {
 }
 
 #[test]
-fn checks_concrete_successor_injective_lemma() {
-    let (kernel, execution) = run(SUCC_INJECTIVE_LEMMA);
+fn checks_parameterized_successor_injective_lemma() {
+    let (kernel, execution) = run(LIBRARY_PARAM);
+    assert!(execution.conclusion.is_closed());
+    // The lemma is a schema: `x` and `y` stay free, so no file-level
+    // specialization is needed.
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((x succ) (y succ) =) (x y =) →)"
+    );
+
+    let (kernel, execution) = run(LIBRARY_PARAM_USE);
     assert!(execution.conclusion.is_closed());
     assert_eq!(
         kernel.rpn(execution.conclusion.prop()),
-        "(((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)"
+        "(((a succ) (b succ) =) (a b =) →)"
     );
+    // Both substitutions were checked independently in the same kernel.
+    assert!(execution.steps.iter().any(|s| s.name == "inst0::inj"));
+    assert!(execution.steps.iter().any(|s| s.name == "inst1::inj"));
 }
 
 #[test]
@@ -1144,4 +1159,294 @@ fn readable_check_target_rejects_a_different_predicate() {
 fn normalize_then_inst_reaches_the_same_instance() {
     let source = "plus0 = ax_plus_0()\nat = inst(@plus0, 0)\nh = ax_natp_0()\neq = mp(@h, @at)\ncheck ((0 0 +) 0 =)";
     run(source);
+}
+
+// ---------------------------------------------------------------------------
+// import system: multi-lemma exports, parameter scoping, substitution, cache
+// ---------------------------------------------------------------------------
+
+/// A `.zp` fixture written next to the bundled examples and removed on drop.
+struct Fixture {
+    path: std::path::PathBuf,
+}
+
+impl Fixture {
+    fn new(name: &str, source: &str) -> Self {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(name);
+        std::fs::write(&path, source).expect("write fixture");
+        Self { path }
+    }
+
+    fn name(&self) -> &str {
+        self.path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("fixture file name")
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+fn run_with_base(source: &str, base: &Path) -> (Kernel, Execution) {
+    let script = parse_script(source).expect("script parses");
+    let mut kernel = Kernel::new();
+    let execution = execute_with_base(&script, &mut kernel, base).expect("script checks");
+    (kernel, execution)
+}
+
+fn examples_dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
+}
+
+#[test]
+fn imports_execute_before_the_steps_of_their_file() {
+    // The import line is written *after* the step that uses it: declarations
+    // are hoisted, so `@lib` and `@lib::w` are already available.
+    let (kernel, execution) =
+        run("use = mp(@lib::w, @lib)\nimport lib = \"library_multi.zp\"\ncheck (0 natp)");
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(0 natp)");
+}
+
+#[test]
+fn a_library_file_checks_on_its_own() {
+    let (kernel, execution) = run(LIBRARY_MULTI);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((0 natp) (0 natp) →)"
+    );
+    // The file keeps an open derivation (`h`) that importers can discharge.
+    assert!(execution.steps.iter().any(|step| step.name == "h"));
+}
+
+#[test]
+fn a_library_file_exports_every_named_step() {
+    let (kernel, execution) = run(LIBRARY_USE);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((0 natp) (0 natp) →)"
+    );
+
+    // `@multi::w`, `@multi` (the file conclusion), `@multi::discharged` and
+    // `@multi::h` (an open derivation) all resolved, as did `$multi::zero_natp`.
+    for expected in ["multi::h", "multi::w", "multi::discharged", "step", "again"] {
+        assert!(
+            execution.steps.iter().any(|step| step.name == expected),
+            "missing step {expected}: {:#?}",
+            execution
+                .steps
+                .iter()
+                .map(|step| step.name.as_str())
+                .collect::<Vec<_>>()
+        );
+    }
+    let open = execution
+        .steps
+        .iter()
+        .find(|step| step.name == "multi::h")
+        .expect("open imported step");
+    assert_eq!(open.hypotheses.len(), 1, "open step keeps its hypothesis");
+}
+
+#[test]
+fn imported_parameters_get_a_private_atom_namespace() {
+    let nat_lib = Fixture::new(
+        "fixture_nat_param_lib.zp",
+        "s = assume(((a succ) 0 =))\nr = deduct(@s, ((a succ) 0 =))\ncheck (((a succ) 0 =) ((a succ) 0 =) →)\n",
+    );
+
+    // The importing file uses `a` as a Proposition after importing a lemma that
+    // uses its own `a` at Nat.  Before parameter scoping this pinned the
+    // caller's `a` and the file was rejected at the check.
+    let source = format!(
+        "import lib = \"{}\"\nh = assume(a)\nd = deduct(@h, a)\ncheck (a a →)\n",
+        nat_lib.name()
+    );
+    let (kernel, execution) = run_with_base(&source, &examples_dir());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(a a →)");
+    let imported = execution
+        .steps
+        .iter()
+        .find(|step| step.name == "lib::r")
+        .expect("imported step");
+    let rpn = kernel.rpn(imported.prop);
+    assert!(rpn.contains("a@lib"), "private atom expected in {rpn}");
+
+    // Two sibling libraries may use the same spelling `a` at different sorts:
+    // each import gets its own scope, so neither pins the other or the caller.
+    let prop_lib = Fixture::new(
+        "fixture_prop_param_lib.zp",
+        "s = assume(a)\nr = deduct(@s, a)\ncheck (a a →)\n",
+    );
+    let source = format!(
+        "import N = \"{}\"\nimport P = \"{}\"\nh = assume(a)\nd = deduct(@h, a)\ncheck (a a →)\n",
+        nat_lib.name(),
+        prop_lib.name()
+    );
+    let (kernel, execution) = run_with_base(&source, &examples_dir());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(a a →)");
+    let nat_step = execution
+        .steps
+        .iter()
+        .find(|step| step.name == "N::r")
+        .expect("nat library step");
+    let prop_step = execution
+        .steps
+        .iter()
+        .find(|step| step.name == "P::r")
+        .expect("prop library step");
+    assert!(kernel.rpn(nat_step.prop).contains("a@N"));
+    assert!(kernel.rpn(prop_step.prop).contains("a@P"));
+
+    // The parameter is addressable from the importer as `$lib::a`.
+    let source = format!(
+        "import lib = \"{}\"\nh = assume(((($lib::a succ) 0 =)))\nd = deduct(@h, (($lib::a succ) 0 =))\ncheck (((($lib::a succ) 0 =) (($lib::a succ) 0 =) →))\n",
+        nat_lib.name()
+    );
+    let (kernel, execution) = run_with_base(&source, &examples_dir());
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((a@lib succ) 0 =) ((a@lib succ) 0 =) →)"
+    );
+}
+
+#[test]
+fn import_substitutions_instantiate_free_parameters() {
+    let (kernel, execution) = run(LIBRARY_PARAM_USE);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((a succ) (b succ) =) (a b =) →)"
+    );
+    let instances: Vec<String> = execution
+        .steps
+        .iter()
+        .filter(|step| step.rule == "import/ax_succ_injective")
+        .map(|step| kernel.rpn(step.prop))
+        .collect();
+    assert_eq!(
+        instances,
+        vec![
+            "(((0 succ) ((0 succ) succ) =) (0 (0 succ) =) →)".to_owned(),
+            "(((a succ) (b succ) =) (a b =) →)".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn import_bindings_must_match_a_free_parameter() {
+    let nat_lib = Fixture::new(
+        "fixture_binding_lib.zp",
+        "s = assume(((a succ) 0 =))\nr = deduct(@s, ((a succ) 0 =))\ncheck (((a succ) 0 =) ((a succ) 0 =) →)\n",
+    );
+    let base = examples_dir();
+
+    let unused = format!("import lib = \"{}\" (zzz := 0)\n", nat_lib.name());
+    let error =
+        execute_with_base(&parse_script(&unused).unwrap(), &mut Kernel::new(), &base).unwrap_err();
+    assert!(
+        error.message.contains("not a free parameter"),
+        "{}",
+        error.message
+    );
+
+    let reserved = format!("import lib = \"{}\" (natp := 0)\n", nat_lib.name());
+    let error = execute_with_base(&parse_script(&reserved).unwrap(), &mut Kernel::new(), &base)
+        .unwrap_err();
+    assert!(
+        error.message.contains("reserved constant `natp`"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn import_binding_syntax_errors_are_reported_at_parse_time() {
+    for (source, expected) in [
+        (
+            "import x = \"a.zp\" (a := 0, a := 1)",
+            "duplicate import parameter",
+        ),
+        ("import x = \"a.zp\" (a 0)", "expected `param := term`"),
+        ("import x = \"a.zp\" junk", "after the import path"),
+        ("import x = \"a.zp\" (a := )", "missing term"),
+        ("import x = \"a.zp\" ()", "empty import parameter list"),
+    ] {
+        let error = parse_script(source).expect_err(source);
+        assert!(
+            error.message.contains(expected),
+            "{source}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn a_diamond_import_reuses_the_checked_result() {
+    let _base = Fixture::new(
+        "fixture_diamond_base.zp",
+        "z = ax_natp_0()\ncheck (0 natp)\n",
+    );
+    let left = Fixture::new(
+        "fixture_diamond_left.zp",
+        "import b = \"fixture_diamond_base.zp\"\nk = ax_eq_refl(0)\ncheck (0 0 =)\n",
+    );
+    let right = Fixture::new(
+        "fixture_diamond_right.zp",
+        "import b = \"fixture_diamond_base.zp\"\nk = ax_eq_refl(0)\ncheck (0 0 =)\n",
+    );
+    let source = format!(
+        "import A = \"{}\"\nimport B = \"{}\"\ncheck (0 0 =)\n",
+        left.name(),
+        right.name()
+    );
+    let (kernel, execution) = run_with_base(&source, &examples_dir());
+
+    let replayed: Vec<&str> = execution
+        .steps
+        .iter()
+        .filter(|step| step.rule == "import/import/ax_natp_0")
+        .map(|step| step.name.as_str())
+        .collect();
+    let cached: Vec<&str> = execution
+        .steps
+        .iter()
+        .filter(|step| step.rule == "import/import/cached/ax_natp_0")
+        .map(|step| step.name.as_str())
+        .collect();
+    assert_eq!(replayed, vec!["A::b::z"], "the shared base is checked once");
+    assert_eq!(
+        cached,
+        vec!["B::b::z"],
+        "the second import reuses the checked theorem"
+    );
+
+    // Both spellings still reach the same closed theorem.
+    assert_eq!(
+        kernel.rpn(
+            execution
+                .steps
+                .iter()
+                .find(|step| step.name == "A::b::z")
+                .unwrap()
+                .prop
+        ),
+        kernel.rpn(
+            execution
+                .steps
+                .iter()
+                .find(|step| step.name == "B::b::z")
+                .unwrap()
+                .prop
+        )
+    );
 }
