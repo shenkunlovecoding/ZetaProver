@@ -10,6 +10,9 @@
 //! step.  Consequently a proof written with macros and the same proof written
 //! with primitive calls produce identical checked traces.
 
+use std::collections::{HashMap, VecDeque};
+
+use crate::display;
 use zeta_core::{Error, Kernel, TermId, Thm};
 
 /// One primitive kernel call produced by a macro expansion.
@@ -327,11 +330,15 @@ pub fn unfold_pred(
     pred: TermId,
     arg: TermId,
 ) -> Result<Expansion, String> {
-    let (mut expansion, _instance, _normal) = normalize_predicate(kernel, pred, arg)?;
+    let (mut expansion, instance, _normal) = normalize_predicate(kernel, pred, arg)?;
     let equation = expansion.result();
-    let result = kernel
-        .rewrite(&equation, target)
-        .map_err(|err| format!("rewrite: {err}"))?;
+    let result = kernel.rewrite(&equation, target).map_err(|err| {
+        format!(
+            "rewrite: {err}\n  expected subterm: {}\n  theorem:          {}",
+            display::pretty(kernel, instance),
+            display::pretty(kernel, target.prop()),
+        )
+    })?;
     expansion.push("rewrite", result);
     Ok(expansion)
 }
@@ -354,10 +361,302 @@ pub fn fold_pred(
         .mp(&equation, &sym)
         .map_err(|err| format!("mp: {err}"))?;
     expansion.push("mp", reversed);
-    let result = kernel
-        .rewrite(&reversed, target)
-        .map_err(|err| format!("rewrite: {err}"))?;
+    let result = kernel.rewrite(&reversed, target).map_err(|err| {
+        format!(
+            "rewrite: {err}\n  expected normal form: {}\n  theorem:              {}\n  hint: the theorem must contain this normal form verbatim; run \
+             unfold_pred or normalize if it is still folded",
+            display::pretty(kernel, normal),
+            display::pretty(kernel, target.prop()),
+        )
+    })?;
     expansion.push("rewrite", result);
+    Ok(expansion)
+}
+
+/// Returns the predicate of a universal theorem `⊢ ∀p`.
+fn forall_predicate(kernel: &Kernel, prop: TermId) -> Result<TermId, String> {
+    if let Some((head, args)) = kernel.as_app(prop) {
+        if kernel.atom_name(head) == "∀" && args.len() == 1 {
+            return Ok(args[0]);
+        }
+    }
+    Err(format!(
+        "expected a universal theorem `∀ p`, got {}",
+        display::pretty(kernel, prop)
+    ))
+}
+
+/// `normalize(@thm)` contracts every combinator redex in the theorem's
+/// proposition.
+///
+/// Unlike [`unfold_pred`] it needs no predicate and argument: it walks the
+/// whole proposition and replaces every `I` / `K` / `B` / `C` / `S` / `Φ`
+/// prefix by its defining equation, one primitive `rewrite_at` per redex.  A
+/// proposition without a redex is returned unchanged through a reflexive
+/// rewrite, so the macro always yields at least one checked step.
+pub fn normalize(kernel: &mut Kernel, target: &Thm) -> Result<Expansion, String> {
+    let mut expansion = Expansion { calls: Vec::new() };
+    let mut current = *target;
+    let mut rounds = 0usize;
+
+    loop {
+        if rounds >= 10_000 {
+            return Err("normalization did not terminate".to_owned());
+        }
+        let Some((path, subterm)) = find_redex_path(kernel, current.prop(), &mut Vec::new()) else {
+            break;
+        };
+        let Some(redex) = build_redex_expansion(kernel, subterm)? else {
+            return Err(
+                "internal error: found a redex but could not build its equation".to_owned(),
+            );
+        };
+        let equation = redex.result();
+        expansion.calls.extend(redex.calls);
+        current = kernel
+            .rewrite_at(&equation, &current, &path)
+            .map_err(|err| format!("rewrite_at: {err}"))?;
+        expansion.push("rewrite_at", current);
+        rounds += 1;
+    }
+
+    if expansion.calls.is_empty() {
+        let refl = kernel
+            .ax_eq_refl(current.prop())
+            .map_err(|err| format!("ax_eq_refl: {err}"))?;
+        expansion.push("ax_eq_refl", refl);
+        let unchanged = kernel
+            .rewrite(&refl, &current)
+            .map_err(|err| format!("rewrite: {err}"))?;
+        expansion.push("rewrite", unchanged);
+    }
+    Ok(expansion)
+}
+
+/// Returns the combinator normal form of `pred arg`.
+///
+/// This is the term the proof-producing normalizer proves `pred arg` equal to.
+/// The `check` directive uses it to compare two predicates by their behaviour
+/// at a fresh parameter instead of by their point-free syntax.
+pub fn normal_form(kernel: &mut Kernel, pred: TermId, arg: TermId) -> Result<TermId, String> {
+    let (_expansion, _instance, normal) = normalize_predicate(kernel, pred, arg)?;
+    Ok(normal)
+}
+
+/// `generalize(x, @thm)` closes a derivation over the parameter `x`.
+///
+/// The induction/universal predicate is *inferred* by bracket abstraction:
+/// `p = [x] thm.prop()`.  The macro proves `p x = thm.prop()` by contracting
+/// `p x` along a shortest sequence of redexes, folds the theorem back to
+/// `p x` and applies the primitive `forall_intro` rule.  Callers therefore
+/// never spell out the point-free predicate; it is determined by the theorem
+/// they already have.
+///
+/// Keep predicate applications *folded* (`natp x → (p x → p (succ x))`)
+/// rather than fully normalized.  Normalizing inlines the argument into the
+/// body, and abstraction cannot invert that substitution, so the inferred
+/// predicate would be the substituted family instead of `p`.  This is exactly
+/// what makes the induction step infer `Φ(→, natp, Φ(→, p, B p succ))`.
+pub fn generalize(kernel: &mut Kernel, thm: &Thm, param: TermId) -> Result<Expansion, String> {
+    if kernel.as_atom(param).is_none() {
+        return Err(format!(
+            "generalize: the generalized argument {} is not an atom",
+            display::pretty(kernel, param)
+        ));
+    }
+    let body = thm.prop();
+    let pred = crate::bracket::abstract_over(kernel, param, body)
+        .map_err(|err| format!("generalize: {err}"))?;
+    let instance = kernel.app(pred, &[param]);
+    let chain = reduction_chain(kernel, instance, body)?;
+
+    let mut expansion = Expansion { calls: Vec::new() };
+    let mut equation = kernel
+        .ax_eq_refl(instance)
+        .map_err(|err| format!("ax_eq_refl: {err}"))?;
+    expansion.push("ax_eq_refl", equation);
+    for path in chain {
+        let current = equation_rhs(kernel, &equation)?;
+        let subterm = term_at_path(kernel, current, &path).ok_or_else(|| {
+            format!(
+                "generalize: internal error: no subterm at path {}",
+                path_to_string(&path)
+            )
+        })?;
+        let redex = build_redex_expansion(kernel, subterm)?
+            .ok_or_else(|| "generalize: internal error: lost a redex".to_owned())?;
+        let axiom = redex.result();
+        expansion.calls.extend(redex.calls);
+        let mut full = Vec::with_capacity(path.len() + 1);
+        full.push(1); // the right-hand side of `instance = current`
+        full.extend(path.iter().copied());
+        equation = kernel
+            .rewrite_at(&axiom, &equation, &full)
+            .map_err(|err| format!("rewrite_at: {err}"))?;
+        expansion.push("rewrite_at", equation);
+    }
+
+    let sym = kernel
+        .ax_eq_sym(instance, body)
+        .map_err(|err| format!("ax_eq_sym: {err}"))?;
+    expansion.push("ax_eq_sym", sym);
+    let reversed = kernel
+        .mp(&equation, &sym)
+        .map_err(|err| format!("mp: {err}"))?;
+    expansion.push("mp", reversed);
+    let folded = kernel
+        .rewrite(&reversed, thm)
+        .map_err(|err| format!("rewrite: {err}"))?;
+    expansion.push("rewrite", folded);
+    let result = kernel
+        .forall_intro(pred, param, &folded)
+        .map_err(|err| format!("forall_intro: {err}"))?;
+    expansion.push("forall_intro", result);
+    Ok(expansion)
+}
+
+/// Returns every redex path in `term`, root-first.
+fn collect_redex_paths(
+    kernel: &Kernel,
+    term: TermId,
+    path: &mut Vec<u32>,
+    out: &mut Vec<Vec<u32>>,
+) {
+    if as_prefix_redex(kernel, term).is_some() {
+        out.push(path.clone());
+    }
+    if let Some((_, args)) = kernel.as_app(term) {
+        for (index, arg) in args.iter().enumerate() {
+            path.push(index as u32);
+            collect_redex_paths(kernel, *arg, path, out);
+            path.pop();
+        }
+    }
+}
+
+fn term_at_path(kernel: &Kernel, term: TermId, path: &[u32]) -> Option<TermId> {
+    let mut current = term;
+    for &index in path {
+        let (_, args) = kernel.as_app(current)?;
+        current = *args.get(index as usize)?;
+    }
+    Some(current)
+}
+
+/// Rebuilds `term` with the subterm at `path` replaced by `replacement`.
+fn replace_at(
+    kernel: &mut Kernel,
+    term: TermId,
+    path: &[u32],
+    replacement: TermId,
+) -> Option<TermId> {
+    if path.is_empty() {
+        return Some(replacement);
+    }
+    let (head, args) = kernel.as_app(term)?;
+    let index = path[0] as usize;
+    if index >= args.len() {
+        return None;
+    }
+    let mut new_args = args.to_vec();
+    let child = replace_at(kernel, new_args[index], &path[1..], replacement)?;
+    new_args[index] = child;
+    let head_term = kernel.atom_term(head);
+    Some(kernel.app(head_term, &new_args))
+}
+
+fn path_to_string(path: &[u32]) -> String {
+    let parts: Vec<String> = path.iter().map(|index| index.to_string()).collect();
+    format!("({})", parts.join(" "))
+}
+
+const REDUCTION_NODE_CAP: usize = 4096;
+const REDUCTION_DEPTH_CAP: usize = 64;
+
+/// Finds a shortest sequence of single redex contractions taking `start` to
+/// `target`, returned as the redex paths (each relative to the term reached by
+/// the previous step).
+///
+/// `generalize` needs the equation `p x = body`, not the full normal form of
+/// `p x`: the body may itself contain redexes (`p` applied to a non-variable
+/// argument, as in an induction step) that must be left alone.  Breadth-first
+/// search over the small contraction graph finds the shortest such path; the
+/// caps keep a pathological term from exploding the search.
+fn reduction_chain(
+    kernel: &mut Kernel,
+    start: TermId,
+    target: TermId,
+) -> Result<Vec<Vec<u32>>, String> {
+    if start == target {
+        return Ok(Vec::new());
+    }
+
+    let mut queue = VecDeque::new();
+    let mut parent: HashMap<TermId, (TermId, Vec<u32>)> = HashMap::new();
+    let mut depth: HashMap<TermId, usize> = HashMap::new();
+    queue.push_back(start);
+    depth.insert(start, 0);
+
+    while let Some(current) = queue.pop_front() {
+        let current_depth = depth[&current];
+        if current_depth >= REDUCTION_DEPTH_CAP || depth.len() >= REDUCTION_NODE_CAP {
+            continue;
+        }
+        let mut paths = Vec::new();
+        collect_redex_paths(kernel, current, &mut Vec::new(), &mut paths);
+        for path in paths {
+            let Some(subterm) = term_at_path(kernel, current, &path) else {
+                continue;
+            };
+            let Some(redex) = build_redex_expansion(kernel, subterm)? else {
+                continue;
+            };
+            let Some(contractum) = equation_rhs(kernel, &redex.result()).ok() else {
+                continue;
+            };
+            let Some(next) = replace_at(kernel, current, &path, contractum) else {
+                continue;
+            };
+            if next == start || parent.contains_key(&next) {
+                continue;
+            }
+            parent.insert(next, (current, path.clone()));
+            depth.insert(next, current_depth + 1);
+            if next == target {
+                let mut chain = vec![path];
+                let mut node = current;
+                while let Some((previous, step)) = parent.get(&node) {
+                    chain.push(step.clone());
+                    node = *previous;
+                }
+                chain.reverse();
+                return Ok(chain);
+            }
+            queue.push_back(next);
+        }
+    }
+
+    Err(format!(
+        "generalize: could not express the theorem as `p x`\n  \
+         theorem: {}\n  \
+         hint: keep the predicate applications folded (do not normalize before generalizing)",
+        display::pretty(kernel, target),
+    ))
+}
+
+/// `inst(@forall_p, x)` instantiates a universal theorem and normalizes the
+/// result.
+///
+/// The predicate is read off the theorem's `∀ p` conclusion, so the caller
+/// does not repeat it; the instance `p x` is then put in combinator normal
+/// form, which is the readable shape the arithmetic lemmas use.
+pub fn inst(kernel: &mut Kernel, univ: &Thm, x: TermId) -> Result<Expansion, String> {
+    let pred = forall_predicate(kernel, univ.prop())?;
+    let mut expansion =
+        instantiate_mp(kernel, univ, pred, x).map_err(|err| format!("instantiate_mp: {err}"))?;
+    let instance = expansion.result();
+    let unfolded = unfold_pred(kernel, &instance, pred, x)?;
+    expansion.calls.extend(unfolded.calls);
     Ok(expansion)
 }
 
@@ -429,6 +728,147 @@ mod tests {
     fn natp(k: &mut Kernel, t: TermId) -> TermId {
         let c = k.consts();
         k.app(c.natp, &[t])
+    }
+
+    #[test]
+    fn inst_matches_instantiate_mp_plus_unfold_pred() {
+        let mut k = Kernel::new();
+        let x = k.atom("x");
+        let p = k.plus_zero_pred();
+        let univ = k.ax_plus_0().expect("plus_0");
+
+        let manual = {
+            let mut expansion = Expansion { calls: Vec::new() };
+            let inst_axiom = k.ax_forall_inst(p, x).expect("ax_forall_inst");
+            expansion.push("ax_forall_inst", inst_axiom);
+            let at_x = k.mp(&univ, &inst_axiom).expect("mp");
+            expansion.push("mp", at_x);
+            let unfolded = unfold_pred(&mut k, &at_x, p, x).expect("unfold_pred");
+            expansion.calls.extend(unfolded.calls);
+            expansion
+        };
+        let via = inst(&mut k, &univ, x).expect("inst macro");
+
+        assert_eq!(via.result().prop(), manual.result().prop());
+        let manual_rules: Vec<_> = manual.calls.iter().map(|call| call.rule).collect();
+        let via_rules: Vec<_> = via.calls.iter().map(|call| call.rule).collect();
+        assert_eq!(via_rules, manual_rules);
+    }
+
+    #[test]
+    fn inst_rejects_a_non_universal_theorem() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let refl = k.ax_eq_refl(c.zero).expect("0 = 0");
+        let err = inst(&mut k, &refl, c.zero).unwrap_err();
+        assert!(err.contains("universal theorem"), "{err}");
+    }
+
+    #[test]
+    fn normalize_matches_unfold_pred() {
+        let mut k = Kernel::new();
+        let x = k.atom("x");
+        let p = k.plus_zero_pred();
+        let univ = k.ax_plus_0().expect("plus_0");
+        let inst_ax = k.ax_forall_inst(p, x).expect("ax_forall_inst");
+        let at_x = k.mp(&univ, &inst_ax).expect("mp");
+
+        let manual = unfold_pred(&mut k, &at_x, p, x).expect("unfold_pred");
+        let via = normalize(&mut k, &at_x).expect("normalize");
+        assert_eq!(via.result().prop(), manual.result().prop());
+    }
+
+    #[test]
+    fn normalize_matches_two_unfold_pred_calls() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let p = k.plus_zero_pred();
+
+        // body = natp x → (p x → p (succ x)), as an open derivation.
+        let px = k.app(p, &[x]);
+        let succ_x = k.app(c.succ, &[x]);
+        let p_succ_x = k.app(p, &[succ_x]);
+        let natp_x = k.app(c.natp, &[x]);
+        let inner = k.app(c.imp, &[px, p_succ_x]);
+        let body = k.app(c.imp, &[natp_x, inner]);
+        let open = k.assume(body).expect("assume");
+
+        let manual = {
+            let first = unfold_pred(&mut k, &open, p, x).expect("unfold p x");
+            unfold_pred(&mut k, &first.result(), p, succ_x).expect("unfold p (succ x)")
+        };
+        let via = normalize(&mut k, &open).expect("normalize");
+
+        assert_eq!(via.result().prop(), manual.result().prop());
+        assert_eq!(
+            k.hypotheses(&via.result()).expect("hypotheses"),
+            k.hypotheses(&open).expect("hypotheses")
+        );
+    }
+
+    #[test]
+    fn normalize_is_a_no_op_without_redexes() {
+        let mut k = Kernel::new();
+        let natp_zero = k.ax_natp_0().expect("natp 0");
+        let via = normalize(&mut k, &natp_zero).expect("normalize");
+        assert_eq!(via.result().prop(), natp_zero.prop());
+        assert!(via.result().is_closed());
+    }
+
+    #[test]
+    fn generalize_infers_the_induction_step_predicate() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let x = k.atom("x");
+        let p = k.plus_zero_pred();
+
+        // body = natp x → (p x → p (succ x)), with `p x` left folded.
+        let px = k.app(p, &[x]);
+        let succ_x = k.app(c.succ, &[x]);
+        let p_succ_x = k.app(p, &[succ_x]);
+        let natp_x = k.app(c.natp, &[x]);
+        let inner = k.app(c.imp, &[px, p_succ_x]);
+        let body = k.app(c.imp, &[natp_x, inner]);
+
+        // The abstraction must reproduce the kernel's induction-step shape
+        // `Φ(→, natp, Φ(→, p, B p succ))`.
+        let inferred = crate::bracket::abstract_over(&mut k, x, body).expect("abstract");
+        let succ_case = k.app(c.comb_b, &[p, c.succ]);
+        let step_body = k.app(c.comb_phi, &[c.imp, p, succ_case]);
+        let expected = k.app(c.comb_phi, &[c.imp, c.natp, step_body]);
+        assert_eq!(inferred, expected);
+
+        // And `p x` must reduce to the body, so `generalize` can fold it.
+        let start = k.app(inferred, &[x]);
+        let chain = reduction_chain(&mut k, start, body).expect("reduction chain");
+        assert!(!chain.is_empty());
+    }
+
+    #[test]
+    fn generalize_closes_a_parameter_and_matches_fold_plus_forall() {
+        let mut k = Kernel::new();
+        let x = k.atom("x");
+        let body = k.ax_eq_refl(x).expect("x = x"); // closed, normal form
+        let pred = crate::bracket::abstract_over(&mut k, x, body.prop()).expect("abstract");
+
+        let manual = {
+            let folded = fold_pred(&mut k, &body, pred, x).expect("fold_pred");
+            k.forall_intro(pred, x, &folded.result())
+                .expect("forall_intro")
+        };
+        let via = generalize(&mut k, &body, x).expect("generalize");
+        assert_eq!(via.result().prop(), manual.prop());
+        let forall = k.app(k.consts().forall, &[pred]);
+        assert_eq!(via.result().prop(), forall);
+        // The expansion is a primitive trace: a reflexive equation, one
+        // `rewrite_at` per contraction, then symmetry, MP, fold and ∀-intro.
+        let rules: Vec<&str> = via.calls.iter().map(|call| call.rule).collect();
+        assert_eq!(rules.first().copied(), Some("ax_eq_refl"));
+        assert_eq!(
+            &rules[rules.len() - 4..],
+            &["ax_eq_sym", "mp", "rewrite", "forall_intro"]
+        );
     }
 
     #[test]

@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.11.0`（Cargo workspace version）。
+- 版本：`v0.12.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -98,8 +98,19 @@ Lean / Gentzen 风格：
   - 尚未完成的证明：`a-b=0 ↔ a≤b`、`(a-b)-c = a-(b+c)`、
     trichotomy（`a<b ∨ a=b ∨ b<a`）；它们的证明计划已记录在
     `docs/design.md`。
-- 当前验证状态（v0.11.0）：默认栈 `cargo test` 202 passed，0 failed（含 doctest）；
-  `cargo clippy --all-targets` clean；全部 38 个 examples 检查通过。
+- v0.12.0：point-free helper 宏与可读 `check`。内核规则与公理不变。
+  - `inst(@∀p, x)`：从 `∀` 定理读出谓词 `p`，`ax_forall_inst` + `mp`，
+    再把 `p x` 规范化为可读形式；调用者不再手写 `p`。
+  - `generalize(x, @thm)`：`p := [x]thm`（bracket abstraction），用最短
+    归约链证明 `p x = thm`，折回 `p x` 后 `forall_intro`；调用者不再手写
+    点自由谓词。定理需保持 `p` 的应用形式（不要先 `normalize`），否则
+    推断出的谓词会变成“代入后”的版本。
+  - `normalize(@thm)`：一次收缩命题中所有 `I/K/B/C/S/Φ` redex。
+  - `check` 支持可读 `λ` 目标：两边在新鲜参数上归一化后比较；不匹配仍拒绝。
+  - 示例：`examples/point_free_helpers.zp`；`left_succ_plus.zp` 已改写为
+    `inst` + `generalize` 写法（109 步，原 121 步）。
+- 当前验证状态（v0.12.0）：默认栈 `cargo test` 216 passed，0 failed（含 doctest）；
+  `cargo clippy --all-targets` clean；全部 40 个 examples 检查通过。
 
 ## 架构
 
@@ -126,7 +137,8 @@ docs/                 trust / design 文档
 - `crates/zeta-syntax/src/script.rs` — flat script 的解析、执行与 closed gate。
 - `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏，包括
   `unfold_pred` / `fold_pred` 的 proof-producing normalizer（支持组合子前缀
-  的额外参数，用 `congr` 补齐）。
+  的额外参数，用 `congr` 补齐），以及 `inst` / `generalize` / `normalize`
+  三个 point-free helper。
 - `crates/zeta-syntax/src/bracket.rs` — bracket abstraction（λ → I/K/B/C/S/Φ）。
 - `crates/zeta-syntax/src/rules.rs` — 公开 rule/arity 表（parser 与 CLI 共用）。
 - `docs/design.md` — 参数、泛化、deduction、M3 归纳证明设计。

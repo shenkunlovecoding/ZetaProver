@@ -1,5 +1,26 @@
 # ZetaProver Goals
 
+## Checked point-free helper milestone
+
+v0.12.0 adds three untrusted derived macros and a readable `check` comparison.
+The kernel rules and axioms are unchanged.
+
+- `inst(@∀p, x)` reads `p` off the universal theorem, applies
+  `ax_forall_inst` + `mp`, and normalizes the instance.  Callers no longer
+  repeat the point-free predicate.
+- `generalize(x, @thm)` infers `p = [x]thm` by bracket abstraction, proves
+  `p x = thm` with a shortest reduction chain (not the full normal form, so
+  predicates applied to non-variable arguments keep their shape), folds the
+  theorem back to `p x`, and applies `forall_intro`.
+- `normalize(@thm)` contracts every `I/K/B/C/S/Φ` redex in one call.
+- `check` accepts a readable `λ` target; both sides are normalized at a fresh
+  parameter before comparing, and a mismatch is still rejected.
+
+Checked examples: `examples/point_free_helpers.zp` reconstructs
+`∀a. natp a → a + 0 = a` with an inferred predicate, and
+`examples/left_succ_plus.zp` is rewritten with `inst` + `generalize`
+(109 steps, down from 121).
+
 ## Checked truncated-subtraction and order-library milestone
 
 v0.11.0 adds primitive truncated subtraction `-` with
@@ -43,7 +64,7 @@ and indexed/parameterized source aliases remain open.
 
 ## Current Objective
 
-**Current version: v0.11.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.12.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -358,7 +379,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.11.0)
+## Status (v0.12.0)
 
 All Definition-of-Done items above are met:
 

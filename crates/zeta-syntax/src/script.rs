@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 
 use zeta_core::{Kernel, TermId, Thm};
 
+use crate::display;
 use crate::macros;
 use crate::rules::{axiom_arity, is_known_rule, rule_arity};
 use crate::term_text::{self, TermExpr};
@@ -148,6 +149,12 @@ pub enum Call {
         pred: TermExpr,
         arg: TermExpr,
     },
+    /// `generalize(x, @thm)`
+    Generalize { param: TermExpr, thm: String },
+    /// `inst(@forall_p, x)`
+    Inst { univ: String, x: TermExpr },
+    /// `normalize(@thm)`
+    Normalize { target: String },
     /// An axiom-schema instantiation.
     Axiom { rule: String, terms: Vec<TermExpr> },
 }
@@ -177,6 +184,9 @@ impl Call {
             Call::Weaken { .. } => "weaken",
             Call::UnfoldPred { .. } => "unfold_pred",
             Call::FoldPred { .. } => "fold_pred",
+            Call::Generalize { .. } => "generalize",
+            Call::Inst { .. } => "inst",
+            Call::Normalize { .. } => "normalize",
             Call::Axiom { rule, .. } => rule,
         }
     }
@@ -711,6 +721,26 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 arg: parse_term_at(args[2], line, "argument of `fold_pred`")?,
             })
         }
+        "generalize" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::Generalize {
+                param: parse_term_at(args[0], line, "parameter of `generalize`")?,
+                thm: step_reference(args[1], line)?,
+            })
+        }
+        "inst" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::Inst {
+                univ: step_reference(args[0], line)?,
+                x: parse_term_at(args[1], line, "argument of `inst`")?,
+            })
+        }
+        "normalize" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::Normalize {
+                target: step_reference(args[0], line)?,
+            })
+        }
         _ => {
             let expected = axiom_arity(rule).expect("known rule has an arity");
             require_arity(rule, args, expected, line)?;
@@ -1027,14 +1057,16 @@ fn execute_at_depth(
             message: format!("check target: {err}"),
             completed: executed.len(),
         })?;
-        if expected != conclusion.prop() {
+        if expected != conclusion.prop()
+            && !equivalent_universals(kernel, expected, conclusion.prop())
+        {
             return Err(ExecError {
                 line: check.line,
                 step: None,
                 message: format!(
                     "check failed\n  expected: {}\n  proved:   {}",
-                    kernel.rpn(expected),
-                    kernel.rpn(conclusion.prop())
+                    display::pretty(kernel, expected),
+                    display::pretty(kernel, conclusion.prop())
                 ),
                 completed: executed.len(),
             });
@@ -1045,6 +1077,40 @@ fn execute_at_depth(
         steps: executed,
         conclusion,
     })
+}
+
+/// Whether two universal propositions `∀ p` and `∀ q` agree on a fresh
+/// parameter.
+///
+/// The kernel compares propositions syntactically, so a `check` target written
+/// with a readable `λ` predicate would not match the folded point-free
+/// predicate that `generalize` produces.  Both sides are normalized at a fresh
+/// parameter before comparing; this is an untrusted convenience for the check
+/// directive, not a new proof rule.
+fn equivalent_universals(kernel: &mut Kernel, expected: TermId, proved: TermId) -> bool {
+    let Some(expected_pred) = universal_predicate(kernel, expected) else {
+        return false;
+    };
+    let Some(proved_pred) = universal_predicate(kernel, proved) else {
+        return false;
+    };
+    let probe = kernel.atom("__check_probe");
+    let Ok(expected_normal) = macros::normal_form(kernel, expected_pred, probe) else {
+        return false;
+    };
+    let Ok(proved_normal) = macros::normal_form(kernel, proved_pred, probe) else {
+        return false;
+    };
+    expected_normal == proved_normal
+}
+
+fn universal_predicate(kernel: &Kernel, prop: TermId) -> Option<TermId> {
+    let (head, args) = kernel.as_app(prop)?;
+    if kernel.atom_name(head) == "∀" && args.len() == 1 {
+        Some(args[0])
+    } else {
+        None
+    }
 }
 
 fn run_step(
@@ -1171,6 +1237,25 @@ fn run_step(
             let arg = intern_term(kernel, term_env, arg)?;
             let expansion = macros::fold_pred(kernel, target, pred, arg)
                 .map_err(|err| format!("fold_pred: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::Generalize { param, thm } => {
+            let thm = lookup_thm(thm_env, thm)?;
+            let param = intern_term(kernel, term_env, param)?;
+            let expansion = macros::generalize(kernel, thm, param)
+                .map_err(|err| format!("generalize: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::Inst { univ, x } => {
+            let univ = lookup_thm(thm_env, univ)?;
+            let x = intern_term(kernel, term_env, x)?;
+            let expansion = macros::inst(kernel, univ, x).map_err(|err| format!("inst: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::Normalize { target } => {
+            let target = lookup_thm(thm_env, target)?;
+            let expansion =
+                macros::normalize(kernel, target).map_err(|err| format!("normalize: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::InstantiateMp { univ, pred, x } => {

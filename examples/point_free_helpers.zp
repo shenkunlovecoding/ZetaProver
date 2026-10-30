@@ -1,0 +1,35 @@
+# ZetaProver — point-free helpers: `inst`, `generalize`, `normalize`
+#
+# The three macros remove the bookkeeping around the point-free predicate
+# encoding:
+#
+#   inst(@forall, x)      reads `p` off the universal theorem, instantiates it
+#                         at `x` and normalizes the instance;
+#   normalize(@thm)       contracts every I/K/B/C/S/Φ redex in one call;
+#   generalize(x, @thm)   infers `p = [x]thm` by bracket abstraction, proves
+#                         `p x` from the theorem and closes `∀ p`.
+#
+# Nothing here adds a kernel rule: every macro expands to primitive
+# `ax_*` / `rewrite*` / `mp` / `forall_intro` steps.
+
+term P = λn. ((n natp) ((n 0 +) n =) →)
+
+# `inst` infers the predicate from `ax_plus_0` itself and normalizes `P a`.
+plus0 = ax_plus_0()
+at_a = inst(@plus0, a)                 # natp a → a + 0 = a
+h = assume((a natp))
+eq = mp(@h, @at_a)                     # {natp a} ⊢ a + 0 = a
+imp = deduct(@eq, (a natp))            # natp a → a + 0 = a
+
+# `normalize` reaches the same readable form without being told the predicate.
+raw = instantiate_mp(@plus0, $P, a)    # P a, still folded
+flat = normalize(@raw)                 # natp a → a + 0 = a
+
+# `generalize` infers the predicate by bracket abstraction and closes the
+# universal statement — the same one `ax_plus_0` proved.
+back = generalize(a, @imp)             # ∀a. natp a → a + 0 = a
+
+# The check target is written with a readable λ predicate; the executor
+# compares it with the folded point-free predicate after normalizing both at a
+# fresh parameter.
+check (λa. ((a natp) ((a 0 +) a =) →) ∀)

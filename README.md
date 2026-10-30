@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.11.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.12.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -20,6 +20,11 @@ before the kernel sees it.
 > extensionality (`ax_iff_intro` / `iff_intro`), and primitive `≤` / `<` order
 > relations with their Peano axioms.  `≥`, `>` and `↔` are zero-cost surface
 > sugar; no kernel constants back them.
+>
+> v0.12.0 adds the point-free helper macros `inst(@∀p, x)`,
+> `generalize(x, @thm)` and `normalize(@thm)`, and makes `check` compare a
+> readable `λ` target with the folded predicate by normalizing both sides at a
+> fresh parameter.  No kernel rule or axiom changes.
 >
 > v0.11.0 adds truncated subtraction (`-` with `a - 0 = a`, `0 - b = 0`,
 > `succ a - succ b = a - b`), disjunction (`∨` with intro/elim), function
@@ -529,6 +534,9 @@ iff_intro(@p_imp_q, @q_imp_p)        ax_iff_intro; mp; mp
 weaken(@thm, P)                      ax_imp_1(Q, P); mp
 unfold_pred(@thm, p, x)              normalize p x; rewrite
 fold_pred(@thm, p, x)                normalize p x; ax_eq_sym; mp; rewrite
+inst(@∀p, x)                         ax_forall_inst; mp; normalize p x
+generalize(x, @thm)                  p = [x]thm; p x = thm; forall_intro
+normalize(@thm)                      one ax_* / congr + rewrite_at per redex
 ```
 
 `unfold_pred` and `fold_pred` are proof-producing normalizers.  They reduce a
@@ -536,6 +544,14 @@ combinator prefix even when the flat spine carries extra arguments: from
 `I f = f` they derive `I f x = f x` with `congr`, and likewise for `K/B/C/Φ`.
 Every generated step is checked by the kernel, so a still-reducible term can
 never be silently reported as a normal form.
+
+The three helper macros remove the point-free plumbing.  `inst` reads the
+predicate off a `∀` theorem, so callers never repeat it; `generalize` infers
+`p = [x]thm` by bracket abstraction, proves `p x = thm` with a shortest
+reduction chain and applies `forall_intro`; `normalize` contracts every redex in
+one call.  `check` accepts a readable `λ` predicate as well: both sides are
+normalized at a fresh parameter before comparing, so the assertion can be
+written in the readable form without spelling out the folded predicate.
 
 `rewrite` is a **substitution** primitive, not a reduction engine: it takes a
 proved equation `a = b` and replaces one syntactic occurrence of `a` in a proved
@@ -576,6 +592,9 @@ macro       := 'instantiate_mp' '(' '@' IDENT ',' term ',' term ')'
              | 'nat_ind' '(' term ',' '@' IDENT ',' '@' IDENT ')'
              | 'unfold_pred' '(' '@' IDENT ',' term ',' term ')'
              | 'fold_pred' '(' '@' IDENT ',' term ',' term ')'
+             | 'inst' '(' '@' IDENT ',' term ')'
+             | 'generalize' '(' term ',' '@' IDENT ')'
+             | 'normalize' '(' '@' IDENT ')'
 
 term        := ATOM
              | '$' IDENT
@@ -590,7 +609,11 @@ STRING      := '"' [^"]* '"'
 * `λx. body` is bracket-abstracted to `I/K/B/C/S/Φ`; the body is written in the
   same RPN syntax, e.g. `λn. ((0 n +) n =)` is `λn. 0 + n = n`.
 * `unfold_pred(@thm, p, x)` replaces `p x` by its combinator normal form;
-  `fold_pred(@thm, p, x)` folds it back.
+  `fold_pred(@thm, p, x)` folds it back; `normalize(@thm)` contracts every
+  redex at once.
+* `inst(@∀p, x)` instantiates a universal theorem with the predicate read off
+  the theorem; `generalize(x, @thm)` infers the predicate by bracket
+  abstraction, folds the theorem and closes `∀`.
 * Paths are argument indices; `()` selects the proposition itself.
 * Comments start with `#`.
 * Names are ASCII identifiers.  Atoms are any non-delimiter token, including
@@ -598,7 +621,10 @@ STRING      := '"' [^"]* '"'
 * Execution is sequential and fail-stop.  Errors report the source line, step
   name and the kernel's expected/found terms.
 * `check <term>` is optional; when present it asserts that the last step's
-  conclusion is exactly that term, and that the target is well-sorted.
+  conclusion is exactly that term, and that the target is well-sorted.  If the
+  two sides differ, a universal target is compared with the proved theorem at a
+  fresh parameter after normalizing both predicates, so a readable `λ` may be
+  used instead of the folded point-free form.
 * Macros expand transparently to primitive steps named `name#1`, `name#2`, …;
   `@name` refers to the last one.
 * `assume(P)` opens a derivation with hypothesis `P`; `deduct(@d, H)` discharges
@@ -662,7 +688,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
 | tooling: λ + bracket abstraction | [`examples/zero_plus_universal_short.zp`](examples/zero_plus_universal_short.zp) writes the same predicates with `λn. ...`, uses `unfold_pred` / `fold_pred`, and checks the same theorem in 18 source / 47 primitive steps. |
 | A. signature validation | [`sort.rs`](crates/zeta-core/src/sort.rs) gates every theorem-producing rule; tests reject `natp (natp 0)` and `succ (natp 0)`. |
 | B. Hilbert deduction | [docs/design.md](docs/design.md) §6: explicit per-node hypothesis sets, `assume` / `deduct` / `close`; no mutable context. |
-| C. derived rules | `instantiate_mp`, `unfold_phi`, `unfold_i`, `exfalso`, `deduct_mp`, `rewrite_then_mp`, `nat_ind`, `unfold_pred`, `fold_pred` in [`macros.rs`](crates/zeta-syntax/src/macros.rs), tested against primitive expansions or the same final theorem. |
+| C. derived rules | `instantiate_mp`, `unfold_phi`, `unfold_i`, `exfalso`, `deduct_mp`, `rewrite_then_mp`, `nat_ind`, `unfold_pred`, `fold_pred`, `inst`, `generalize`, `normalize` in [`macros.rs`](crates/zeta-syntax/src/macros.rs), tested against primitive expansions or the same final theorem. |
 
 ---
 
@@ -696,7 +722,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.11.0 checker replays them sequentially.
+   possible, but the v0.12.0 checker replays them sequentially.
 
 ---
 
@@ -791,7 +817,7 @@ case-split infrastructure.
 
 ### Current expressive limits
 
-The v0.11.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.12.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, eliminate existentials through a fresh parameter,
 discharge explicit hypotheses, run genuine induction proofs, elaborate

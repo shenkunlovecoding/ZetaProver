@@ -527,3 +527,42 @@ fn checks_nat_duplication_example_with_s_trace() {
     assert!(stdout.contains("∀n. ((n + n) = (n + n))"), "{stdout}");
     assert!(stdout.contains("\"rule\": \"ax_S\""), "{stdout}");
 }
+
+#[test]
+fn readable_check_targets_accept_lambda_predicates() {
+    let output = run(&["check", &example("point_free_helpers.zp")]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("∀"), "{stdout}");
+}
+
+#[test]
+fn readable_check_targets_still_reject_a_different_predicate() {
+    let path = scratch("bad_lambda_check.zp");
+    fs::write(
+        &path,
+        "plus0 = ax_plus_0()\nat = inst(@plus0, x)\nh = assume((x natp))\n\
+         eq = mp(@h, @at)\nimp = deduct(@eq, (x natp))\n\
+         all = generalize(x, @imp)\ncheck (λa. ((a natp) ((a 0 +) (a succ) =) →) ∀)\n",
+    )
+    .unwrap();
+
+    let output = run(&["check", path.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("check failed"), "{stderr}");
+}
+
+#[test]
+fn rules_lists_the_point_free_helpers() {
+    let output = run(&["rules"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for signature in [
+        "inst(@forall_p, x)",
+        "generalize(x, @thm)",
+        "normalize(@thm)",
+    ] {
+        assert!(stdout.contains(signature), "missing {signature}\n{stdout}");
+    }
+}

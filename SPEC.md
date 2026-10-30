@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.11.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.12.0 (implemented)**.
 
-Milestone status at v0.11.0:
+Milestone status at v0.12.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -26,7 +26,7 @@ Milestone status at v0.11.0:
 | checked same-kernel imports | implemented (source replay) | `examples/imported_zero.zp`, `examples/succ_cancel_imported.zp` |
 | `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
-The v0.11.0 implementation covers the trusted core, the sort gate, universal
+The v0.12.0 implementation covers the trusted core, the sort gate, universal
 generalization and existential elimination, Hilbert deduction, all three M
 milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
 macros, primitive falsity and defined negation, Peano successor separation,
@@ -473,7 +473,7 @@ hypotheses.
 
 ## 9. Milestones
 
-All three milestones are checked at v0.11.0; the texts below state the results
+All three milestones are checked at v0.12.0; the texts below state the results
 and the acceptance evidence.
 
 ### M1: `∀n. natp n → natp n`

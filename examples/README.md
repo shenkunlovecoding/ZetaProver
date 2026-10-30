@@ -47,7 +47,12 @@ No `≥`, `>` or `↔` kernel constant is introduced.
   `succ a - succ b = a - b`.
 - `or_basics.zp` — `∨` introduction plus `weaken`.
 - `left_succ_plus.zp` — `∀a b. natp a → natp b → succ a + b = succ (a + b)`
-  (121 steps, closed over a).
+  (109 steps, closed over a).  Written with the point-free helpers: `inst`
+  reads the predicate off each axiom, `generalize` infers the induction-step
+  predicate and closes it, and a readable `λ` target is used in `check`.
+- `point_free_helpers.zp` — `inst`, `normalize` and `generalize` on
+  `ax_plus_0`, reconstructing `∀a. natp a → a + 0 = a` with the predicate
+  inferred by bracket abstraction.
 - `le_self_plus.zp` — `∀a k. natp a → natp k → a ≤ a + k` (76 steps).
 - `nat_cases.zp` — `∀b. natp b → (b = 0 ∨ ∃k. b = succ k)` (98 steps).
 - `sub_self.zp` — `∀a. natp a → a - a = 0` (87 steps).

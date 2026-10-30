@@ -45,6 +45,7 @@ const SUB_ADD: &str = include_str!("../../../examples/sub_add.zp");
 const LE_EXISTS_ADD: &str = include_str!("../../../examples/le_exists_add.zp");
 const PLUS_EQ_LE: &str = include_str!("../../../examples/plus_eq_le.zp");
 const ORDER_MORE: &str = include_str!("../../../examples/order_more.zp");
+const POINT_FREE_HELPERS: &str = include_str!("../../../examples/point_free_helpers.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
     let script = parse_script(source).expect("script parses");
@@ -1101,4 +1102,46 @@ fn import_depth_is_bounded() {
         std::fs::remove_file(format!("../../examples/import_depth_{i}.zp")).unwrap();
     }
     assert!(result.unwrap_err().message.contains("nesting exceeds"));
+}
+
+#[test]
+fn point_free_helpers_reconstruct_the_plus_zero_axiom() {
+    let (kernel, execution) = run(POINT_FREE_HELPERS);
+    assert!(execution.conclusion.is_closed());
+    // `generalize` infers the predicate by bracket abstraction, so the result
+    // is literally the `∀` statement of `ax_plus_0`.
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp (= (+ 0 C) I Φ) Φ) ∀)"
+    );
+}
+
+#[test]
+fn inst_trace_matches_the_manual_expansion() {
+    let via_macro = "plus0 = ax_plus_0()\nat = inst(@plus0, x)\ncheck ((x natp) ((x 0 +) x =) →)";
+    let manual = "term P = λn. ((n natp) ((n 0 +) n =) →)\nplus0 = ax_plus_0()\nraw = instantiate_mp(@plus0, $P, x)\nat = unfold_pred(@raw, $P, x)\ncheck ((x natp) ((x 0 +) x =) →)";
+    let (macro_kernel, macro_execution) = run(via_macro);
+    let (manual_kernel, manual_execution) = run(manual);
+    assert_eq!(
+        trace(&macro_kernel, &macro_execution),
+        trace(&manual_kernel, &manual_execution)
+    );
+}
+
+#[test]
+fn readable_check_target_rejects_a_different_predicate() {
+    let source = "plus0 = ax_plus_0()\nat = inst(@plus0, x)\nh = assume((x natp))\neq = mp(@h, @at)\nimp = deduct(@eq, (x natp))\nall = generalize(x, @imp)\ncheck (λa. ((a natp) ((a 0 +) (a succ) =) →) ∀)";
+    let script = parse_script(source).expect("script parses");
+    let result = execute(&script, &mut Kernel::new());
+    assert!(result.is_err());
+    assert!(
+        result.unwrap_err().message.contains("check failed"),
+        "wrong predicate must be rejected"
+    );
+}
+
+#[test]
+fn normalize_then_inst_reaches_the_same_instance() {
+    let source = "plus0 = ax_plus_0()\nat = inst(@plus0, 0)\nh = ax_natp_0()\neq = mp(@h, @at)\ncheck ((0 0 +) 0 =)";
+    run(source);
 }

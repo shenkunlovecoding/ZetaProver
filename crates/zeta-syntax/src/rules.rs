@@ -491,6 +491,27 @@ pub const MACROS: &[MacroInfo] = &[
         expansion: "normalize p x; ax_eq_sym; mp; rewrite(@normal_eq_px, @thm)",
         summary: "replace the normal form of p x by p x in a theorem",
     },
+    MacroInfo {
+        name: "generalize",
+        arity: 2,
+        signature: "generalize(x, @thm)",
+        expansion: "p = [x]thm; normalize p x; ax_eq_sym; mp; rewrite; forall_intro(p, x)",
+        summary: "infer the predicate by bracket abstraction, fold the theorem and generalize",
+    },
+    MacroInfo {
+        name: "inst",
+        arity: 2,
+        signature: "inst(@forall_p, x)",
+        expansion: "ax_forall_inst(p, x); mp(@forall_p, @inst); normalize/unfold p x",
+        summary: "instantiate a universal theorem (predicate inferred) and normalize",
+    },
+    MacroInfo {
+        name: "normalize",
+        arity: 1,
+        signature: "normalize(@thm)",
+        expansion: "for each I/K/B/C/S/Φ redex: ax_*/congr; rewrite_at",
+        summary: "contract every combinator redex in the theorem's proposition",
+    },
 ];
 
 /// Returns the arity of an axiom schema, or `None` if the name is unknown.
@@ -622,6 +643,9 @@ mod tests {
             "weaken" => vec!["@a", "(0 natp)"],
             "unfold_pred" => vec!["@a", "x", "x"],
             "fold_pred" => vec!["@a", "x", "x"],
+            "generalize" => vec!["x", "@a"],
+            "inst" => vec!["@a", "x"],
+            "normalize" => vec!["@a"],
             other => panic!("no sample arguments for {other}"),
         }
     }

@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.11.0**:
+Status at **v0.12.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -729,3 +729,38 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
 4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
    core.
 5. **Parallel checking** of the explicit dependency DAG.
+
+## 11. Point-free helpers (`inst`, `generalize`, `normalize`)
+
+`forall_intro` requires its premise to be *syntactically* `p x`, and
+`instantiate_mp` requires the predicate term.  Both requirements are what keep
+the kernel small, but they forced callers to spell out point-free predicates by
+hand.  v0.12.0 moves that work into the untrusted elaborator:
+
+* `inst(@∀p, x)` recovers `p` from the theorem's `∀ p` conclusion, runs
+  `ax_forall_inst` + `mp`, then normalizes the instance.  The predicate is
+  never written by the caller.
+* `normalize(@thm)` contracts every combinator redex in the proposition, one
+  `rewrite_at` per redex.  It replaces the pairwise `unfold_pred` calls that a
+  multi-predicate body needed.
+* `generalize(x, @thm)` infers `p = [x]thm` with bracket abstraction, proves
+  `p x = thm`, folds the theorem to `p x`, and applies `forall_intro`.
+
+The subtlety is the equation `p x = thm`.  Taking the *full* normal form of
+`p x` is wrong when `p` is applied to a non-variable argument such as
+`p (succ x)`: normalization substitutes the argument into the body, and
+abstraction cannot invert that substitution, so the inferred predicate would be
+the "substituted" family rather than `p`.  `generalize` therefore searches for
+a shortest sequence of single redex contractions from `p x` to the theorem
+itself (breadth-first, with node and depth caps) and rewrites the equation's
+right-hand side along that chain.  Keeping the predicate applications folded —
+`natp x → (p x → p (succ x))` rather than its expansion — is what makes the
+inferred predicate exactly the kernel's induction-step formula
+`Φ(→, natp, Φ(→, p, B p succ))`.  The unit test
+`generalize_infers_the_induction_step_predicate` pins that shape down.
+
+`check` compares the asserted target with the final theorem syntactically.  To
+accept a readable `λ` predicate, the executor additionally compares `∀ p` and
+`∀ q` by normalizing `p a` and `q a` at a fresh parameter `a`.  This is an
+untrusted convenience: the kernel still holds the theorem it checked, and a
+disagreeing target is rejected.

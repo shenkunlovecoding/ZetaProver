@@ -7,8 +7,8 @@ order layer.
 Acceptance: executable closed proofs, primitive checked traces, synchronized
 trust/language documentation, and committed verified milestones.
 
-Stable anchor: `main` at v0.11.0 (truncated subtraction, disjunction and
-the first subtraction/order library lemmas). The kernel provides polymorphic `S` /
+Stable anchor: `main` at v0.12.0 (point-free helper macros `inst`,
+`generalize`, `normalize` and the readable `λ` check; kernel unchanged). The kernel provides polymorphic `S` /
 `ax_S`, bracket abstraction with guarded Φ and type-safe η, checked same-kernel
 imports (32-level nested cap), `False` and defined negation, the `exfalso` /
 `deduct_mp` / `deduct2` / `iff_intro` / `weaken` source macros, successor
@@ -18,11 +18,12 @@ axioms, `∨`, `congr_fun`, `ax_imp_1`, and addition monotonicity/cancellation.
 
 Validation channel: local. Reuse the evidence while executable inputs stay
 unchanged; documentation and version changes do not require repetition.
-- `cargo test` passes 202 tests including the doctest at the default stack size.
+- `cargo test` passes 216 tests including the doctest at the default stack size.
 - `cargo clippy --all-targets` is clean.
-- All 38 `examples/*.zp` scripts check, including the subtraction/order
+- All 40 `examples/*.zp` scripts check, including the subtraction/order
   library (`sub_add.zp` 574 steps, `le_exists_add.zp` 779 steps including
-  imports) and the 47-step `zero_plus_universal_short.zp`.
+  imports), the 47-step `zero_plus_universal_short.zp`, and the rewritten
+  109-step `left_succ_plus.zp` that uses `inst` + `generalize`.
 
 Next continuation: finish the subtraction/order library
 (`a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)`, trichotomy), then organize the theorem

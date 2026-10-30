@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.11.0 prototype.
+and what is explicitly **not** claimed by the v0.12.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.11.0 |
+| prototype hole | v0.12.0 |
 |----------------|---------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -476,6 +476,14 @@ carry extra spine arguments (`I f x = f x`), and rewrite at explicit paths.
 Every emitted step is a primitive kernel call, so a bug can only produce a
 different (or rejected) proof, not an unsound theorem.
 
+The v0.12.0 helpers are the same kind of elaboration.  `inst` reads the
+predicate out of the theorem's `∀` conclusion; `generalize` runs bracket
+abstraction to build `p`, searches for a shortest reduction chain from `p x` to
+the theorem, and folds the equation back; `normalize` contracts redexes in
+place.  None of them constructs a `Thm` directly, and the `check` comparison at
+a fresh parameter only decides whether to *accept the user's assertion* — the
+kernel has already checked the theorem that is reported.
+
 ## What is assumed
 
 1. **Consistency of the axioms** in the intended model.  This is a standard
@@ -540,7 +548,7 @@ different (or rejected) proof, not an unsound theorem.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.11.0 does not do so.
+  in parallel, but v0.12.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker and imports run sequentially in one kernel.
 * **No proof compression.**  Repeated sub-derivations are shared as terms, but
