@@ -1,5 +1,27 @@
 # ZetaProver Goals
 
+## Checked classical opt-in milestone
+
+v0.15.0 adds an opt-in classical layer.  The kernel gains exactly one classical
+axiom; the "is this file classical?" decision is an executor policy, not a
+kernel rule.
+
+- `ax_lem(p) : p ∨ ¬p` — sort-checked like every other schema, consistent with
+  the two-valued reading of `Prop` that the other axioms already assume.
+- A script may begin with a single `classical` declaration (case-insensitive,
+  first statement).  Without it, using `ax_lem` is an execution error; importing
+  a proof whose derivation used it is also an error.
+- The gate is on **use**, not on the declaration, so a file that declares
+  `classical` but proves its theorem constructively stays importable from
+  constructive files.  Classicality propagates through imports and through the
+  per-run import cache.
+- DNE (`¬¬p → p`) is not a second axiom: `examples/classical_dne.zp` derives it
+  from `ax_lem` with `ax_or_elim` and `exfalso` in 14 steps, and
+  `examples/classical_use.zp` instantiates it at `0 = 0` via `(p := (0 0 =))`.
+- Every classical step is an explicit `ax_lem` in the trace, so
+  `grep ax_lem examples/*.zp` audits classicality per theorem (the analogue of
+  Lean's `#print axioms`).
+
 ## Checked multiplication milestone
 
 v0.14.0 adds primitive multiplication `* : Nat → Nat → Nat` with the two Peano
@@ -109,7 +131,7 @@ and indexed/parameterized source aliases remain open.
 
 ## Current Objective
 
-**Current version: v0.14.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.15.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -424,7 +446,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.14.0)
+## Status (v0.15.0)
 
 All Definition-of-Done items above are met:
 
@@ -442,7 +464,7 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (234 tests, including the doctest) at default stack size.
+5. `cargo test` passes (242 tests, including the doctest) at default stack size.
    The 2,000-level display test and its quantified variant pass without an
    enlarged-stack workaround. `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /

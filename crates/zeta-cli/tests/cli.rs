@@ -114,6 +114,7 @@ fn rules_lists_the_action_space() {
         "ax_mul_0",
         "ax_mul_succ",
         "ax_natp_mul",
+        "ax_lem",
         "ax_succ_ne_zero",
         "ax_succ_injective",
         "ax_ex_intro",
@@ -577,6 +578,19 @@ fn readable_check_targets_still_reject_a_different_predicate() {
     assert_eq!(output.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("check failed"), "{stderr}");
+}
+
+#[test]
+fn rules_marks_the_classical_axiom() {
+    let output = run(&["rules"]);
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("ax_lem(p)"), "{stdout}");
+    assert!(
+        stdout.contains("p ∨ ¬p (classical excluded middle)  [classical]"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("declares"), "{stdout}");
 }
 
 #[test]

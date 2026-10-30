@@ -1,0 +1,13 @@
+# ZetaProver — using a classical lemma at a concrete proposition.
+#
+# Imports `¬¬p → p` and instantiates its free proposition parameter `p` with
+# `0 = 0`; the import requires this file's own `classical` declaration.
+classical
+
+import dne = "classical_dne.zp" (p := (0 0 =))
+h = assume(((0 0 =) False →))             # ¬(0 = 0)
+refl = ax_eq_refl(0)                      # 0 = 0
+f = mp(@refl, @h)                         # False
+nn = deduct(@f, ((0 0 =) False →))        # ¬¬(0 = 0)
+result = mp(@nn, @dne)                    # 0 = 0
+check (0 0 =)

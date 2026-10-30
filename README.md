@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.14.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.15.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -32,6 +32,12 @@ before the kernel sees it.
 > can no longer pin the importer's sort table; `(param := term)` instantiates a
 > parameterized file at import time; and a diamond import is checked once per
 > run.  Kernel rules and axioms are unchanged.
+>
+> v0.15.0 adds an **opt-in classical layer**: one axiom `ax_lem(p) : p ∨ ¬p`,
+> usable only in a file that starts with a `classical` declaration.  Without
+> that declaration the file is constructive: using `ax_lem`, or importing a
+> proof that used it, is an execution error.  DNE is derived from `ax_lem`
+> (`examples/classical_dne.zp`), not assumed.  Kernel rules are unchanged.
 >
 > v0.14.0 adds primitive multiplication `*` with the Peano recursion equations
 > `x * 0 = 0` and `natp x → natp y → x * succ y = x + x * y`, plus the `natp`
@@ -563,6 +569,7 @@ and these axiom schemas:
 | order | `ax_le_refl`, `ax_le_zero`, `ax_le_succ`, `ax_le_trans`, `ax_le_antisym`, `ax_le_succ_congr`, `ax_le_succ_reflect`, `ax_lt_le_succ`, `ax_le_succ_lt`, `ax_not_lt_zero`, `ax_le_plus`, `ax_le_plus_cancel`, `ax_le_plus_left`, `ax_le_plus_cancel_left` |
 | subtraction | `ax_sub_0`, `ax_sub_zero`, `ax_sub_succ`, `ax_natp_sub` |
 | multiplication | `ax_mul_0`, `ax_mul_succ`, `ax_natp_mul` |
+| classical (opt-in) | `ax_lem` — `p ∨ ¬p`, only in files declaring `classical` |
 | disjunction | `ax_or_intro_left`, `ax_or_intro_right`, `ax_or_elim` |
 | weakening | `ax_imp_1` |
 | quantifiers | `ax_forall_inst`, `ax_ex_intro` |
@@ -623,7 +630,8 @@ left-to-right walk used by `rewrite` and the explicit argument path used by
 
 ```text
 script      := (line)*
-line        := 'term' IDENT '=' term
+line        := 'classical'                      -- optional, first statement
+             | 'term' IDENT '=' term
              | 'import' IDENT '=' STRING ['(' IDENT ':=' term
                                          (',' IDENT ':=' term)* ')']
              | 'check' term
@@ -784,7 +792,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.14.0 checker replays them sequentially.
+   possible, but the v0.15.0 checker replays them sequentially.
 
 ---
 
@@ -905,9 +913,47 @@ arguments by the same sort gate.  Commutativity, distributivity and a fuller
 multiplication library are open roadmap items; the recursion equations above
 are the starting point.
 
+### Classical opt-in
+
+Classical reasoning is not part of the default.  The kernel gains exactly one
+classical axiom, and a script must opt in before using it:
+
+```text
+ax_lem(p) : p ∨ ¬p
+```
+
+```text
+classical
+
+lem = ax_lem(p)
+```
+
+`classical` must be the first statement of the file.  Without it, calling
+`ax_lem` is an execution error, and importing a proof whose derivation used a
+classical axiom is also an error:
+
+```text
+error: line 1: step `import dne`: imported proof `classical_dne.zp` depends on
+classical axioms; add `classical` at the top of this file to import it
+```
+
+The gate is on **use**, not on the declaration: a file that declares `classical`
+but proves its theorem constructively stays importable from constructive files,
+and classicality propagates transitively through imports and through the
+per-run cache.
+
+DNE is not a second axiom - it is derived from `ax_lem` with `ax_or_elim` in
+[classical_dne.zp](examples/classical_dne.zp) (14 steps,
+`¬¬p → p`), and [classical_use.zp](examples/classical_use.zp) imports it at a
+concrete proposition with `(p := (0 0 =))`.  Since every classical step is an
+explicit `ax_lem` in the trace, `grep ax_lem examples/*.zp` is the analogue of
+Lean's `#print axioms`: it tells you exactly which checked theorems are
+classical.  The executor policy lives in untrusted code; the kernel only
+sort-checks the axiom, so a careless driver could still call it knowingly.
+
 ### Current expressive limits
 
-The v0.14.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.15.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, eliminate existentials through a fresh parameter,
 discharge explicit hypotheses, run genuine induction proofs, elaborate
@@ -915,8 +961,9 @@ discharge explicit hypotheses, run genuine induction proofs, elaborate
 replay checked library files with namespaced exports, private parameters and
 import-time substitution.  It cannot yet:
 
-* **eliminate double negation classically** — `¬P` is `P → False`, and no
-  excluded-middle or double-negation-elimination axiom is supplied;
+* **reason classically by default** — `¬P` is `P → False`; classical steps are
+  available only through the `classical` opt-in, and files that use them are
+  marked by the declaration and visible as `ax_lem` in the trace;
 * **quantify beyond Nat** — `∀` and `∃` both range over the single base sort
   `Nat`; there is no higher-order or many-sorted quantification;
 * **reason about order completely** — addition monotonicity/cancellation and

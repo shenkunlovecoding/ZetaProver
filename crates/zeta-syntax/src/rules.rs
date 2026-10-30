@@ -343,6 +343,12 @@ pub const AXIOMS: &[AxiomInfo] = &[
         summary: "(p ∨ q) → (p → r) → (q → r) → r",
     },
     AxiomInfo {
+        name: "ax_lem",
+        arity: 1,
+        signature: "ax_lem(p)",
+        summary: "p ∨ ¬p (classical excluded middle)",
+    },
+    AxiomInfo {
         name: "ax_nat_ind",
         arity: 1,
         signature: "ax_nat_ind(p)",
@@ -531,6 +537,14 @@ pub const MACROS: &[MacroInfo] = &[
         summary: "contract every combinator redex in the theorem's proposition",
     },
 ];
+
+/// Whether an axiom is only valid under classical (two-valued) logic.
+///
+/// The script executor refuses to use these unless the enclosing script
+/// declares `classical` at the top; the kernel itself only checks their sort.
+pub fn is_classical_axiom(name: &str) -> bool {
+    matches!(name, "ax_lem")
+}
 
 /// Returns the arity of an axiom schema, or `None` if the name is unknown.
 pub fn axiom_arity(name: &str) -> Option<usize> {

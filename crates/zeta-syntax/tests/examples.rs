@@ -51,6 +51,8 @@ const ORDER_MORE: &str = include_str!("../../../examples/order_more.zp");
 const MUL_ONE: &str = include_str!("../../../examples/mul_one.zp");
 const MUL_TWO: &str = include_str!("../../../examples/mul_two.zp");
 const ZERO_MUL: &str = include_str!("../../../examples/zero_mul.zp");
+const CLASSICAL_DNE: &str = include_str!("../../../examples/classical_dne.zp");
+const CLASSICAL_USE: &str = include_str!("../../../examples/classical_use.zp");
 const POINT_FREE_HELPERS: &str = include_str!("../../../examples/point_free_helpers.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
@@ -681,7 +683,7 @@ fn checks_the_truncated_subtraction_and_order_library() {
 
 #[test]
 fn every_advertised_axiom_is_dispatchable() {
-    use zeta_syntax::rules::AXIOMS;
+    use zeta_syntax::rules::{is_classical_axiom, AXIOMS};
 
     // Well-sorted sample arguments for each schema, so the sort gate accepts
     // the instances.  `x` is not used because a single atom would get four
@@ -705,6 +707,7 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_plus_succ" => "0, (0 succ)",
             "ax_mul_0" => "0",
             "ax_mul_succ" | "ax_natp_mul" => "0, (0 succ)",
+            "ax_lem" => "(0 natp)",
             "ax_succ_ne_zero" => "",
             "ax_succ_injective" => "0, (0 succ)",
             "ax_le_refl" | "ax_le_zero" | "ax_le_succ" | "ax_not_lt_zero" => "0",
@@ -728,7 +731,13 @@ fn every_advertised_axiom_is_dispatchable() {
     }
 
     for axiom in AXIOMS {
-        let source = format!("p = {}({})\n", axiom.name, sample(axiom.name));
+        // Classical axioms are gated behind a top-of-file declaration.
+        let prefix = if is_classical_axiom(axiom.name) {
+            "classical\n"
+        } else {
+            ""
+        };
+        let source = format!("{prefix}p = {}({})\n", axiom.name, sample(axiom.name));
         let script = parse_script(&source)
             .unwrap_or_else(|err| panic!("{}: parse failed: {err}", axiom.name));
         let mut kernel = Kernel::new();
@@ -1499,4 +1508,98 @@ fn checks_zero_times_universal() {
         "((→ natp ((= (0 *) B) 0 C) Φ) ∀)"
     );
     assert!(execution.steps.iter().any(|step| step.rule == "ax_nat_ind"));
+}
+
+// ---------------------------------------------------------------------------
+// classical opt-in
+// ---------------------------------------------------------------------------
+
+fn run_err(source: &str) -> zeta_syntax::ExecError {
+    let script = parse_script(source).expect("script parses");
+    execute_with_base(&script, &mut Kernel::new(), &examples_dir()).expect_err("must be rejected")
+}
+
+#[test]
+fn ax_lem_requires_a_classical_declaration() {
+    let error = run_err("lem = ax_lem((0 natp))\n");
+    assert!(
+        error.message.contains("requires `classical`"),
+        "{}",
+        error.message
+    );
+
+    // The same step is accepted after the declaration, and the spelling is
+    // case-insensitive.
+    for declaration in ["classical", "Classical"] {
+        let source = format!("{declaration}\nlem = ax_lem(p)\ncheck (p (p False →) ∨)\n");
+        let (kernel, execution) = run(&source);
+        assert_eq!(kernel.rpn(execution.conclusion.prop()), "(p (p False →) ∨)");
+    }
+}
+
+#[test]
+fn importing_a_classical_proof_requires_the_same_declaration() {
+    let error = run_err("import dne = \"classical_dne.zp\" (p := (0 0 =))\n");
+    assert!(
+        error.message.contains("depends on classical axioms"),
+        "{}",
+        error.message
+    );
+
+    let source = "classical\nimport dne = \"classical_dne.zp\" (p := (0 0 =))\n";
+    let (kernel, execution) = run_with_base(source, &examples_dir());
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((((0 0 =) False →) False →) (0 0 =) →)"
+    );
+}
+
+#[test]
+fn a_classical_declaration_that_uses_no_axiom_stays_importable() {
+    // The gate is on *use*, not on the declaration: a file that declares
+    // `classical` but proves its theorem constructively does not infect its
+    // importers.
+    let library = Fixture::new(
+        "fixture_classical_unused.zp",
+        "classical\nz = ax_natp_0()\ncheck (0 natp)\n",
+    );
+    let source = format!("import c = \"{}\"\ncheck (0 natp)\n", library.name());
+    let (kernel, execution) = run_with_base(&source, &examples_dir());
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(0 natp)");
+}
+
+#[test]
+fn classical_directive_placement_and_syntax() {
+    for (source, expected) in [
+        (
+            "z = ax_natp_0()\nclassical\ncheck (0 natp)",
+            "first statement",
+        ),
+        ("classical\nclassical\ncheck (0 natp)", "duplicate"),
+        ("classical now\ncheck (0 natp)", "takes no arguments"),
+    ] {
+        let error = parse_script(source).expect_err(source);
+        assert!(
+            error.message.contains(expected),
+            "{source}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn checks_the_classical_examples() {
+    let (kernel, execution) = run(CLASSICAL_DNE);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "(((p False →) False →) p →)"
+    );
+    assert!(execution.steps.iter().any(|step| step.rule == "ax_lem"));
+
+    let (kernel, execution) = run(CLASSICAL_USE);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(kernel.rpn(execution.conclusion.prop()), "(0 0 =)");
 }

@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.14.0 prototype.
+and what is explicitly **not** claimed by the v0.15.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.14.0 |
+| prototype hole | v0.15.0 |
 |----------------|---------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -435,6 +435,25 @@ occurs after closure. Imported compound-term specialization uses ordinary
 `deduct2` is untrusted elaboration of two `deduct` calls. It inherits their exact
 hypothesis-membership checks and cannot silently remove additional assumptions.
 
+### Classical axiom
+
+`ax_lem(p) : p ∨ ¬p` is the only axiom that goes beyond constructive reasoning.
+Under the truth-value reading of `Prop` used throughout this document it is a
+tautology: every proposition is either true or false.  It cannot produce `False`
+by itself, and it does not interact with the term-level combinators (`I` through
+`Φ` are uninterpreted equations, and there is no fixed-point combinator), so the
+usual Curry-paradox route stays closed.  DNE (`¬¬p → p`) is a derived theorem of
+that axiom (`examples/classical_dne.zp`, 14 steps), so no second classical
+schema is needed.
+
+The `classical` declaration is enforced by the untrusted executor, which also
+propagates classicality through imports and through the per-run import cache.  A
+bug in that policy can only make a classical derivation *look* constructive; it
+cannot make a constructively unprovable theorem appear, because the kernel still
+checks every `ax_lem` instance against the trusted axiom.  The reverse claim -
+"this derivation needs no classical axiom" - is witnessed by the absence of
+`ax_lem` in the primitive trace.
+
 `iff_intro` is untrusted elaboration of `ax_iff_intro` plus two `mp` calls. It
 recovers the propositions from the forward premise and cannot construct a
 theorem directly. The axiom itself is trusted and assumed consistent with the
@@ -584,15 +603,25 @@ kernel has already checked the theorem that is reported.
   `ax_imp_1` / `ax_imp_2` plus a syntactic induction, although the two
   presentations are equivalent for closed theorems.  The explicit hypothesis
   set is part of every `Thm`, and only `close` accepts `Γ = ∅`.
-* **No classical negation elimination.** Negation means `P → False`; no
-  double-negation elimination or excluded-middle axiom is introduced.
+* **Classical reasoning is opt-in, not default.**  Negation still means
+  `P → False`, and no classical principle follows from the constructive rules.
+  The single classical axiom `ax_lem(p) : p ∨ ¬p` is trusted and sort-checked
+  like every other schema; it is consistent with the two-valued reading of
+  `Prop` that the other axioms already assume.  The executor refuses to use it,
+  and refuses to import a derivation that used it, unless the script declares
+  `classical` at the top.  That gate is a *policy*, not a kernel restriction: a
+  driver built directly on `zeta-core` can call `ax_lem` knowingly, so
+  "constructive file" is a claim about the checker's policy.  Because every
+  classical step appears as `ax_lem` in the trace, the claim is auditable per
+  theorem.  DNE is derived from `ax_lem` in `examples/classical_dne.zp`, not
+  assumed separately.
 * **Display is an interpretation, not a kernel rule.** General function terms
   remain structural outside quantifiers. Deep inputs use iterative structural
   output instead of predicate interpretation; the kernel never consumes it.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.14.0 does not do so.
+  in parallel, but v0.15.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker, imports run sequentially in one kernel, and the
   replay cache is per process.  A cross-run cache would need a proof

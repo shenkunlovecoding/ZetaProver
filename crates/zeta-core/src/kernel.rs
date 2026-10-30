@@ -72,6 +72,8 @@
 //! * disjunction: `p → (p ∨ q)`, `q → (p ∨ q)`,
 //!   `(p ∨ q) → (p → r) → (q → r) → r`
 //! * weakening / Hilbert A1: `p → (q → p)`
+//! * classical: excluded middle `p ∨ ¬p` — the only classical axiom; the script
+//!   executor only admits it in files that declare `classical`
 //!
 //! Deduction is Hilbert-style but keeps the proof artifact flat: every
 //! [`Thm`] carries an immutable, explicitly interned hypothesis set `Γ`.  There
@@ -1732,6 +1734,20 @@ impl Kernel {
         let inner = self.imp(qr, r);
         let body = self.imp(pr, inner);
         let prop = self.imp(or, body);
+        self.make(prop)
+    }
+
+    /// The classical law of excluded middle: `⊢ p ∨ ¬p`.
+    ///
+    /// This is the **only** classical axiom.  It is valid under the two-valued
+    /// reading of `Prop` that the rest of the axioms already assume, but it is
+    /// not available in constructive reasoning, and it is not derivable from
+    /// the other schemas.  The script executor refuses to use it unless the
+    /// script declares `classical` at the top, which keeps the constructive
+    /// subset of a library auditable; the axiom itself is sound either way.
+    pub fn ax_lem(&mut self, p: TermId) -> Result<Thm, Error> {
+        let negated = self.imp(p, self.consts.falsity);
+        let prop = self.or_term(p, negated);
         self.make(prop)
     }
 

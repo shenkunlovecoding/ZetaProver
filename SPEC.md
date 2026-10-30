@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.14.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.15.0 (implemented)**.
 
-Milestone status at v0.14.0:
+Milestone status at v0.15.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -19,6 +19,7 @@ Milestone status at v0.14.0:
 | primitive order `≤` / `<` | implemented with Peano axioms | `examples/order_basics.zp`, `examples/order_sugar.zp` |
 | truncated subtraction `-` | implemented with recursion axioms | `examples/sub_basics.zp`, `examples/sub_add.zp`, `examples/le_exists_add.zp` |
 | multiplication `*` | implemented with Peano recursion axioms | `examples/mul_one.zp`, `examples/mul_two.zp`, `examples/zero_mul.zp` |
+| classical opt-in (`ax_lem`) | implemented as one axiom plus a `classical` file declaration | `examples/classical_dne.zp`, `examples/classical_use.zp` |
 | disjunction `∨` | implemented with intro/elim axioms | `examples/nat_cases.zp` |
 | function congruence / weakening | implemented (`congr_fun`, `ax_imp_1`, `weaken`) | `examples/or_basics.zp` |
 | addition monotonicity / cancellation | implemented | `examples/order_more.zp` |
@@ -27,7 +28,7 @@ Milestone status at v0.14.0:
 | checked library imports | implemented (multi-theorem exports, scoped parameters, import-time substitution, per-run replay cache) | `examples/library_use.zp`, `examples/library_param_use.zp` |
 | `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
-The v0.14.0 implementation covers the trusted core, the sort gate, universal
+The v0.15.0 implementation covers the trusted core, the sort gate, universal
 generalization and existential elimination, Hilbert deduction, all three M
 milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
 macros, primitive falsity and defined negation, Peano successor separation,
@@ -112,8 +113,9 @@ Display renders implications whose consequent is False as `¬P`.
 
 Contradiction elimination is existing `mp(@p, @not_p)`, negation introduction
 is `deduct(@contradiction, P)`, and ex falso applies the schema by `mp`.
-Hypothesis union/discharge and final closure rules are unchanged. No classical
-negation elimination is provided. The two closed examples are `¬False` and
+Hypothesis union and discharge, and the final closure rule, are unchanged.  No
+classical negation elimination follows from the constructive rules; the opt-in
+classical layer (§5) adds excluded middle as a single axiom. The two closed examples are `¬False` and
 `P → ¬¬P`, in 2 and 5 primitive steps respectively.
 
 ## 4. Propositions and Point-Free Quantification
@@ -240,7 +242,22 @@ goal = forall_intro($P, x, @px)
 check ($P ∀)
 ```
 
-The current script language supports:
+A script may declare at most one top-of-file directive:
+
+```text
+classical
+```
+
+Without it the file is treated as constructive: calling `ax_lem` or importing a
+proof that depends on classical axioms is an execution error.  The declaration
+must be the first statement of the file; blank lines and comments may precede
+it.  The gate is a policy enforced by the (untrusted) executor - the kernel
+only sort-checks the axiom - and classicality is propagated transitively through
+imports, so a constructive file cannot silently acquire a classical dependency.
+A file that *declares* `classical` but uses no classical axiom stays importable
+from constructive files.
+
+The current script language also supports:
 
 ```text
 import NAME = "relative/path.zp"
@@ -378,6 +395,7 @@ ax_mul_succ(x,y)     ⊢ natp x → natp y → x * succ y = x + x * y
 ax_natp_mul(x,y)     ⊢ natp x → natp y → natp (x * y)
 ax_succ_ne_zero()      ⊢ (succ 0 = 0) → False
 ax_succ_injective(x,y)  ⊢ (succ x = succ y) → x = y
+ax_lem(p)             ⊢ p ∨ ¬p   (classical excluded middle; gated by `classical`)
 ax_nat_ind(p)         ⊢ p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)
 ax_forall_inst(p,x)   ⊢ (∀p) → p x
 ax_ex_intro(p,x)      ⊢ p x → ∃p
@@ -659,6 +677,8 @@ The current kernel does claim:
 - truncated subtraction, disjunction, function congruence, weakening and
   addition monotonicity/cancellation;
 - multiplication with `x * 0 = 0`, `x * succ y = x + x * y` and `natp` closure;
+- an opt-in classical layer: the single axiom `ax_lem` (`p ∨ ¬p`), usable only
+  in files that declare `classical` at the top;
 - checked library lemmas `succ a + b = succ (a+b)`, `a ≤ a+k`,
   `b ≤ a → b + (a-b) = a`, and `a ≤ b = ∃k. a+k=b`;
 - zero-cost surface sugar for `≥`, `>` and `↔`;
@@ -676,7 +696,8 @@ It does not claim:
 - complete first-order logic (quantifiers range only over `Nat`);
 - a complete order theory (addition monotonicity/cancellation and
   `x ≤ y ↔ ∃k. x + k = y` are checked; trichotomy and `a-b=0 ↔ a≤b` are not);
-- classical double-negation elimination or excluded middle;
+- classical double-negation elimination or excluded middle *for constructive
+  files*; they are available only through the `classical` opt-in;
 - decidability or completeness;
 - import/export compatibility with Lean, Coq, Isabelle or Metamath;
 - a cross-run theorem cache or a portable proof-object format (imports are
@@ -696,7 +717,7 @@ phase:
 - parallel checking;
 - combinators beyond `I/K/B/C/S/Φ`;
 - aggressive proof compression;
-- classical double-negation elimination.
+- classical reasoning outside the explicit `classical` opt-in.
 
 The three quantified theorems are executable, the deduction layer is
 implemented without a mutable context, bracket abstraction and predicate

@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.14.0**:
+Status at **v0.15.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -19,6 +19,7 @@ Status at **v0.14.0**:
 | successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
 | multiplication `*` | implemented | `Kernel::ax_mul_0`, `Kernel::ax_mul_succ`, `Kernel::ax_natp_mul` |
+| classical opt-in | implemented as one axiom + `classical` file declaration | `Kernel::ax_lem`, `is_classical_axiom` in `rules.rs` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
@@ -624,6 +625,40 @@ of interpreting their predicates. It does not build recursively owned Views,
 so construction, rendering and dropping the deep tree avoid stack recursion.
 The 2,000-level regression checks the complete output at default stack size.
 This is not a general resource-bound claim for all normalization or kernel APIs.
+
+## 7.7 Classical opt-in
+
+Classical reasoning is deliberately *not* part of the constructive default.  The
+kernel gains exactly one classical axiom:
+
+```text
+ax_lem(p) : p ∨ ¬p          p : Prop
+```
+
+It is sort-checked like every other schema, and it is consistent with the
+two-valued reading of `Prop` that `ax_iff_intro` already assumes.  DNE
+(`¬¬p → p`) is not a second axiom: it is derived from `ax_lem` inside
+`examples/classical_dne.zp` with `ax_or_elim` and `ex_falso`.
+
+The *policy* lives in the untrusted executor, not in the kernel:
+
+* A script may start with a single `classical` declaration (case-insensitive,
+  before every other statement).  Without it, calling `ax_lem` is an execution
+  error that names the missing declaration.
+* Classicality propagates transitively: importing a file whose derivation used
+  a classical axiom is an error unless the importer declares `classical` too.
+  The gate is on **use**, not on the declaration, so a file that declares
+  `classical` but proves its theorem constructively stays importable from
+  constructive files.
+* The flag travels with the per-run import cache entry, so a cached classical
+  theorem cannot be smuggled into a constructive file.
+
+Why an executor policy instead of a kernel flag: the kernel stays a logic
+kernel, and an alternative driver can still use `ax_lem` knowingly.  The cost is
+that "this file is constructive" is a claim about the checker's policy, not a
+theorem of `zeta-core`.  The benefit is that classical steps remain visible as
+`ax_lem` in every trace, so `grep ax_lem` audits classicality per theorem - the
+analogue of Lean's `#print axioms`.
 
 ## 8. Existential quantifier, equivalence introduction and order
 

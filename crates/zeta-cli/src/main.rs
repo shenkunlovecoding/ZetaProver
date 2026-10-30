@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process;
 
 use zeta_core::Kernel;
-use zeta_syntax::rules::{AXIOMS, INFERENCE_RULES, MACROS};
+use zeta_syntax::rules::{is_classical_axiom, AXIOMS, INFERENCE_RULES, MACROS};
 use zeta_syntax::{execute_with_base, parse_script, pretty};
 
 const USAGE: &str = "\
@@ -222,13 +222,22 @@ fn print_rules() {
 
     println!("\nAxiom schemas (all arguments are terms):");
     for axiom in AXIOMS {
-        println!("  {:<34} {}", axiom.signature, axiom.summary);
+        let marker = if is_classical_axiom(axiom.name) {
+            "  [classical]"
+        } else {
+            ""
+        };
+        println!("  {:<34} {}{marker}", axiom.signature, axiom.summary);
     }
+    println!(
+        "\nAxioms marked [classical] are only usable in a script that declares\n`classical` at the top; importing a proof that uses them requires the same."
+    );
 
     println!("\nSort discipline (checked at the kernel boundary, no AST tags):");
     println!("  {:<34}", "False : Prop");
     println!("  {:<34}", "0 : Nat, succ : Nat -> Nat");
     println!("  {:<34}", "+ : Nat -> Nat -> Nat");
+    println!("  {:<34}", "* : Nat -> Nat -> Nat");
     println!("  {:<34}", "natp : Nat -> Prop");
     println!("  {:<34}", "= : A -> A -> Prop");
     println!("  {:<34}", "→ : Prop -> Prop -> Prop");

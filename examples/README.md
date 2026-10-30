@@ -87,6 +87,18 @@ targets; the proof plans are in `docs/design.md`.
 comes from `ax_natp_mul`, and the successor equation stays inside Nat through
 `ax_natp_plus`.  Commutativity and distributivity are the next targets.
 
+## Classical opt-in
+
+- `classical_dne.zp` — `¬¬p → p` derived from the single classical axiom
+  `ax_lem` plus `ax_or_elim` / `exfalso` (14 steps).  The file declares
+  `classical`, so it is not part of the constructive subset.
+- `classical_use.zp` — imports that lemma with `(p := (0 0 =))` and proves
+  `0 = 0` (19 steps).  Its own `classical` declaration is required by the import
+  gate.
+
+A file without the declaration cannot call `ax_lem` and cannot import either
+one of these; the error names the missing declaration.
+
 ## Earlier arithmetic sources
 
 - `plus_zero_universal.zp` and `zero_plus_universal.zp` are the M2/M3

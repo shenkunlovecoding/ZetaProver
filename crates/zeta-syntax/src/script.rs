@@ -28,7 +28,7 @@ use zeta_core::{Kernel, TermId, Thm};
 
 use crate::display;
 use crate::macros;
-use crate::rules::{axiom_arity, is_known_rule, rule_arity};
+use crate::rules::{axiom_arity, is_classical_axiom, is_known_rule, rule_arity};
 use crate::term_text::{self, AtomScope, TermExpr};
 
 /// A checked theorem-script import (`import NAME = "path.zp"`).
@@ -231,6 +231,13 @@ pub struct Check {
 /// A parsed proof script.
 #[derive(Debug, Clone, Default)]
 pub struct Script {
+    /// Whether the script opted into classical reasoning with a top-of-file
+    /// `classical` declaration.
+    ///
+    /// Without it the executor rejects `ax_lem` and any import that depends on
+    /// classical axioms, so a constructive file cannot silently become
+    /// classical.
+    pub classical: bool,
     /// Imported closed theorem scripts, in source order.
     pub imports: Vec<ImportDef>,
     /// Term definitions, in source order.
@@ -263,6 +270,7 @@ pub fn parse_script(source: &str) -> Result<Script, ParseError> {
     let mut script = Script::default();
     let mut term_names = HashSet::new();
     let mut step_names = HashSet::new();
+    let mut seen_statement = false;
 
     for (index, raw_line) in source.lines().enumerate() {
         let line_no = index + 1;
@@ -272,6 +280,29 @@ pub fn parse_script(source: &str) -> Result<Script, ParseError> {
         }
 
         let (first, rest) = split_first_word(line);
+        if first.eq_ignore_ascii_case("classical") {
+            if !rest.is_empty() {
+                return Err(ParseError {
+                    line: line_no,
+                    message: "`classical` takes no arguments".to_owned(),
+                });
+            }
+            if seen_statement {
+                return Err(ParseError {
+                    line: line_no,
+                    message: "`classical` must be the first statement in the file".to_owned(),
+                });
+            }
+            if script.classical {
+                return Err(ParseError {
+                    line: line_no,
+                    message: "duplicate `classical` declaration".to_owned(),
+                });
+            }
+            script.classical = true;
+            continue;
+        }
+        seen_statement = true;
         match first {
             "import" => {
                 let import = parse_import_def(rest, line_no)?;
@@ -1067,6 +1098,10 @@ struct RunResult {
     /// Free parameters the file's private scope resolved, whether to a fresh
     /// atom (`a@lib`) or to an import substitution.
     atoms: HashMap<String, TermId>,
+    /// Whether this derivation (transitively, including its imports) used a
+    /// classical axiom.  Importers without a `classical` declaration are
+    /// rejected when this is set.
+    uses_classical: bool,
 }
 
 /// One import already checked earlier in this run.
@@ -1115,6 +1150,7 @@ fn run_script(
             completed: 0,
         });
     }
+    let mut uses_classical = false;
     let mut term_env: HashMap<String, TermId> = HashMap::new();
     for def in &script.terms {
         let term =
@@ -1261,6 +1297,20 @@ fn run_script(
                 .entry(format!("{}::{}", import.name, name))
                 .or_insert(*term);
         }
+        if imported.uses_classical {
+            if !script.classical {
+                return Err(ExecError {
+                    line: import.line,
+                    step: Some(format!("import {}", import.name)),
+                    message: format!(
+                        "imported proof `{}` depends on classical axioms; add `classical` at the top of this file to import it",
+                        import.path
+                    ),
+                    completed: executed.len(),
+                });
+            }
+            uses_classical = true;
+        }
         thm_env.insert(import.name.clone(), imported.conclusion);
     }
     let mut last_thm: Option<Thm> = script
@@ -1285,6 +1335,19 @@ fn run_script(
             } else {
                 format!("{}#{}", step.name, index + 1)
             };
+            if is_classical_axiom(&rule) {
+                if !script.classical {
+                    return Err(ExecError {
+                        line: step.line,
+                        step: Some(step.name.clone()),
+                        message: format!(
+                            "classical axiom `{rule}` requires `classical` at the top of the file"
+                        ),
+                        completed: executed.len(),
+                    });
+                }
+                uses_classical = true;
+            }
             let hypotheses = kernel
                 .hypotheses(&thm)
                 .map_err(|err| ExecError {
@@ -1370,6 +1433,7 @@ fn run_script(
         thms: thm_env,
         terms: term_env,
         atoms: scope.bindings().clone(),
+        uses_classical,
     })
 }
 
@@ -1710,6 +1774,7 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_or_intro_left" => kernel.ax_or_intro_left(terms[0], terms[1]),
         "ax_or_intro_right" => kernel.ax_or_intro_right(terms[0], terms[1]),
         "ax_or_elim" => kernel.ax_or_elim(terms[0], terms[1], terms[2]),
+        "ax_lem" => kernel.ax_lem(terms[0]),
         "ax_nat_ind" => kernel.ax_nat_ind(terms[0]),
         "ax_forall_inst" => kernel.ax_forall_inst(terms[0], terms[1]),
         "ax_ex_intro" => kernel.ax_ex_intro(terms[0], terms[1]),

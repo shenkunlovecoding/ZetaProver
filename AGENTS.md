@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.14.0`（Cargo workspace version）。
+- 版本：`v0.15.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -141,8 +141,22 @@ Lean / Gentzen 风格：
     `nat_ind` 归纳）。
   - 交换律、分配律、`a * (b+c) = a*b + a*c`、`(a-b)-c = a-(b+c)`、
     trichotomy 仍未证。
-- 当前验证状态（v0.14.0）：默认栈 `cargo test` 234 passed，0 failed（含 doctest）；
-  `cargo clippy --all-targets` clean；全部 46 个 examples 检查通过。
+- v0.15.0：经典推理 opt-in。内核只加一条公理 `ax_lem(p) : p ∨ ¬p`；
+  “是否经典”是执行器策略，不是内核规则。
+  - 文件首行可声明 `classical`（大小写不敏感，必须是第一条语句，空行/注释可前置）。
+  - 未声明时调用 `ax_lem` 直接报错；导入一个**实际用到了**经典公理的证明也报错
+    （`imported proof ... depends on classical axioms`）。
+  - 门控按“实际使用”而非“声明”：声明了 `classical` 但没用公理的文件仍可被
+    构造性文件导入；经典性经 import 与 per-run cache 传递。
+  - DNE（`¬¬p → p`）不是新公理，而是 `classical_dne.zp` 里由 `ax_lem` +
+    `ax_or_elim` + `exfalso` 推出的 14 步定理；`classical_use.zp` 用
+    `(p := (0 0 =))` 把它实例化到具体命题。
+  - `rules` 输出给经典公理加 `[classical]` 标记；`is_classical_axiom` 是
+    rules 表里的单一事实来源。经典步骤在 trace 里永远是显式 `ax_lem`，
+    因此 `grep ax_lem examples/*.zp` 可逐定理审计（对应 Lean 的
+    `#print axioms`）。
+- 当前验证状态（v0.15.0）：默认栈 `cargo test` 242 passed，0 failed（含 doctest）；
+  `cargo clippy --all-targets` clean；全部 48 个 examples 检查通过。
 
 ## 架构
 
@@ -260,7 +274,8 @@ cargo run -q -- rules
 
 已知限制：
 
-- 否定定义为 `P → False`；没有经典双重否定消去或排中律；
+- 否定定义为 `P → False`；经典排中律只有 opt-in 的 `ax_lem`，默认构造性；
+  执行器门控是策略而非内核限制（自建 driver 仍可直接调用 `ax_lem`）；
 - `∀` / `∃` 只量化 Nat 个体；没有高阶量化、多类量词或 sorts 扩展；
 - `≤` / `<` 已有 refl/zero/succ/trans/antisym、successor congruence/reflection、
   strict bridge、加法 monotonicity/cancellation；还没有全序/三歧性证明，

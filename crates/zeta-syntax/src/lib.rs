@@ -26,8 +26,8 @@ pub use macros::{
     Expansion, PrimitiveCall,
 };
 pub use rules::{
-    axiom_arity, is_inference_rule, is_known_rule, is_macro, rule_arity, rule_kind, AxiomInfo,
-    InferenceInfo, MacroInfo, RuleKind, AXIOMS, INFERENCE_RULES, MACROS,
+    axiom_arity, is_classical_axiom, is_inference_rule, is_known_rule, is_macro, rule_arity,
+    rule_kind, AxiomInfo, InferenceInfo, MacroInfo, RuleKind, AXIOMS, INFERENCE_RULES, MACROS,
 };
 pub use script::{
     execute, execute_with_base, parse_script, Call, Check, ExecError, ExecutedStep, Execution,

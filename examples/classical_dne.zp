@@ -1,0 +1,21 @@
+# ZetaProver — classical double-negation elimination:  ¬¬p → p
+#
+# This is the canonical use of the single classical axiom `ax_lem`; there is no
+# constructive proof of DNE.  The file must declare `classical`, and any file
+# that imports this one must declare it too (or the import is rejected).
+classical
+
+h_nnp = assume(((p False →) False →))     # ¬¬p
+lem = ax_lem(p)                           # p ∨ ¬p
+h_p = assume(p)
+case_p = deduct(@h_p, p)                  # p → p
+h_np = assume((p False →))                # ¬p
+f = mp(@h_np, @h_nnp)                     # False
+ef = exfalso(@f, p)                       # p
+case_np = deduct(@ef, (p False →))        # ¬p → p
+elim = ax_or_elim(p, (p False →), p)
+s1 = mp(@lem, @elim)
+s2 = mp(@case_p, @s1)
+s3 = mp(@case_np, @s2)                    # p
+res = deduct(@s3, ((p False →) False →))  # ¬¬p → p
+check (((p False →) False →) p →)
