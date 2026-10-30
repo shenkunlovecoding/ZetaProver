@@ -9,6 +9,7 @@
 //! 0       : Nat
 //! succ    : Nat -> Nat
 //! +       : Nat -> Nat -> Nat
+//! *       : Nat -> Nat -> Nat
 //! natp    : Nat -> Prop
 //! =       : A -> A -> Prop
 //! →       : Prop -> Prop -> Prop

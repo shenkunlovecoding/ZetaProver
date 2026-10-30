@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.13.0**:
+Status at **v0.14.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -18,6 +18,7 @@ Status at **v0.13.0**:
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
 | successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
+| multiplication `*` | implemented | `Kernel::ax_mul_0`, `Kernel::ax_mul_succ`, `Kernel::ax_natp_mul` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
@@ -780,9 +781,11 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
    (`@lib::step`, `$lib::term`), parameter scoping and import-time
    substitution exist (§7.5), so a library is a tree of `.zp` files.  There is
    no separate index file, no dependency-graph query and no cross-run cache.
-3. **Further quantified Peano lemmas** (commutativity, distributivity,
-   `a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)`, trichotomy, …) and a larger induction
-   library.
+3. **Further quantified Peano lemmas** on top of the multiplication axioms:
+   `x * succ y = x + x * y` is available, but commutativity, distributivity,
+   `(a-b)-c = a-(b+c)`, `a-b=0 ↔ a≤b`, trichotomy and a larger induction library
+   are still open.  `mul_one.zp`, `mul_two.zp` and `zero_mul.zp` are the checked
+   starting points.
 4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
    core.
 5. **Parallel checking** of the explicit dependency DAG.

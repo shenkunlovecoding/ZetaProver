@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.13.0 prototype.**  The trusted kernel, flat proof-script format and
+> **Status: v0.14.0 prototype.**  The trusted kernel, flat proof-script format and
 > checker work end to end, with three quantified Peano milestones checked:
 >
 > ```text
@@ -32,6 +32,12 @@ before the kernel sees it.
 > can no longer pin the importer's sort table; `(param := term)` instantiates a
 > parameterized file at import time; and a diamond import is checked once per
 > run.  Kernel rules and axioms are unchanged.
+>
+> v0.14.0 adds primitive multiplication `*` with the Peano recursion equations
+> `x * 0 = 0` and `natp x → natp y → x * succ y = x + x * y`, plus the `natp`
+> closure schema `ax_natp_mul`.  Checked instances: `a * 1 = a`, `a * 2 = a + a`
+> (reusing the first lemma through the library import) and `0 * a = 0` by
+> induction.  No other kernel rule or axiom changes.
 >
 > v0.11.0 adds truncated subtraction (`-` with `a - 0 = a`, `0 - b = 0`,
 > `succ a - succ b = a - b`), disjunction (`∨` with intro/elim), function
@@ -556,6 +562,7 @@ and these axiom schemas:
 | successor separation | `ax_succ_ne_zero`, `ax_succ_injective` |
 | order | `ax_le_refl`, `ax_le_zero`, `ax_le_succ`, `ax_le_trans`, `ax_le_antisym`, `ax_le_succ_congr`, `ax_le_succ_reflect`, `ax_lt_le_succ`, `ax_le_succ_lt`, `ax_not_lt_zero`, `ax_le_plus`, `ax_le_plus_cancel`, `ax_le_plus_left`, `ax_le_plus_cancel_left` |
 | subtraction | `ax_sub_0`, `ax_sub_zero`, `ax_sub_succ`, `ax_natp_sub` |
+| multiplication | `ax_mul_0`, `ax_mul_succ`, `ax_natp_mul` |
 | disjunction | `ax_or_intro_left`, `ax_or_intro_right`, `ax_or_elim` |
 | weakening | `ax_imp_1` |
 | quantifiers | `ax_forall_inst`, `ax_ex_intro` |
@@ -777,7 +784,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.13.0 checker replays them sequentially.
+   possible, but the v0.14.0 checker replays them sequentially.
 
 ---
 
@@ -870,9 +877,37 @@ The remaining subtraction/order targets — `a - b = 0 ↔ a ≤ b`,
 [docs/design.md](docs/design.md); their proof plans use the same induction and
 case-split infrastructure.
 
+### Multiplication
+
+`* : Nat → Nat → Nat` is primitive multiplication, defined by the two Peano
+recursion equations on its second argument:
+
+```text
+ax_mul_0(x)     : x * 0 = 0
+ax_mul_succ(x, y) : natp x → natp y → x * succ y = x + x * y
+ax_natp_mul(x, y) : natp x → natp y → natp (x * y)
+```
+
+The zero equation is unguarded, so `t * 0` can be rewritten away before `natp t`
+is known; the successor equation is guarded like `ax_plus_succ`, and its
+right-hand side stays inside Nat through `ax_natp_plus`, which is what makes an
+induction on the second factor work.  Checked instances:
+
+- `natp a → a * 1 = a` ([mul_one.zp](examples/mul_one.zp), 36 steps);
+- `natp a → a * 2 = a + a` ([mul_two.zp](examples/mul_two.zp), 77 steps),
+  which imports the previous lemma with `(a := a)` and rewrites it into
+  `ax_mul_succ` — the library import replaces a copy-pasted specialization;
+- `natp a → 0 * a = 0` ([zero_mul.zp](examples/zero_mul.zp), 76 steps) by
+  induction on `a`.
+
+`*` is rendered infix by display like `+` and `-`, and rejected for non-Nat
+arguments by the same sort gate.  Commutativity, distributivity and a fuller
+multiplication library are open roadmap items; the recursion equations above
+are the starting point.
+
 ### Current expressive limits
 
-The v0.13.0 logic core can instantiate quantified axioms, chain them with `mp`,
+The v0.14.0 logic core can instantiate quantified axioms, chain them with `mp`,
 rewrite with proved equations, sort-check every step, generalize over an
 admissible parameter, eliminate existentials through a fresh parameter,
 discharge explicit hypotheses, run genuine induction proofs, elaborate
@@ -887,9 +922,10 @@ import-time substitution.  It cannot yet:
 * **reason about order completely** — addition monotonicity/cancellation and
   the `∃k. a + k = b` characterization are checked, but trichotomy and
   `a - b = 0 ↔ a ≤ b` are not yet proved;
-* **provide a large arithmetic library** — universal addition associativity and
-  the subtraction lemmas above are checked; commutativity, distributivity,
-  `a - b = 0 ↔ a ≤ b`, `(a-b)-c = a-(b+c)` and trichotomy remain future work;
+* **provide a large arithmetic library** — universal addition associativity,
+  the subtraction lemmas and multiplication by one/two are checked;
+  multiplication commutativity/distributivity, `a - b = 0 ↔ a ≤ b`,
+  `(a-b)-c = a-(b+c)` and trichotomy remain future work;
 * **compress repeated sub-derivations** — GVN/lemma extraction is planned;
 * **cache a library across runs** — imports replay per process; a persistent
   cache would require a proof-certificate format with its own checker.
@@ -903,7 +939,8 @@ crates/zeta-core/      trusted kernel (term arena, sort gate, Thm, rules, axioms
 crates/zeta-syntax/    untrusted parsing, display, bracket abstraction, macros, executor
   src/bracket.rs       λx. body  →  I/K/B/C/S/Φ
 crates/zeta-cli/       untrusted `zetaprover` binary
-examples/              checked proof scripts (M0-M3, tooling, library imports, separation, exists, iff, order)
+examples/              checked proof scripts (M0-M3, tooling, library imports,
+                       separation, exists, iff, order, subtraction, multiplication)
 docs/trust.md          trust model, soundness argument, limitations
 docs/design.md         parameters, generalization, deduction and the M3 induction
 SPEC.md                the design spec
@@ -918,10 +955,11 @@ notes.md               design notes
 
 Near term:
 
-1. Fill the theorem library: commutativity, distributivity and a reusable
-   induction lemma library on top of `ax_natp_plus` (the import mechanism -
+1. Fill the theorem library: multiplication commutativity and distributivity
+   (including `succ a * b = a * b + b` and `a * (b + c) = a*b + a*c`) on top of
+   `ax_mul_0` / `ax_mul_succ` / `ax_natp_plus`.  The import mechanism -
    multi-theorem files, namespaced exports, substitutions and the per-run cache -
-   is in place).
+   is in place.
 2. A library index file and dependency query on top of the per-run cache.
 3. Order and existential library: addition monotonicity, trichotomy, and the
    `x ≤ y ↔ ∃k. x + k = y` characterization.

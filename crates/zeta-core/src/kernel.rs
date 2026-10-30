@@ -59,7 +59,9 @@
 //! * combinators: `I`, `K`, `B`, `C`, `S`, `Φ`
 //! * arithmetic: `natp 0`, `∀x. natp x → natp (succ x)`,
 //!   `∀x. natp x → x + 0 = x`, the successor recursion equation
-//!   `natp x → natp y → x + succ y = succ (x + y)`, and the induction schema
+//!   `natp x → natp y → x + succ y = succ (x + y)`, multiplication with
+//!   `a * 0 = 0`, `natp x → natp y → x * succ y = x + x * y` and `natp`
+//!   closure, and the induction schema
 //! * quantifier instantiation: `(∀p) → (p x)`; existential introduction:
 //!   `(p x) → (∃p)`
 //! * order: `≤` / `<` with reflexivity, zero, successor, transitivity,
@@ -101,6 +103,8 @@ pub struct Consts {
     pub succ: TermId,
     /// `+`
     pub plus: TermId,
+    /// `*`
+    pub mul: TermId,
     /// `=`
     pub eq: TermId,
     /// `→`
@@ -192,7 +196,7 @@ pub struct Kernel {
     id: u64,
     arena: Arena,
     consts: Consts,
-    builtin_atoms: [AtomId; 19],
+    builtin_atoms: [AtomId; 20],
     sort: SortCtx,
     param_sorts: HashMap<AtomId, Ty>,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
@@ -215,6 +219,7 @@ impl Kernel {
         let zero = arena.atom("0");
         let succ = arena.atom("succ");
         let plus = arena.atom("+");
+        let mul = arena.atom("*");
         let eq = arena.atom("=");
         let imp = arena.atom("→");
         let forall = arena.atom("∀");
@@ -238,6 +243,7 @@ impl Kernel {
             zero,
             succ,
             plus,
+            mul,
             eq,
             imp,
             forall,
@@ -276,6 +282,7 @@ impl Kernel {
             arena.as_atom(lt).expect("atom"),
             arena.as_atom(sub).expect("atom"),
             arena.as_atom(or).expect("atom"),
+            arena.as_atom(mul).expect("atom"),
         ];
 
         Self {
@@ -565,6 +572,10 @@ impl Kernel {
         self.arena.app(self.consts.lt, &[a, b])
     }
 
+    fn mul_term(&mut self, a: TermId, b: TermId) -> TermId {
+        self.app2(self.consts.mul, a, b)
+    }
+
     fn sub_term(&mut self, a: TermId, b: TermId) -> TermId {
         self.arena.app(self.consts.sub, &[a, b])
     }
@@ -618,7 +629,7 @@ impl Kernel {
     /// persistent sort variable per kernel.
     fn atom_type(&mut self, atom: AtomId) -> Ty {
         // Order matches the construction of `builtin_atoms` in `new`.
-        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt, sub, or] =
+        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt, sub, or, mul] =
             self.builtin_atoms;
         if atom == falsity {
             Ty::Prop
@@ -643,6 +654,8 @@ impl Kernel {
             Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
         } else if atom == or {
             Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop))
+        } else if atom == mul {
+            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
         } else if atom == i {
             let a = self.sort.fresh();
             Ty::arrow(a.clone(), a)
@@ -1423,6 +1436,57 @@ impl Kernel {
     /// ```
     pub fn ax_nat_ind(&mut self, p: TermId) -> Result<Thm, Error> {
         let prop = self.nat_ind_formula(p);
+        self.make(prop)
+    }
+
+    // ------------------------------------------------------------------
+    // multiplication
+    // ------------------------------------------------------------------
+
+    /// The zero recursion equation of multiplication:
+    /// `⊢ x * 0 = 0`.
+    ///
+    /// No `natp` guard is needed: the equation holds for every term, exactly
+    /// like [`Kernel::ax_sub_0`], so a proof can rewrite `t * 0` away before
+    /// establishing `natp t`.
+    pub fn ax_mul_0(&mut self, x: TermId) -> Result<Thm, Error> {
+        let lhs = self.mul_term(x, self.consts.zero);
+        let prop = self.eq_term(lhs, self.consts.zero);
+        self.make(prop)
+    }
+
+    /// The successor recursion equation of multiplication:
+    ///
+    /// ```text
+    /// ⊢ natp x → natp y → x * succ y = x + x * y
+    /// ```
+    ///
+    /// Together with [`Kernel::ax_mul_0`] this is the usual recursive
+    /// definition of `*` on the second argument.  The right-hand side keeps the
+    /// result inside the `Nat` fragment through `ax_natp_plus`, which is what
+    /// makes an induction on the second factor work.
+    pub fn ax_mul_succ(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let succ_y = self.app1(self.consts.succ, y);
+        let lhs = self.mul_term(x, succ_y);
+        let product = self.mul_term(x, y);
+        let rhs = self.app2(self.consts.plus, x, product);
+
+        let natp_x = self.app1(self.consts.natp, x);
+        let natp_y = self.app1(self.consts.natp, y);
+        let equation = self.eq_term(lhs, rhs);
+        let guarded = self.imp(natp_y, equation);
+        let prop = self.imp(natp_x, guarded);
+        self.make(prop)
+    }
+
+    /// `⊢ natp x → natp y → natp (x * y)`.
+    pub fn ax_natp_mul(&mut self, x: TermId, y: TermId) -> Result<Thm, Error> {
+        let nat_x = self.app1(self.consts.natp, x);
+        let nat_y = self.app1(self.consts.natp, y);
+        let product = self.mul_term(x, y);
+        let conclusion = self.app1(self.consts.natp, product);
+        let inner = self.imp(nat_y, conclusion);
+        let prop = self.imp(nat_x, inner);
         self.make(prop)
     }
 

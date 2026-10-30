@@ -74,6 +74,19 @@ No `≥`, `>` or `↔` kernel constant is introduced.
 `a - b = 0 ↔ a ≤ b`, `(a - b) - c = a - (b + c)` and trichotomy are the next
 targets; the proof plans are in `docs/design.md`.
 
+## Multiplication
+
+- `mul_one.zp` — `natp a → a * 1 = a` (36 steps): the successor recursion
+  equation at `y = 0`, the zero equation, and right identity of `+`.
+- `mul_two.zp` — `natp a → a * 2 = a + a` (77 steps).  Imports `mul_one.zp`
+  with `(a := a)`, instantiates the universal lemma and rewrites it into
+  `ax_mul_succ`; no copy-pasted specialization file is needed.
+- `zero_mul.zp` — `natp a → 0 * a = 0` (76 steps) by `nat_ind` on `a`.
+
+`*` is primitive (`ax_mul_0`, `ax_mul_succ`, `ax_natp_mul`); `natp` closure
+comes from `ax_natp_mul`, and the successor equation stays inside Nat through
+`ax_natp_plus`.  Commutativity and distributivity are the next targets.
+
 ## Earlier arithmetic sources
 
 - `plus_zero_universal.zp` and `zero_plus_universal.zp` are the M2/M3

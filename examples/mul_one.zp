@@ -1,0 +1,23 @@
+# ZetaProver — multiplication by one:  natp a → a * 1 = a
+#
+# a * succ 0 = a + a * 0 by the successor recursion equation, a * 0 = 0 by the
+# zero equation, and a + 0 = a by the addition zero law.
+term one = (0 succ)
+term P = λa. ((a natp) ((a $one *) a =) →)
+
+h = assume((a natp))
+z = ax_natp_0()
+rec = ax_mul_succ(a, 0)
+rec_h = mp(@h, @rec)
+rec_z = mp(@z, @rec_h)                # a * 1 = a + a * 0
+m0 = ax_mul_0(a)                      # a * 0 = 0
+left = rewrite(@m0, @rec_z)           # a * 1 = a + 0
+p0 = ax_plus_0()
+p0a = inst(@p0, a)                    # natp a → a + 0 = a
+p0a_h = mp(@h, @p0a)
+tr = ax_eq_trans((a $one *), (a 0 +), a)
+tr1 = mp(@left, @tr)
+res = mp(@p0a_h, @tr1)                # a * 1 = a
+closed = deduct(@res, (a natp))
+all = generalize(a, @closed)
+check ($P ∀)

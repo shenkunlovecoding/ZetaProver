@@ -1,5 +1,25 @@
 # ZetaProver Goals
 
+## Checked multiplication milestone
+
+v0.14.0 adds primitive multiplication `* : Nat → Nat → Nat` with the two Peano
+recursion equations and `natp` closure.  The rest of the kernel is unchanged.
+
+- `ax_mul_0(x)`: `x * 0 = 0`.  Unguarded, so `t * 0` can be rewritten before
+  `natp t` is available.
+- `ax_mul_succ(x, y)`: `natp x → natp y → x * succ y = x + x * y`.  The
+  right-hand side stays in `Nat` through `ax_natp_plus`, so induction on the
+  second factor is usable.
+- `ax_natp_mul(x, y)`: `natp x → natp y → natp (x * y)`.
+- `*` renders infix in `pretty`; the sort gate rejects non-Nat arguments.
+
+Checked examples: `examples/mul_one.zp` proves `natp a → a * 1 = a` in 36 steps;
+`examples/mul_two.zp` reuses it through
+`import one = "mul_one.zp" (a := a)` and proves `natp a → a * 2 = a + a` in 77
+steps; `examples/zero_mul.zp` proves `natp a → 0 * a = 0` by `nat_ind` in 76
+steps.  Commutativity, distributivity and a larger multiplication library
+remain open.
+
 ## Checked library-import milestone
 
 v0.13.0 turns `import` from "one theorem per file" into a library mechanism.
@@ -89,7 +109,7 @@ and indexed/parameterized source aliases remain open.
 
 ## Current Objective
 
-**Current version: v0.13.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.14.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -404,7 +424,7 @@ The current phase is complete only when:
 7. the next extension point is documented as a separate task rather than hidden
    in the milestone proof.
 
-## Status (v0.13.0)
+## Status (v0.14.0)
 
 All Definition-of-Done items above are met:
 
@@ -422,7 +442,7 @@ All Definition-of-Done items above are met:
 4. `docs/trust.md` and `docs/design.md` describe the implemented deduction
    layer, the successor-recursion axiom, bracket abstraction and the predicate
    normalizer macros.
-5. `cargo test` passes (228 tests, including the doctest) at default stack size.
+5. `cargo test` passes (234 tests, including the doctest) at default stack size.
    The 2,000-level display test and its quantified variant pass without an
    enlarged-stack workaround. `cargo clippy --all-targets` is clean, and
    `zetaprover check examples/zero_plus_universal.zp` /

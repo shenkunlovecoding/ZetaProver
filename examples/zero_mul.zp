@@ -1,0 +1,36 @@
+# ZetaProver — zero times anything:  natp a → 0 * a = 0
+#
+# Induction on a.  The base is the defining equation at zero; the step rewrites
+# 0 * k to 0 through the induction hypothesis and then 0 + 0 to 0.
+term P = λa. ((0 a *) 0 =)
+term stepPred = λk. ((k natp) ((k $P) ((k succ) $P) →) →)
+
+# ---- base: P 0 is 0 * 0 = 0, the defining equation at zero ----
+base_ax = ax_mul_0(0)
+base = fold_pred(@base_ax, $P, 0)
+
+# ---- step: natp k → (P k → P (succ k)) ----
+h_k = assume((k natp))
+h_pk = assume((k $P))
+pk_unfold = unfold_pred(@h_pk, $P, k)
+z = ax_natp_0()
+rec = ax_mul_succ(0, k)
+rec_z = mp(@z, @rec)
+rec_zk = mp(@h_k, @rec_z)
+with_ih = rewrite(@pk_unfold, @rec_zk)
+p0 = ax_plus_0()
+p0_0 = inst(@p0, 0)
+p0_z = mp(@z, @p0_0)
+tr = ax_eq_trans((0 (k succ) *), (0 0 +), 0)
+tr1 = mp(@with_ih, @tr)
+step_eq = mp(@p0_z, @tr1)
+step_body = fold_pred(@step_eq, $P, (k succ))
+step_imp = deduct(@step_body, (k $P))
+step_imp2 = deduct(@step_imp, (k natp))
+step_norm_k = unfold_pred(@step_imp2, $P, k)
+step_norm_sk = unfold_pred(@step_norm_k, $P, (k succ))
+step_pred_k = fold_pred(@step_norm_sk, $stepPred, k)
+step = forall_intro($stepPred, k, @step_pred_k)
+
+ind = nat_ind($P, @base, @step)
+check (λa. ((a natp) ((0 a *) 0 =) →) ∀)

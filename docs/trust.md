@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.13.0 prototype.
+and what is explicitly **not** claimed by the v0.14.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.13.0 |
+| prototype hole | v0.14.0 |
 |----------------|---------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -252,12 +252,28 @@ principle, so the usual Curry-paradox path is not available.
 * `natp x → natp y → x + succ y = succ (x + y)` — the successor recursion
   equation of addition.  With the right-zero axiom this is the usual recursive
   definition of `+` on its second argument.
+* `x * 0 = 0` — the zero recursion equation of multiplication.  It is
+  unguarded: the equation holds for every term of the fixed signature, exactly
+  like `a - 0 = a`, so a proof may rewrite `t * 0` before knowing `natp t`.
+* `natp x → natp y → x * succ y = x + x * y` — the successor recursion equation
+  of multiplication, guarded on both arguments like `ax_plus_succ`.  Its
+  right-hand side stays inside `Nat` through the addition closure axiom, which
+  is what makes an induction on the second factor go through.
+* `natp x → natp y → natp (x * y)` — the naturals are closed under
+  multiplication.
 * Induction schema, instantiated at an explicit predicate term `p`:
   `p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)`.
 
 The induction schema is valid for every well-typed predicate `p : Nat → Prop`.
 Unlike the spec's sketch, `p` is a schema parameter rather than a point-free
 quantification over predicates; the resulting instances are the same.
+
+Multiplication is the standard Peano recursion pair on its second argument, so
+the intended reading on `Nat` is the usual product; nothing about it can produce
+`False` that the addition axioms could not.  `x * 0 = 0` is the base equation of
+that reading and the successor equation is its step.  Checked instances:
+`a * 1 = a` (`mul_one.zp`), `a * 2 = a + a` (`mul_two.zp`, reusing the first
+lemma through the library import) and `0 * a = 0` by induction (`zero_mul.zp`).
 
 The left-zero rules used by M3 are derived, not separately assumed:
 
@@ -576,7 +592,7 @@ kernel has already checked the theorem that is reported.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.13.0 does not do so.
+  in parallel, but v0.14.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker, imports run sequentially in one kernel, and the
   replay cache is per process.  A cross-run cache would need a proof

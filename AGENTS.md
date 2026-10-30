@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.13.0`（Cargo workspace version）。
+- 版本：`v0.14.0`（Cargo workspace version）。
 - 当前分支：`main`。
 - 仓库首个提交包含从 baseline 到 M3 的全部代码与文档。
 - 已完成的里程碑：
@@ -127,8 +127,22 @@ Lean / Gentzen 风格：
     从不序列化 `Thm`，跨进程缓存被明确排除。
   - 新示例：`library_multi.zp`、`library_use.zp`、`library_param.zp`、
     `library_param_use.zp`。
-- 当前验证状态（v0.13.0）：默认栈 `cargo test` 228 passed，0 failed（含 doctest）；
-  `cargo clippy --all-targets` clean；全部 43 个 examples 检查通过。
+- v0.14.0：原生乘法 `* : Nat → Nat → Nat`。内核新增三条公理，规则集与
+  sort 语义其余部分不变。
+  - `ax_mul_0(x) : x * 0 = 0`（无 guard，可先重写掉 `t * 0` 再补 `natp t`）；
+  - `ax_mul_succ(x,y) : natp x → natp y → x * succ y = x + x * y`
+    （右侧经 `ax_natp_plus` 留在 Nat 片段，使对第二因子归纳可走）；
+  - `ax_natp_mul(x,y) : natp x → natp y → natp (x * y)`。
+  - display 把 `*` 与 `+`/`-` 一样做成中缀；sort gate 拒绝非 Nat 参数。
+  - 已证：`natp a → a * 1 = a`（`mul_one.zp`，36 步）、
+    `natp a → a * 2 = a + a`（`mul_two.zp`，77 步；用
+    `import one = "mul_one.zp" (a := a)` 复用，再 `inst` + `rewrite` 进
+    `ax_mul_succ`），以及 `natp a → 0 * a = 0`（`zero_mul.zp`，76 步，
+    `nat_ind` 归纳）。
+  - 交换律、分配律、`a * (b+c) = a*b + a*c`、`(a-b)-c = a-(b+c)`、
+    trichotomy 仍未证。
+- 当前验证状态（v0.14.0）：默认栈 `cargo test` 234 passed，0 failed（含 doctest）；
+  `cargo clippy --all-targets` clean；全部 46 个 examples 检查通过。
 
 ## 架构
 
@@ -258,8 +272,9 @@ cargo run -q -- rules
 - import 仍是 source replay：没有跨进程的证明证书缓存，也没有独立索引文件；
   被导入文件的最后一步必须 closed（中间 open 步骤可以被调用者 `deduct`）；
 - 算术库已包含 M3、完整三变量加法结合律、`a ≤ a+k`、`b≤a → b+(a-b)=a`、
-  `a≤b ↔ ∃k. a+k=b`、`a-a=0`；交换律、分配律、`a-b=0 ↔ a≤b`、
-  `(a-b)-c = a-(b+c)`、trichotomy 尚未完成；
+  `a≤b ↔ ∃k. a+k=b`、`a-a=0`、乘法及其 `a*1=a` / `a*2=a+a` / `0*a=0`；
+  乘法交换律/分配律、`a-b=0 ↔ a≤b`、`(a-b)-c = a-(b+c)`、trichotomy
+  尚未完成；
 - `rewrite` 只替换第一个 root-first、left-to-right occurrence；
 - 顺序检查，没有并行；没有 proof compression / GVN。
 

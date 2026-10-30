@@ -1,8 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.13.0 (implemented)**.
+**Status:** Rust prototype specification, **v0.14.0 (implemented)**.
 
-Milestone status at v0.13.0:
+Milestone status at v0.14.0:
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -18,6 +18,7 @@ Milestone status at v0.13.0:
 | equivalence introduction | implemented (`ax_iff_intro` + `iff_intro`) | `examples/iff_intro.zp` |
 | primitive order `≤` / `<` | implemented with Peano axioms | `examples/order_basics.zp`, `examples/order_sugar.zp` |
 | truncated subtraction `-` | implemented with recursion axioms | `examples/sub_basics.zp`, `examples/sub_add.zp`, `examples/le_exists_add.zp` |
+| multiplication `*` | implemented with Peano recursion axioms | `examples/mul_one.zp`, `examples/mul_two.zp`, `examples/zero_mul.zp` |
 | disjunction `∨` | implemented with intro/elim axioms | `examples/nat_cases.zp` |
 | function congruence / weakening | implemented (`congr_fun`, `ax_imp_1`, `weaken`) | `examples/or_basics.zp` |
 | addition monotonicity / cancellation | implemented | `examples/order_more.zp` |
@@ -26,7 +27,7 @@ Milestone status at v0.13.0:
 | checked library imports | implemented (multi-theorem exports, scoped parameters, import-time substitution, per-run replay cache) | `examples/library_use.zp`, `examples/library_param_use.zp` |
 | `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 
-The v0.13.0 implementation covers the trusted core, the sort gate, universal
+The v0.14.0 implementation covers the trusted core, the sort gate, universal
 generalization and existential elimination, Hilbert deduction, all three M
 milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
 macros, primitive falsity and defined negation, Peano successor separation,
@@ -372,6 +373,9 @@ ax_natp_succ()       ⊢ ∀x. natp x → natp (succ x)
 ax_natp_plus(x,y)    ⊢ natp x → natp y → natp (x + y)
 ax_plus_0()           ⊢ ∀x. natp x → x + 0 = x
 ax_plus_succ(x,y)     ⊢ natp x → natp y → x + succ y = succ (x + y)
+ax_mul_0(x)          ⊢ x * 0 = 0
+ax_mul_succ(x,y)     ⊢ natp x → natp y → x * succ y = x + x * y
+ax_natp_mul(x,y)     ⊢ natp x → natp y → natp (x * y)
 ax_succ_ne_zero()      ⊢ (succ 0 = 0) → False
 ax_succ_injective(x,y)  ⊢ (succ x = succ y) → x = y
 ax_nat_ind(p)         ⊢ p 0 → (∀x. natp x → (p x → p (succ x))) → (∀x. natp x → p x)
@@ -416,6 +420,15 @@ second argument.  The left-zero rules used by M3 are derived instances:
 `ax_natp_plus(x,y)` has shape `natp x → natp y → natp (x + y)` and is
 used to keep compound arithmetic terms inside the Nat fragment.
 
+`ax_mul_0` and `ax_mul_succ` are the two recursion equations of `*` on the
+second argument.  The zero equation is unguarded, so `t * 0` can be rewritten
+away before `natp t` is known; the successor equation is guarded on both
+arguments, mirroring `ax_plus_succ`, and its right-hand side `x + x * y` stays
+inside Nat through `ax_natp_plus`.  `ax_natp_mul(x,y)` is the matching closure
+schema.  Checked instances: `a * 1 = a` (`examples/mul_one.zp`), `a * 2 = a + a`
+reusing that lemma through the library import (`examples/mul_two.zp`), and
+`0 * a = 0` by induction (`examples/zero_mul.zp`).
+
 `ax_iff_intro(p,q)` is propositional extensionality: together with
 `ax_iff_left`/`ax_iff_right` it makes `=` on propositions a complete
 equivalence.  The untrusted `iff_intro(@p_imp_q, @q_imp_p)` macro expands to
@@ -442,6 +455,7 @@ False   : Prop
 0       : Nat
 succ    : Nat → Nat
 +       : Nat → Nat → Nat
+*       : Nat → Nat → Nat
 natp    : Nat → Prop
 =       : A → A → Prop
 →       : Prop → Prop → Prop
@@ -644,6 +658,7 @@ The current kernel does claim:
   `≤` / `<` order relations with their Peano axioms;
 - truncated subtraction, disjunction, function congruence, weakening and
   addition monotonicity/cancellation;
+- multiplication with `x * 0 = 0`, `x * succ y = x + x * y` and `natp` closure;
 - checked library lemmas `succ a + b = succ (a+b)`, `a ≤ a+k`,
   `b ≤ a → b + (a-b) = a`, and `a ≤ b = ∃k. a+k=b`;
 - zero-cost surface sugar for `≥`, `>` and `↔`;

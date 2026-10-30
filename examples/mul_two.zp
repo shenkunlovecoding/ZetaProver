@@ -1,0 +1,22 @@
+# ZetaProver — doubling:  natp a → a * 2 = a + a
+#
+# Reuses the checked library lemma `natp a → a * 1 = a`, instantiated at this
+# file's `a`, and rewrites it into the successor recursion equation at 1.
+import one = "mul_one.zp" (a := a)
+term two = ((0 succ) succ)
+term P = λa. ((a natp) ((a $two *) (a a +) =) →)
+
+h = assume((a natp))
+z = ax_natp_0()
+ns = ax_natp_succ()
+ns_inst = inst(@ns, 0)                # natp 0 → natp (succ 0)
+nz = mp(@z, @ns_inst)                 # natp (succ 0)
+rec = ax_mul_succ(a, (0 succ))
+rec_a = mp(@h, @rec)
+rec_s = mp(@nz, @rec_a)               # a * 2 = a + a * 1
+one_at_a = inst(@one, a)              # natp a → a * 1 = a
+one_eq = mp(@h, @one_at_a)            # a * 1 = a
+res = rewrite(@one_eq, @rec_s)        # a * 2 = a + a
+closed = deduct(@res, (a natp))
+all = generalize(a, @closed)
+check ($P ∀)

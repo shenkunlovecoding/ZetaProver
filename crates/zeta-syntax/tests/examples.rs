@@ -48,6 +48,9 @@ const SUB_ADD: &str = include_str!("../../../examples/sub_add.zp");
 const LE_EXISTS_ADD: &str = include_str!("../../../examples/le_exists_add.zp");
 const PLUS_EQ_LE: &str = include_str!("../../../examples/plus_eq_le.zp");
 const ORDER_MORE: &str = include_str!("../../../examples/order_more.zp");
+const MUL_ONE: &str = include_str!("../../../examples/mul_one.zp");
+const MUL_TWO: &str = include_str!("../../../examples/mul_two.zp");
+const ZERO_MUL: &str = include_str!("../../../examples/zero_mul.zp");
 const POINT_FREE_HELPERS: &str = include_str!("../../../examples/point_free_helpers.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
@@ -700,6 +703,8 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_natp_0" | "ax_natp_succ" | "ax_plus_0" => "",
             "ax_natp_plus" => "0, (0 succ)",
             "ax_plus_succ" => "0, (0 succ)",
+            "ax_mul_0" => "0",
+            "ax_mul_succ" | "ax_natp_mul" => "0, (0 succ)",
             "ax_succ_ne_zero" => "",
             "ax_succ_injective" => "0, (0 succ)",
             "ax_le_refl" | "ax_le_zero" | "ax_le_succ" | "ax_not_lt_zero" => "0",
@@ -1449,4 +1454,49 @@ fn a_diamond_import_reuses_the_checked_result() {
                 .prop
         )
     );
+}
+
+#[test]
+fn checks_multiplication_by_one() {
+    let (kernel, execution) = run(MUL_ONE);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp (= (* (0 succ) C) I Φ) Φ) ∀)"
+    );
+    assert!(execution.steps.iter().any(|step| step.rule == "ax_mul_0"));
+    assert!(execution
+        .steps
+        .iter()
+        .any(|step| step.rule == "ax_mul_succ"));
+}
+
+#[test]
+fn checks_doubling_through_the_library_lemma() {
+    let (kernel, execution) = run(MUL_TWO);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp (= (* ((0 succ) succ) C) (+ I S) Φ) Φ) ∀)"
+    );
+    // The `a * 1 = a` lemma is replayed from `mul_one.zp` at the caller's `a`.
+    assert!(execution
+        .steps
+        .iter()
+        .any(|step| step.name == "one::all#13"));
+    assert!(execution
+        .steps
+        .iter()
+        .any(|step| step.rule == "import/ax_mul_0"));
+}
+
+#[test]
+fn checks_zero_times_universal() {
+    let (kernel, execution) = run(ZERO_MUL);
+    assert!(execution.conclusion.is_closed());
+    assert_eq!(
+        kernel.rpn(execution.conclusion.prop()),
+        "((→ natp ((= (0 *) B) 0 C) Φ) ∀)"
+    );
+    assert!(execution.steps.iter().any(|step| step.rule == "ax_nat_ind"));
 }
