@@ -1,0 +1,4 @@
+# Instantiate classical contraposition with composite propositions.
+classical
+import theorem = "../../library/logic/classical_contrapositive.zp" (p := (0 0 =), q := ((0 succ) 0 =))
+check (((((0 succ) 0 =) False →) ((0 0 =) False →) →) ((0 0 =) ((0 succ) 0 =) →) →)

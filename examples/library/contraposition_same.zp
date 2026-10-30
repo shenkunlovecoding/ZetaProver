@@ -1,0 +1,3 @@
+# Equal parameters check hypothesis-set aliasing.
+import theorem = "../../library/logic/contraposition.zp" (p := (a natp), q := (a natp))
+check (((a natp) (a natp) →) (((a natp) False →) ((a natp) False →) →) →)

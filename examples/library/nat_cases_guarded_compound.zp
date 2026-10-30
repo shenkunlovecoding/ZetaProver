@@ -1,0 +1,12 @@
+# Instantiate guarded cases at a composite natural term, deriving its natp.
+import cases = "../../library/nat/basic/nat_cases_guarded.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+closure = ax_natp_plus(a, b)
+closure_a = mp(@ha, @closure)
+sum_nat = mp(@hb, @closure_a)
+one = inst(@cases, (a b +))
+result = mp(@sum_nat, @one)
+b_imp = deduct(@result, (b natp))
+a_imp = deduct(@b_imp, (a natp))
+check ((a natp) ((b natp) (((a b +) 0 =) ((λk. ((k natp) ((a b +) (k succ) =) ∧)) ∃) ∨) →) →)

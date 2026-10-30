@@ -1,0 +1,4 @@
+# Assert the other exported direction independently at a compound term.
+import nonzero = "../../library/nat/basic/succ_ne_zero.zp"
+forward = inst(@nonzero::succ_ne_zero, (a b +))
+check ((((a b +) succ) 0 =) False →)

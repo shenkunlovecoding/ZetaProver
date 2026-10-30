@@ -1,0 +1,19 @@
+# Classical proof by contradiction: (¬p -> False) -> p (double negation elimination).
+# Explicit opt-in; ax_lem is the only classical axiom.
+classical
+term np = (p False →)
+term nnp = ($np False →)
+h_nnp = assume($nnp)
+lem = ax_lem(p)
+h_p = assume(p)
+p_branch = deduct(@h_p, p)
+h_np = assume($np)
+false_proof = mp(@h_np, @h_nnp)
+p_by_false = exfalso(@false_proof, p)
+np_branch = deduct(@p_by_false, $np)
+elim = ax_or_elim(p, $np, p)
+elim1 = mp(@lem, @elim)
+elim2 = mp(@p_branch, @elim1)
+p_proof = mp(@np_branch, @elim2)
+result = deduct(@p_proof, $nnp)
+check ($nnp p →)

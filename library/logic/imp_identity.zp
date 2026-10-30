@@ -1,0 +1,6 @@
+# Constructive implication identity, valid for any proposition parameter.
+# A single hypothesis is discharged once; there are no distinct assumptions
+# that can collapse under import-time parameter substitution.
+hp = assume(p)
+result = deduct(@hp, p)
+check (p p →)

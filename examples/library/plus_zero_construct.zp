@@ -1,0 +1,7 @@
+# Zero-sum construction at composite summands.
+import zero = "../../library/nat/add/plus_eq_zero.zp"
+term x = (a b +)
+term y = (c d +)
+one = inst(@zero::construct, $x)
+two = inst(@one, $y)
+check (($x 0 =) (($y 0 =) (($x $y +) 0 =) →) →)

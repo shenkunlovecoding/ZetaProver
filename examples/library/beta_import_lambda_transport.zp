@@ -1,0 +1,10 @@
+# Import a lambda predicate at its checked beta normal form. The import
+# exposes Q = Q_nf as schema::__beta_P; transport remains explicit.
+term Q = λx. ((x (0 I) =))
+term Q_nf = (= 0 C)
+import schema = "../../library/logic/not_exists_forall_not.zp" (P := beta($Q))
+sym = ax_eq_sym($Q, $Q_nf)
+back = mp(@schema::__beta_P, @sym)
+first = rewrite_at(@back, @schema, (0 0 0))
+result = rewrite_at(@back, @first, (1 0 0 1))
+check ((($Q ∃) False →) (((→ $Q B) False C) ∀) →)

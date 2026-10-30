@@ -1,0 +1,15 @@
+# Independent schema client with the native binary predicate ≤.
+# The two successor premises are explicit assumptions, not claimed theorems.
+import double = "../../library/nat/induction/double_induction.zp" (F := ≤)
+term base = (0 0 ≤)
+term vertical = (λm. ((m natp) ((m 0 ≤) ((m succ) 0 ≤) →) →))
+term horizontal = (λm. ((m natp) ((λn. ((n natp) ((m n ≤) (m (n succ) ≤) →) →)) ∀) →))
+h_vert = assume(($vertical ∀))
+h_horiz = assume(($horizontal ∀))
+base = ax_le_refl(0)
+one = mp(@base, @double)
+two = mp(@h_vert, @one)
+all = mp(@h_horiz, @two)
+horiz_imp = deduct(@all, ($horizontal ∀))
+result = deduct(@horiz_imp, ($vertical ∀))
+check (($vertical ∀) (($horizontal ∀) ((λm. ((m natp) ((λn. ((n natp) (m n ≤) →)) ∀) →)) ∀) →) →)

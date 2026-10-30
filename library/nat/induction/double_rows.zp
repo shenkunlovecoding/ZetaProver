@@ -1,0 +1,13 @@
+# Parameterized row-wise double induction, with F : Nat -> Nat -> Prop.
+# If the entire zero row holds and each entire row yields its successor row,
+# all rows hold. F is a module schema parameter, not a quantified predicate.
+term row = λm. ((λn. ((n natp) (m n F) →)) ∀)
+term base = (0 $row)
+term step = (λm. ((m natp) ((m $row) ((m succ) $row) →) →))
+term step_all = ($step ∀)
+h_base = assume($base)
+h_step = assume($step_all)
+all_rows = nat_ind($row, @h_base, @h_step)
+step_imp = deduct(@all_rows, $step_all)
+result = deduct(@step_imp, $base)
+check ($base ($step_all ((λm. ((m natp) (m $row) →)) ∀) →) →)

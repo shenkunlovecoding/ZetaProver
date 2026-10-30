@@ -1,0 +1,181 @@
+# ZetaProver — truncated subtraction recovers the sum:
+#   ∀a. natp a → ∀b. natp b → (b ≤ a → b + (a - b) = a)
+#
+# Induction on a, with b universally quantified in the predicate.  The step
+# splits b into 0 and succ k.  The 0 branch rewrites `0 - b` and `b + 0`; the
+# successor branch uses `succ a - succ k = a - k`, the induction hypothesis at
+# k, and `succ k + x = succ (k + x)`.
+
+import zero_plus = "../add/zero_plus_universal.zp"
+import left_succ = "../add/left_succ_plus.zp"
+import cases = "../basic/nat_cases.zp"
+
+term Q = λa. ((λb. ((b natp) ((b a ≤) ((b (a b -) +) a =) →) →)) ∀)
+term bodyZero = λb. ((b natp) ((b 0 ≤) ((b (0 b -) +) 0 =) →) →)
+term bodySucc = λb. ((b natp) ((b (a succ) ≤) ((b ((a succ) b -) +) (a succ) =) →) →)
+term stepPred = λa. ((a natp) ((a $Q) ((a succ) $Q) →) →)
+term targetPred = λa. ((a natp) (a $Q) →)
+term plus_zero_pred = λx. ((x natp) ((x 0 +) x =) →)
+term p_zero_plus = λn. ((n natp) ((0 n +) n =) →)
+term p_cases = λb. ((b natp) ((b 0 =) ((λk. (b (k succ) =)) ∃) ∨) →)
+term a_natp = (a natp)
+term b_natp = (b natp)
+
+# ------------------------------------------------------------------
+# Base:  Q 0  =  ∀b. natp b → (b ≤ 0 → b + (0 - b) = 0)
+# ------------------------------------------------------------------
+h_b0 = assume($b_natp)
+h_le0 = assume((b 0 ≤))
+
+zero_le_b = ax_le_zero(b)
+antisym0 = ax_le_antisym(b, 0)
+antisym0_mid = mp(@h_le0, @antisym0)             # 0 ≤ b → b = 0
+b_eq_0 = mp(@zero_le_b, @antisym0_mid)           # b = 0
+
+sub_zero_b = ax_sub_zero(b)                      # 0 - b = 0
+b_plus_sub = congr_fun(@sub_zero_b, (b +))       # b + (0 - b) = b + 0
+
+plus0_ax = ax_plus_0()
+inst_plus0_b = instantiate_mp(@plus0_ax, $plus_zero_pred, b)
+plus0_b_imp = unfold_pred(@inst_plus0_b, $plus_zero_pred, b)
+b_plus_0 = mp(@h_b0, @plus0_b_imp)               # b + 0 = b
+
+trans_base = ax_eq_trans((b (0 b -) +), (b 0 +), b)
+after_sub = mp(@b_plus_sub, @trans_base)         # (b + 0 = b) → b + (0-b) = b
+b_plus_sub_eq_b = mp(@b_plus_0, @after_sub)      # b + (0-b) = b
+base_concl = rewrite_at(@b_eq_0, @b_plus_sub_eq_b, (1))
+                                                 # b + (0-b) = 0
+
+base_le_imp = deduct(@base_concl, (b 0 ≤))       # b ≤ 0 → b + (0-b) = 0
+base_b_imp = deduct(@base_le_imp, $b_natp)       # natp b → (b ≤ 0 → ...)
+base_folded = fold_pred(@base_b_imp, $bodyZero, b)
+base_body = forall_intro($bodyZero, b, @base_folded)
+base = fold_pred(@base_body, $Q, 0)              # Q 0
+
+# ------------------------------------------------------------------
+# Step:  natp a → (Q a → Q (succ a))
+# ------------------------------------------------------------------
+h_a = assume($a_natp)
+h_qa = assume((a $Q))
+qa_unfold = unfold_pred(@h_qa, $Q, a)            # ∀b. natp b → (b ≤ a → ...)
+
+# natp (succ a)
+term natp_succ_pred = λx. ((x natp) ((x succ) natp) →)
+natp_succ_ax = ax_natp_succ()
+inst_natp_succ = instantiate_mp(@natp_succ_ax, $natp_succ_pred, a)
+natp_succ_imp = unfold_pred(@inst_natp_succ, $natp_succ_pred, a)
+natp_succ_a = mp(@h_a, @natp_succ_imp)           # natp (succ a)
+
+h_b = assume($b_natp)
+h_le = assume((b (a succ) ≤))
+
+# b = 0 ∨ ∃k. b = succ k
+cases_inst = instantiate_mp(@cases, $p_cases, b)
+cases_imp = unfold_pred(@cases_inst, $p_cases, b)
+cases_disj = mp(@h_b, @cases_imp)
+
+# ------------------------------------------------------------------
+# Branch 1:  b = 0
+# ------------------------------------------------------------------
+h_b_zero = assume((b 0 =))
+
+sub_succ_a_0 = ax_sub_0((a succ))                # succ a - 0 = succ a
+c0 = congr_fun(@sub_succ_a_0, (0 +))             # 0 + (succ a - 0) = 0 + succ a
+
+inst_zero_plus = instantiate_mp(@zero_plus, $p_zero_plus, (a succ))
+zero_plus_imp = unfold_pred(@inst_zero_plus, $p_zero_plus, (a succ))
+zero_plus_succ_a = mp(@natp_succ_a, @zero_plus_imp)  # 0 + succ a = succ a
+
+trans_zero = ax_eq_trans((0 ((a succ) 0 -) +), (0 (a succ) +), (a succ))
+after_c0 = mp(@c0, @trans_zero)                  # (0 + succ a = succ a) → ...
+G_zero = mp(@zero_plus_succ_a, @after_c0)        # 0 + (succ a - 0) = succ a
+
+refl_Gb = ax_eq_refl(((b ((a succ) b -) +) (a succ) =))
+eq_b0_1 = rewrite(@h_b_zero, @refl_Gb)           # G(0, b) = G(b)
+eq_b0_2 = rewrite(@h_b_zero, @eq_b0_1)           # G(0, 0) = G(b)
+branch_zero = rewrite(@eq_b0_2, @G_zero)         # G(b)
+branch_zero_imp = deduct(@branch_zero, (b 0 =))
+
+# ------------------------------------------------------------------
+# Branch 2:  b = succ k
+# ------------------------------------------------------------------
+term R = λk. (b (k succ) =)
+term ex_b = ($R ∃)
+h_ex = assume($ex_b)
+h_bk = assume((b (k succ) =))
+
+# natp k
+natp_succ_k = rewrite(@h_bk, @h_b)               # natp (succ k)
+inv_ax = ax_natp_succ_inv(k)
+natp_k = mp(@natp_succ_k, @inv_ax)               # natp k
+
+# k ≤ a
+le_succ_k = rewrite(@h_bk, @h_le)                # succ k ≤ succ a
+reflect_ax = ax_le_succ_reflect(k, a)
+k_le_a = mp(@le_succ_k, @reflect_ax)             # k ≤ a
+
+# induction hypothesis at k
+term bodyA = λb. ((b natp) ((b a ≤) ((b (a b -) +) a =) →) →)
+inst_qa = instantiate_mp(@qa_unfold, $bodyA, k)
+qa_k_imp = unfold_pred(@inst_qa, $bodyA, k)
+qa_k_mid = mp(@natp_k, @qa_k_imp)                # k ≤ a → k + (a-k) = a
+ih_eq = mp(@k_le_a, @qa_k_mid)                   # k + (a-k) = a
+ih_succ = congr_fun(@ih_eq, succ)                # succ (k+(a-k)) = succ a
+
+# natp (a - k)
+nat_sub_ax = ax_natp_sub(a, k)
+nat_sub_mid = mp(@h_a, @nat_sub_ax)              # natp k → natp (a-k)
+nat_sub = mp(@natp_k, @nat_sub_mid)              # natp (a-k)
+
+# succ k + (a-k) = succ (k+(a-k))
+term p_left = λx. ((x natp) ((λy. ((y natp) (((x succ) y +) ((x y +) succ) =) →)) ∀) →)
+inst_left_k = instantiate_mp(@left_succ, $p_left, k)
+left_k_imp = unfold_pred(@inst_left_k, $p_left, k)
+left_k_forall = mp(@natp_k, @left_k_imp)
+term p_inner = λy. ((y natp) (((k succ) y +) ((k y +) succ) =) →)
+inst_left_ak = instantiate_mp(@left_k_forall, $p_inner, (a k -))
+left_ak_imp = unfold_pred(@inst_left_ak, $p_inner, (a k -))
+left_eq = mp(@nat_sub, @left_ak_imp)             # succ k + (a-k) = succ(k+(a-k))
+
+# succ a - succ k = a - k, lifted under succ k +
+sub_ss = ax_sub_succ(a, k)
+c_ss = congr_fun(@sub_ss, ((k succ) +))
+                                                 # succ k + (succ a - succ k) = succ k + (a-k)
+trans_step1 = ax_eq_trans(((k succ) ((a succ) (k succ) -) +), ((k succ) (a k -) +), ((k (a k -) +) succ))
+after_step1 = mp(@c_ss, @trans_step1)
+after_step2 = mp(@left_eq, @after_step1)         # ... = succ (k+(a-k))
+trans_step2 = ax_eq_trans(((k succ) ((a succ) (k succ) -) +), ((k (a k -) +) succ), (a succ))
+after_step3 = mp(@after_step2, @trans_step2)
+G_succ_k = mp(@ih_succ, @after_step3)            # succ k + (succ a - succ k) = succ a
+
+# transfer G(succ k) to G(b)
+refl_Gb2 = ax_eq_refl(((b ((a succ) b -) +) (a succ) =))
+eq_bk_1 = rewrite(@h_bk, @refl_Gb2)              # G(succ k, b) = G(b)
+eq_bk_2 = rewrite(@h_bk, @eq_bk_1)               # G(succ k, succ k) = G(b)
+branch_succ = rewrite(@eq_bk_2, @G_succ_k)       # G(b)
+branch_succ_imp = deduct(@branch_succ, (b (k succ) =))
+branch_succ_folded = fold_pred(@branch_succ_imp, $R, k)
+ex_result = ex_elim($R, k, ((b ((a succ) b -) +) (a succ) =), @h_ex, @branch_succ_folded)
+                                                 # G(b)
+branch_succ_imp2 = deduct(@ex_result, $ex_b)     # (∃k...) → G(b)
+
+# ------------------------------------------------------------------
+# Combine the branches
+# ------------------------------------------------------------------
+or_rule = ax_or_elim((b 0 =), $ex_b, ((b ((a succ) b -) +) (a succ) =))
+or_mid1 = mp(@cases_disj, @or_rule)
+or_mid2 = mp(@branch_zero_imp, @or_mid1)
+G_b = mp(@branch_succ_imp2, @or_mid2)            # G(b)
+
+step_le_imp = deduct(@G_b, (b (a succ) ≤))
+step_b_imp = deduct(@step_le_imp, $b_natp)
+step_folded = fold_pred(@step_b_imp, $bodySucc, b)
+step_body = forall_intro($bodySucc, b, @step_folded)
+step_qa_imp = deduct(@step_body, (a $Q))
+step_natp_imp = deduct(@step_qa_imp, $a_natp)
+step_norm_qa = unfold_pred(@step_natp_imp, $Q, a)
+step_pred_a = fold_pred(@step_norm_qa, $stepPred, a)
+step = forall_intro($stepPred, a, @step_pred_a)
+
+ind = nat_ind($Q, @base, @step)                  # ∀a. natp a → Q a
+check ($targetPred ∀)

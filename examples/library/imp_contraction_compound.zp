@@ -1,0 +1,3 @@
+# Contraction with compound, overlapping proposition parameters.
+import theorem = "../../library/logic/imp_contraction.zp" (p := ((a natp) (b natp) ∧), q := (a natp))
+check ((((a natp) (b natp) ∧) (((a natp) (b natp) ∧) (a natp) →) →) (((a natp) (b natp) ∧) (a natp) →) →)

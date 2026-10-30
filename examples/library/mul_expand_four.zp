@@ -1,0 +1,43 @@
+# Expand (a+b)*(c+d) using only imported distributivity theorems.
+# This independent client contains no induction or copied proof body.
+import left = "../../library/nat/mul/mul_distrib_left.zp"
+import right = "../../library/nat/mul/mul_distrib_right.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+hc = assume((c natp))
+hd = assume((d natp))
+term sum_ab = (a b +)
+term sum_cd = (c d +)
+term ac = (a c *)
+term bc = (b c *)
+term ad = (a d *)
+term bd = (b d *)
+sum_nat_ax = ax_natp_plus(a, b)
+sum_nat_a = mp(@ha, @sum_nat_ax)
+sum_nat = mp(@hb, @sum_nat_a)
+
+# First expand by the sum on the right.
+r1 = inst(@right, $sum_ab)
+r2 = mp(@sum_nat, @r1)
+r3 = inst(@r2, c)
+r4 = mp(@hc, @r3)
+r5 = inst(@r4, d)
+r_eq = mp(@hd, @r5)
+
+# Expand the two products with the sum on the left.
+l1 = inst(@left, a)
+l2 = mp(@ha, @l1)
+l3 = inst(@l2, b)
+l4 = mp(@hb, @l3)
+lc = inst(@l4, c)
+lc_eq = mp(@hc, @lc)
+ld = inst(@l4, d)
+ld_eq = mp(@hd, @ld)
+with_c = rewrite(@lc_eq, @r_eq)
+expanded = rewrite(@ld_eq, @with_c)
+# Result uses ((ac+bc)+(ad+bd)); this explicit order is an expansion.
+d_imp = deduct(@expanded, (d natp))
+c_imp = deduct(@d_imp, (c natp))
+b_imp = deduct(@c_imp, (b natp))
+a_imp = deduct(@b_imp, (a natp))
+check ((a natp) ((b natp) ((c natp) ((d natp) (($sum_ab $sum_cd *) (($ac $bc +) ($ad $bd +) +) =) →) →) →) →)

@@ -1,0 +1,15 @@
+# Import all three derived transitivity interfaces at compound arguments.
+import trans = "../../library/nat/order/lt_trans.zp"
+term x = (a b +)
+term y = (c succ)
+term z = (d 0 +)
+first = inst(@trans::le_lt_trans, $x)
+second = inst(@first, $y)
+le_lt = inst(@second, $z)
+third = inst(@trans::lt_le_trans, $x)
+fourth = inst(@third, $y)
+lt_le = inst(@fourth, $z)
+fifth = inst(@trans::lt_trans, $x)
+sixth = inst(@fifth, $y)
+lt_lt = inst(@sixth, $z)
+check (($x $y <) (($y $z <) ($x $z <) →) →)

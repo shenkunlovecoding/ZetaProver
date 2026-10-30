@@ -1,0 +1,13 @@
+# Compound client for the first-class conjunction zero-sum criterion.
+import theorem = "../../library/nat/add/plus_eq_zero_iff.zp"
+term x = (a b +)
+term y = (c succ)
+hx = assume(($x natp))
+hy = assume(($y natp))
+one = inst(@theorem, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+y_guard = deduct(@four, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) (((($x $y +) 0 =) (($x 0 =) ($y 0 =) ∧) =)) →) →)

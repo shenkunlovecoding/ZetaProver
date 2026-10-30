@@ -1,0 +1,6 @@
+# Exercise the nested negation parameter q=not-not-p.
+classical
+import theorem = "../../library/logic/classical_not_and_iff_or_not.zp" (p := (a 0 =), q := (((a 0 =) False →) False →))
+term p = (a 0 =)
+term q = (($p False →) False →)
+check ((($p $q ∧) False →) (($p False →) ($q False →) ∨) =)

@@ -1,0 +1,65 @@
+# Constructive decidability of equality on natural numbers.
+# Trichotomy supplies a<b, a=b, or b<a; either strict inequality excludes
+# equality by substitution and strict irreflexivity, without ax_lem.
+import tri = "trichotomy.zp"
+import irrefl = "lt_irrefl.zp"
+term eq = (a b =)
+term neq = ($eq False →)
+term decision = ($eq $neq ∨)
+term alt = ($eq (b a <) ∨)
+ha = assume((a natp))
+hb = assume((b natp))
+t1 = inst(@tri, a)
+t2 = mp(@ha, @t1)
+t3 = inst(@t2, b)
+t4 = mp(@hb, @t3)
+
+# a<b implies a!=b.
+hlt = assume((a b <))
+heq1 = assume($eq)
+b_lt_b = rewrite(@heq1, @hlt)
+ir_b = inst(@irrefl, b)
+ir_bn = mp(@hb, @ir_b)
+false_b = mp(@b_lt_b, @ir_bn)
+neq_from_lt = deduct(@false_b, $eq)
+right_ax1 = ax_or_intro_right($eq, $neq)
+dec_from_lt = mp(@neq_from_lt, @right_ax1)
+branch_lt = deduct(@dec_from_lt, (a b <))
+
+# Equality is the left disjunct.
+heq2 = assume($eq)
+left_ax = ax_or_intro_left($eq, $neq)
+dec_from_eq = mp(@heq2, @left_ax)
+branch_eq = deduct(@dec_from_eq, $eq)
+
+# b<a implies a!=b.
+hblt = assume((b a <))
+heq3 = assume($eq)
+sym_ax = ax_eq_sym(a, b)
+b_eq_a = mp(@heq3, @sym_ax)
+a_lt_a = rewrite(@b_eq_a, @hblt)
+ir_a = inst(@irrefl, a)
+ir_an = mp(@ha, @ir_a)
+false_a = mp(@a_lt_a, @ir_an)
+neq_from_blt = deduct(@false_a, $eq)
+right_ax2 = ax_or_intro_right($eq, $neq)
+dec_from_blt = mp(@neq_from_blt, @right_ax2)
+branch_blt = deduct(@dec_from_blt, (b a <))
+
+# Merge branches and close guards.
+halt = assume($alt)
+tail_ax = ax_or_elim($eq, (b a <), $decision)
+tail0 = mp(@halt, @tail_ax)
+tail1 = mp(@branch_eq, @tail0)
+tail2 = mp(@branch_blt, @tail1)
+tail_branch = deduct(@tail2, $alt)
+outer_ax = ax_or_elim((a b <), $alt, $decision)
+outer0 = mp(@t4, @outer_ax)
+outer1 = mp(@branch_lt, @outer0)
+conclusion = mp(@tail_branch, @outer1)
+b_imp = deduct(@conclusion, (b natp))
+b_all = generalize(b, @b_imp)
+a_imp = deduct(@b_all, (a natp))
+result = generalize(a, @a_imp)
+# Explicit RPN of result is recorded by the checker; compound client checks
+# a concrete instantiated proposition against an independent readable target.

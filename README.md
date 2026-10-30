@@ -6,58 +6,35 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.15.0 prototype.**  The trusted kernel, flat proof-script format and
-> checker work end to end, with three quantified Peano milestones checked:
+> **Status: v0.16.0 — PA-Core 1.0 released.**  The trusted kernel, the flat
+> proof-script format and the checker work end to end, and `library/` now holds
+> a complete constructive core arithmetic library: 123 modules, 145 closed
+> exports, 118 client proofs.
 >
 > ```text
 > ∀n. natp n → natp n
 > ∀n. natp n → n + 0 = n
 > ∀n. natp n → 0 + n = n
+> ∀n. natp n → ∀m. natp m → n + m = m + n
+> ∀n. natp n → ∀m. natp m → n * m = m * n
+> ∀n. natp n → ∀m. natp m → (n < m ∨ n = m ∨ m < n)
 > ```
->
-> v0.10.0 adds the existential quantifier (`ax_ex_intro` + `ex_elim`, sharing
-> the eigenparameter freshness check with `forall_intro`), propositional
-> extensionality (`ax_iff_intro` / `iff_intro`), and primitive `≤` / `<` order
-> relations with their Peano axioms.  `≥`, `>` and `↔` are zero-cost surface
-> sugar; no kernel constants back them.
->
-> v0.12.0 adds the point-free helper macros `inst(@∀p, x)`,
-> `generalize(x, @thm)` and `normalize(@thm)`, and makes `check` compare a
-> readable `λ` target with the folded predicate by normalizing both sides at a
-> fresh parameter.  No kernel rule or axiom changes.
->
-> v0.13.0 turns `import` into a library mechanism: a file exports every named
-> step (`@lib::step`), its `term` definitions (`$lib::term`) and its
-> conclusion (`@lib`); free parameters become private atoms so loading a lemma
-> can no longer pin the importer's sort table; `(param := term)` instantiates a
-> parameterized file at import time; and a diamond import is checked once per
-> run.  Kernel rules and axioms are unchanged.
->
-> v0.15.0 adds an **opt-in classical layer**: one axiom `ax_lem(p) : p ∨ ¬p`,
-> usable only in a file that starts with a `classical` declaration.  Without
-> that declaration the file is constructive: using `ax_lem`, or importing a
-> proof that used it, is an execution error.  DNE is derived from `ax_lem`
-> (`examples/classical_dne.zp`), not assumed.  Kernel rules are unchanged.
->
-> v0.14.0 adds primitive multiplication `*` with the Peano recursion equations
-> `x * 0 = 0` and `natp x → natp y → x * succ y = x + x * y`, plus the `natp`
-> closure schema `ax_natp_mul`.  Checked instances: `a * 1 = a`, `a * 2 = a + a`
-> (reusing the first lemma through the library import) and `0 * a = 0` by
-> induction.  No other kernel rule or axiom changes.
->
-> v0.11.0 adds truncated subtraction (`-` with `a - 0 = a`, `0 - b = 0`,
-> `succ a - succ b = a - b`), disjunction (`∨` with intro/elim), function
-> congruence (`congr_fun`), Hilbert A1 / `weaken`, and addition
-> monotonicity/cancellation for `≤`.  Checked library lemmas include
-> `succ a + b = succ (a+b)`, `a ≤ a+k`, `b ≤ a → b+(a-b)=a`, and
-> `a ≤ b = ∃k. a+k=b`.
 >
 > The kernel is untyped as an AST but **sort-checked** at the theorem boundary.
 > It has universal generalization (`forall_intro`) over admissible arbitrary
 > parameters and Hilbert deduction (`assume` / `deduct` / `close`) with explicit,
-> immutable hypothesis sets — no Gentzen context.  The surface language also
-> supports `λx. body`, compiled by bracket abstraction into `I/K/B/C/S/Φ`.  This is
-> still not a mathematics library.
+> immutable hypothesis sets — no Gentzen context.  The surface language supports
+> `λx. body`, compiled by bracket abstraction into `I/K/B/C/S/Φ`, and real proof
+> terms stay flat: no tactic state, no goal stack, no mutable context.
+>
+> Kernel additions since the M3 milestone were all logic or Peano schemas,
+> never arithmetic shortcuts: existential and order axioms (v0.10.0),
+> subtraction and disjunction (v0.11.0), multiplication (v0.14.0), the
+> constructively primitive conjunction `∧`, and one opt-in classical axiom
+> `ax_lem` (v0.15.0).  Every
+> theorem in the library is derived from those.  See
+> [`docs/pa-core.md`](docs/pa-core.md) for the coverage of A0–A8 and
+> [`docs/pa-library.md`](docs/pa-library.md) for the full theorem list.
 
 ```console
 $ cargo run -q -- check examples/plus_0_0.zp
@@ -140,6 +117,66 @@ Every `Thm` comes out of a kernel rule.  The full direct proofs are in
 [`crates/zeta-core/tests/plus_zero.rs`](crates/zeta-core/tests/plus_zero.rs),
 [`crates/zeta-core/tests/universal.rs`](crates/zeta-core/tests/universal.rs) and
 [`crates/zeta-core/tests/induction.rs`](crates/zeta-core/tests/induction.rs).
+
+---
+
+## PA-Core 1.0
+
+`library/` is a Peano arithmetic library built on the kernel, not a special
+mode of it.  A module is an ordinary checked `.zp` file; importing it replays
+and re-checks it in the importer's kernel.
+
+```text
+library/logic/          implication, conjunction, disjunction, quantifiers,
+                        classical layer
+library/nat/basic/      successor, case analysis, predecessor
+library/nat/add/        zero, recursion, commutativity, associativity, cancellation
+library/nat/order/      linear order, trichotomy, decidability, monotonicity
+library/nat/sub/        truncated subtraction and its order adjunction
+library/nat/mul/        commutative semiring, order theory, cancellation, zero factors
+library/nat/induction/  strong/offset/interval induction, bounded search, least element
+examples/library/       client proofs that only import, never copy proof bodies
+```
+
+What the release covers:
+
+- 123 modules and 145 closed exports, listed in
+  [`docs/pa-library.md`](docs/pa-library.md) and machine-readable in
+  [`library/catalog.json`](library/catalog.json);
+- 118 client proofs in `examples/library/` that instantiate the modules at
+  compound terms (`(a+b)+(c+d)`, `(a+b)*(c+d)`, `a-(b+c)`, ...), at predicates
+  (strong induction, bounded search, least element) and at classical theorems;
+- constructive by default: the six `classical_*` exports live in modules that
+  declare `classical` and are rejected by constructive importers;
+- no arithmetic axiom was added for any library theorem.  The kernel gained one
+  logic rule set (`∧`, `ax_and_intro` / `ax_and_left` / `ax_and_right`) while
+  the library was built.
+
+Arithmetic statements use relativised quantifiers: `∀ᴺx. P` is
+`∀x. natp x → P x`, and `∃ᴺx. P` is `∃x. natp x ∧ P x`.  A witness therefore
+always carries its `natp` conjunct:
+
+```console
+$ cargo run -q -- check examples/library/plus_four_rearrange.zp
+✓ examples/library/plus_four_rearrange.zp: 1012 steps in 21.26ms
+  ⊢ (natp(a) → (natp(b) → (natp(c) → (natp(d) →
+      (((a + b) + (c + d)) = ((a + c) + (b + d)))))))
+```
+
+Instantiating a library theorem is ordinary flat proving: `import` the module,
+`inst` it at a term, `mp` the guards.  The catalog is generated by replay, not
+maintained by hand, and verification re-checks every entry:
+
+```console
+python3 tools/build_pa_catalog.py   # regenerate library/catalog.json + docs/pa-library.md
+python3 tools/verify_pa_catalog.py  # 145 entries: exact RPN, closed, digests, DAG footprint
+python3 tools/replay_all.py         # all 289 .zp files in library/ and examples/
+```
+
+Each catalog entry pins the export's exact primitive dependency footprint, so
+"which axioms does this theorem use" is answered from the proof DAG rather than
+from a hand-written list.  `docs/pa-core.md` maps the library onto the A0–A8
+release plan and describes the classical gate.
 
 ---
 
@@ -792,7 +829,7 @@ ZetaProver is designed around a finite action space and immediate local feedback
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
 10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.15.0 checker replays them sequentially.
+   possible, but the v0.16.0 checker replays them sequentially.
 
 ---
 
@@ -807,16 +844,18 @@ ZetaProver is designed around a finite action space and immediate local feedback
   sort gate at the kernel boundary, documented trust assumptions.
 * **Phase 3 — Usability: partial.**
   Canonical RPN parser/printer, a readable display layer, universal
-  generalization, Hilbert deduction, derived-rule macros and λ/bracket
-  abstraction exist.  Sections remain unimplemented; general bracket
-  abstraction with `S` is implemented.
+  generalization, Hilbert deduction, derived-rule macros, λ/bracket
+  abstraction with `S`, point-free helpers (`inst` / `generalize` /
+  `normalize`) and a 123-module arithmetic library exist.
 * **Phase 4 — AI integration: partial.**
   Deterministic flat traces, step-level checking, JSON traces, a printed rule
   vocabulary and localized errors exist.  RL rewards, beam search and model
   integration are future work.
-* **Phase 5 — Mathematics: minimal.**
-  A small fragment of Peano arithmetic.  No full predicate calculus, set theory
-  or standard library yet.
+* **Phase 5 — Mathematics: core arithmetic done.**
+  PA-Core 1.0 ships a checked core arithmetic library: order, addition,
+  multiplication, subtraction, induction schemas and a classical layer.
+  Number theory, set theory and a general first-order library are the next
+  steps.
 
 ### Checked addition associativity
 
@@ -880,10 +919,10 @@ subtraction proofs.  `ax_imp_1` / `weaken` supply the vacuous implication that
 the primitive `deduct` rule cannot add.  `congr_fun(@a_eq_b, f)` lifts an
 equation under a fixed function.
 
-The remaining subtraction/order targets — `a - b = 0 ↔ a ≤ b`,
-`(a - b) - c = a - (b + c)`, and trichotomy — are documented in
-[docs/design.md](docs/design.md); their proof plans use the same induction and
-case-split infrastructure.
+The library derives the full truncated-subtraction interface: `a - b = 0 ↔ a ≤ b`,
+`0 < a - b ↔ b < a`, `(a - b) - c = a - (b + c)`, `(a + c) - (b + c) = a - b`,
+`a - b ≤ c ↔ a ≤ b + c`, both monotonicity directions and the four
+`b ≤ a` recovery laws (`library/nat/sub/`).
 
 ### Multiplication
 
@@ -909,9 +948,11 @@ induction on the second factor work.  Checked instances:
   induction on `a`.
 
 `*` is rendered infix by display like `+` and `-`, and rejected for non-Nat
-arguments by the same sort gate.  Commutativity, distributivity and a fuller
-multiplication library are open roadmap items; the recursion equations above
-are the starting point.
+arguments by the same sort gate.  The library derives the commutative semiring
+(`mul_comm`, `mul_assoc`, both distributive laws), order monotonicity and
+reflection under positive factors, nonzero cancellation, the zero-product and
+unit-factor criteria, and multiplication over truncated subtraction
+(`library/nat/mul/`).
 
 ### Classical opt-in
 
@@ -953,29 +994,26 @@ sort-checks the axiom, so a careless driver could still call it knowingly.
 
 ### Current expressive limits
 
-The v0.15.0 logic core can instantiate quantified axioms, chain them with `mp`,
-rewrite with proved equations, sort-check every step, generalize over an
-admissible parameter, eliminate existentials through a fresh parameter,
-discharge explicit hypotheses, run genuine induction proofs, elaborate
-`λx. body` into point-free combinators, use primitive order relations, and
-replay checked library files with namespaced exports, private parameters and
-import-time substitution.  It cannot yet:
+The v0.16.0 core instantiates quantified axioms, chains them with `mp`,
+rewrites with proved equations, sort-checks every step, generalizes over an
+admissible parameter, eliminates existentials through a fresh parameter,
+discharges explicit hypotheses, runs induction proofs (including strong,
+double and interval induction), elaborates `λx. body` into point-free
+combinators, and imports checked library modules with namespaced exports,
+private parameters and import-time substitution.  The limits are:
 
-* **reason classically by default** — `¬P` is `P → False`; classical steps are
-  available only through the `classical` opt-in, and files that use them are
-  marked by the declaration and visible as `ax_lem` in the trace;
-* **quantify beyond Nat** — `∀` and `∃` both range over the single base sort
-  `Nat`; there is no higher-order or many-sorted quantification;
-* **reason about order completely** — addition monotonicity/cancellation and
-  the `∃k. a + k = b` characterization are checked, but trichotomy and
-  `a - b = 0 ↔ a ≤ b` are not yet proved;
-* **provide a large arithmetic library** — universal addition associativity,
-  the subtraction lemmas and multiplication by one/two are checked;
-  multiplication commutativity/distributivity, `a - b = 0 ↔ a ≤ b`,
-  `(a-b)-c = a-(b+c)` and trichotomy remain future work;
-* **compress repeated sub-derivations** — GVN/lemma extraction is planned;
-* **cache a library across runs** — imports replay per process; a persistent
-  cache would require a proof-certificate format with its own checker.
+* **classical reasoning is opt-in** — `¬P` is `P → False`; classical steps need
+  a `classical` declaration, are visible as `ax_lem` in the trace, and imports
+  of a classical proof are rejected by constructive files;
+* **quantifiers range over Nat only** — there is no higher-order or
+  many-sorted quantification; a predicate reaches a library module as an
+  import parameter, not as a quantified value;
+* **normalization is beta-only** — saturated `I/K/B/C/S/Φ` prefixes reduce with
+  proof-producing witnesses; there is no η or function extensionality;
+* **imports replay per process** — the cache is per run; a cross-run cache
+  would need a proof-certificate format with its own checker;
+* **checking is sequential** and uncompressed — the dependency DAG is recorded
+  but not parallelized or factored into lemmas (GVN).
 
 ---
 
@@ -986,10 +1024,16 @@ crates/zeta-core/      trusted kernel (term arena, sort gate, Thm, rules, axioms
 crates/zeta-syntax/    untrusted parsing, display, bracket abstraction, macros, executor
   src/bracket.rs       λx. body  →  I/K/B/C/S/Φ
 crates/zeta-cli/       untrusted `zetaprover` binary
-examples/              checked proof scripts (M0-M3, tooling, library imports,
-                       separation, exists, iff, order, subtraction, multiplication)
+library/               PA-Core 1.0: Peano arithmetic modules (logic, nat/*)
+library/catalog.json   machine-readable public interface of the library
+examples/              checked proof scripts (M0-M3, tooling, library imports)
+examples/library/      client proofs that import library modules
+tools/                 catalog builder/verifier and full-corpus replay
 docs/trust.md          trust model, soundness argument, limitations
-docs/design.md         parameters, generalization, deduction and the M3 induction
+docs/design.md         parameters, generalization, deduction, induction
+docs/pa-core.md        PA-Core 1.0 coverage of A0-A8
+docs/pa-library.md     generated theorem index
+docs/pa-library-plan.md roadmap for the number-theory release
 SPEC.md                the design spec
 GOAL.md                milestones and acceptance criteria
 AGENTS.md              repository conventions for AI agents
@@ -1002,18 +1046,16 @@ notes.md               design notes
 
 Near term:
 
-1. Fill the theorem library: multiplication commutativity and distributivity
-   (including `succ a * b = a * b + b` and `a * (b + c) = a*b + a*c`) on top of
-   `ax_mul_0` / `ax_mul_succ` / `ax_natp_plus`.  The import mechanism -
-   multi-theorem files, namespaced exports, substitutions and the per-run cache -
-   is in place.
-2. A library index file and dependency query on top of the per-run cache.
-3. Order and existential library: addition monotonicity, trichotomy, and the
-   `x ≤ y ↔ ∃k. x + k = y` characterization.
-4. Proof compression by factoring repeated sub-derivations (GVN).
-5. Parallel step checking over the dependency DAG.
-6. A stable JSON schema for training-data generation, including the
-   `hypotheses` field introduced in v0.3.0.
+1. PA-NumberTheory 1.0: divisibility, parity, congruence, division with
+   remainder, gcd/lcm, primes and finite encodings, as planned in
+   [docs/pa-library-plan.md](docs/pa-library-plan.md).  Each stage defines
+   relations as formulas with `natp` witnesses instead of adding function
+   symbols or arithmetic axioms.
+2. Proof compression by factoring repeated sub-derivations (GVN) and reusing
+   the largest modules as lemma edges.
+3. Parallel step checking over the dependency DAG.
+4. A stable JSON schema for training-data generation, including the
+   `hypotheses` field introduced in v0.3.0 and the `proof_dag` block.
 
 Longer term: full first-order logic, a set-theory or type-theory foundation, and
 import/export bridges.  The prover is intentionally not Gentzen-style: there is

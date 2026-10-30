@@ -1,0 +1,18 @@
+# Independent instance of common-addend cancellation at compound arguments.
+import lemma = "../../library/nat/sub/sub_add_common.zp"
+term x = (a b +)
+term y = (c succ)
+term z = (d e +)
+hx = assume(($x natp))
+hy = assume(($y natp))
+hz = assume(($z natp))
+l1 = inst(@lemma, $x)
+l2 = mp(@hx, @l1)
+l3 = inst(@l2, $y)
+l4 = mp(@hy, @l3)
+l5 = inst(@l4, $z)
+l6 = mp(@hz, @l5)
+z_imp = deduct(@l6, ($z natp))
+y_imp = deduct(@z_imp, ($y natp))
+x_imp = deduct(@y_imp, ($x natp))
+check (($x natp) (($y natp) (($z natp) ((($x $z +) ($y $z +) -) ($x $y -) =) →) →) →)

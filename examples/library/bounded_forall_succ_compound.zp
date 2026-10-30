@@ -1,0 +1,13 @@
+# Independent predicate substitution: P := natp, n := a+b.
+import schema = "../../library/nat/induction/bounded_forall_succ.zp" (P := natp)
+term k = (a b +)
+ha = assume((a natp))
+hb = assume((b natp))
+nat_ax = ax_natp_plus(a, b)
+nat1 = mp(@ha, @nat_ax)
+nat_k = mp(@hb, @nat1)
+one = inst(@schema, $k)
+two = mp(@nat_k, @one)
+b_guard = deduct(@two, (b natp))
+a_guard = deduct(@b_guard, (a natp))
+check ((a natp) ((b natp) (((λm. ((m natp) ((m ($k succ) <) (m natp) →) →)) ∀) (((λm. ((m natp) ((m $k <) (m natp) →) →)) ∀) ($k natp) ∧) ↔) →) →)

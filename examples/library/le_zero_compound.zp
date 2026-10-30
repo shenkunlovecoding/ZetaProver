@@ -1,0 +1,4 @@
+# Independent composite-term check of a <= 0 iff a = 0.
+import lemma = "../../library/nat/order/le_zero_iff.zp"
+result = inst(@lemma, (a b +))
+check (((a b +) 0 ≤) ((a b +) 0 =) ↔)

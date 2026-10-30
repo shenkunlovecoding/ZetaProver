@@ -1,0 +1,73 @@
+# ZetaProver — Milestone 3, lambda + macro form:  ∀n. natp n → 0 + n = n
+#
+# This is the source-level companion to `zero_plus_universal.zp`.  The
+# difference is purely elaboration:
+#
+#   * `λn. body` is compiled by bracket abstraction into I / K / B / C / Φ;
+#   * `unfold_pred(@thm, p, x)` replaces `p x` by its combinator normal form;
+#   * `fold_pred(@thm, p, x)` replaces that normal form by `p x` again;
+#   * `nat_ind(p, @base, @step)` closes the induction.
+#
+# Every macro still expands to primitive kernel calls; the checked trace is
+# fully explicit.  `zero_plus_universal.zp` remains the hand-expanded reference
+# trace.
+#
+# Canonical AST (the RPN tree is authoritative):
+#
+#   p           = λn. 0 + n = n
+#   step_body   = λn. p n → p (succ n)
+#   step_pred   = λn. natp n → (p n → p (succ n))
+#   target_pred = λn. natp n → p n
+#   goal        = (target_pred ∀)
+
+# ---------------------------------------------------------------------------
+# Point-free predicates, written with binders.
+# ---------------------------------------------------------------------------
+term zp = λn. ((0 n +))                       # λn. 0 + n
+term p = λn. ((n $zp) n =)                     # λn. 0 + n = n
+
+term G = λn. ((n 0 +))                         # λn. n + 0
+term A = λn. ((n $G) n =)                      # λn. n + 0 = n
+term P0 = λn. ((n natp) (n $A) →)              # λn. natp n → n + 0 = n
+
+term succ_case = λn. ((n succ) $p)             # λn. p (succ n)
+term step_body = λn. ((n $p) (n $succ_case) →) # λn. p n → p (succ n)
+term step_pred = λn. ((n natp) (n $step_body) →)
+term target_pred = λn. ((n natp) (n $p) →)
+
+term natp_x = (x natp)
+term eq_x = ((0 x +) x =)
+
+# ---------------------------------------------------------------------------
+# Base case: 0 + 0 = 0, then fold it into p 0.
+# ---------------------------------------------------------------------------
+plus0 = ax_plus_0()
+inst0 = ax_forall_inst($P0, 0)
+at0 = mp(@plus0, @inst0)
+base_imp = unfold_pred(@at0, $P0, 0)           # ⊢ natp 0 → 0 + 0 = 0
+natp0 = ax_natp_0()
+eq00 = mp(@natp0, @base_imp)                   # ⊢ 0 + 0 = 0
+base = fold_pred(@eq00, $p, 0)                 # ⊢ p 0
+
+# ---------------------------------------------------------------------------
+# Step case: assume natp x and p x; unfold the IH, use successor recursion,
+# fold back to p (succ x), discharge, and generalize.
+# ---------------------------------------------------------------------------
+h_natp = assume($natp_x)
+h_eq = assume($eq_x)                           # induction hypothesis, unfolded
+plus_succ = ax_plus_succ(0, x)
+s1 = mp(@natp0, @plus_succ)                    # ⊢ natp x → 0 + succ x = succ (0 + x)
+s2 = mp(@h_natp, @s1)                          # ⊢ 0 + succ x = succ (0 + x)
+s3 = rewrite(@h_eq, @s2)                       # ⊢ 0 + succ x = succ x   [open: both]
+
+step_body_thm = deduct(@s3, $eq_x)             # ⊢ eq_x → eq_sx          [open: natp x]
+step_at_x = deduct(@step_body_thm, $natp_x)    # ⊢ natp x → (eq_x → eq_sx)
+step_x = fold_pred(@step_at_x, $step_pred, x)  # ⊢ step_pred x
+step = forall_intro($step_pred, x, @step_x)    # ⊢ ∀x. natp x → (p x → p (succ x))
+
+# ---------------------------------------------------------------------------
+# Induction.
+# ---------------------------------------------------------------------------
+goal = nat_ind($p, @base, @step)
+
+check ($target_pred ∀)

@@ -1,0 +1,9 @@
+# Assert the independently exported right-cancellation conclusion.
+import cancel = "../../library/nat/add/plus_cancel.zp"
+term x = (a b +)
+term y = (c succ)
+term z = (0 0 +)
+one = inst(@cancel::right_cancel, $x)
+two = inst(@one, $y)
+three = inst(@two, $z)
+check ((($x $z +) ($y $z +) =) ($x $y =) →)

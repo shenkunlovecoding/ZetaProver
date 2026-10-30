@@ -196,7 +196,7 @@ pub const AXIOMS: &[AxiomInfo] = &[
         name: "ax_succ_ne_zero",
         arity: 0,
         signature: "ax_succ_ne_zero()",
-        summary: "succ 0 → False (successor is nonzero)",
+        summary: "succ 0 = 0 → False (special case)",
     },
     AxiomInfo {
         name: "ax_succ_injective",
@@ -323,6 +323,24 @@ pub const AXIOMS: &[AxiomInfo] = &[
         arity: 2,
         signature: "ax_natp_plus_inv(x, y)",
         summary: "natp (x + y) → natp x → natp y",
+    },
+    AxiomInfo {
+        name: "ax_and_intro",
+        arity: 2,
+        signature: "ax_and_intro(p, q)",
+        summary: "p → q → (p ∧ q)",
+    },
+    AxiomInfo {
+        name: "ax_and_left",
+        arity: 2,
+        signature: "ax_and_left(p, q)",
+        summary: "(p ∧ q) → p",
+    },
+    AxiomInfo {
+        name: "ax_and_right",
+        arity: 2,
+        signature: "ax_and_right(p, q)",
+        summary: "(p ∧ q) → q",
     },
     AxiomInfo {
         name: "ax_or_intro_left",
@@ -530,6 +548,13 @@ pub const MACROS: &[MacroInfo] = &[
         summary: "instantiate a universal theorem (predicate inferred) and normalize",
     },
     MacroInfo {
+        name: "normalize_term_eq",
+        arity: 1,
+        signature: "normalize_term_eq(term)",
+        expansion: "ax_eq_refl; for each combinator redex: ax_*/congr; rewrite_at on RHS",
+        summary: "prove term = beta normal form (at most 10000 reductions; no eta)",
+    },
+    MacroInfo {
         name: "normalize",
         arity: 1,
         signature: "normalize(@thm)",
@@ -678,6 +703,7 @@ mod tests {
             "generalize" => vec!["x", "@a"],
             "inst" => vec!["@a", "x"],
             "normalize" => vec!["@a"],
+            "normalize_term_eq" => vec!["0"],
             other => panic!("no sample arguments for {other}"),
         }
     }

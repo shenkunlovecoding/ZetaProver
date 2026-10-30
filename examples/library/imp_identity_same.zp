@@ -1,0 +1,7 @@
+# Import the identity schema twice at the same proposition and compose it.
+import first = "../../library/logic/imp_identity.zp" (p := (a natp))
+import second = "../../library/logic/imp_identity.zp" (p := (a natp))
+import composition = "../../library/logic/imp_composition.zp" (p := (a natp), q := (a natp), r := (a natp))
+step = mp(@first, @composition)
+result = mp(@second, @step)
+check ((a natp) (a natp) →)

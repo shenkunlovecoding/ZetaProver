@@ -1,0 +1,3 @@
+# Composite propositions share subexpressions.
+import theorem = "../../library/logic/contraposition.zp" (p := ((a natp) (b natp) ∧), q := ((a natp) False →))
+check ((((a natp) (b natp) ∧) ((a natp) False →) →) ((((a natp) False →) False →) (((a natp) (b natp) ∧) False →) →) →)

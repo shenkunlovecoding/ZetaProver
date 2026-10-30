@@ -1,0 +1,14 @@
+# Public guarded, closed wrappers for right-zero and right-successor recursion.
+# These explicitly wrap existing arithmetic axioms; they are not independent
+# derivations from a smaller arithmetic basis.
+plus_zero_right = ax_plus_0()
+ha = assume((a natp))
+hb = assume((b natp))
+succ_ax = ax_plus_succ(a, b)
+succ_a = mp(@ha, @succ_ax)
+succ_result = mp(@hb, @succ_a)
+b_guard = deduct(@succ_result, (b natp))
+b_all = generalize(b, @b_guard)
+a_guard = deduct(@b_all, (a natp))
+plus_succ_right = generalize(a, @a_guard)
+check (λa. ((a natp) ((λb. ((b natp) ((a (b succ) +) ((a b +) succ) =) →)) ∀) →) ∀)

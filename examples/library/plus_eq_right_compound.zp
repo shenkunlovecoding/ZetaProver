@@ -1,0 +1,17 @@
+# Independent compound instance of the other fixed-point criterion.
+import lemma = "../../library/nat/add/plus_eq_right.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+closure = ax_natp_plus(a, b)
+closure_a = mp(@ha, @closure)
+x_nat = mp(@hb, @closure_a)
+succ_ax = ax_natp_succ()
+succ_imp = inst(@succ_ax, b)
+y_nat = mp(@hb, @succ_imp)
+first = inst(@lemma, (a b +))
+all_b = mp(@x_nat, @first)
+second = inst(@all_b, (b succ))
+eq = mp(@y_nat, @second)
+b_imp = deduct(@eq, (b natp))
+a_imp = deduct(@b_imp, (a natp))
+check ((a natp) ((b natp) ((((a b +) (b succ) +) (b succ) =) ((a b +) 0 =) ↔) →) →)

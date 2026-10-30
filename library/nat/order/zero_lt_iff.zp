@@ -1,0 +1,47 @@
+# For natural a, 0 < a iff a != 0.  Reverse direction uses natural
+# cases and existential elimination, not arbitrary excluded middle.
+import cases = "../basic/nat_cases.zp"
+import positive = "positive_ne_zero.zp"
+term q = (0 a <)
+term eq = (a 0 =)
+term ne = ($eq False →)
+term pred = λk. (a (k succ) =)
+term ex = ($pred ∃)
+term zero_case = (a 0 =)
+term succ_case = (a (k succ) =)
+ha = assume((a natp))
+h_ne = assume($ne)
+cases_a = inst(@cases, a)
+cases_nat = mp(@ha, @cases_a)
+
+# Zero branch contradicts a != 0.
+h_zero = assume($zero_case)
+false_zero = mp(@h_zero, @h_ne)
+zero_q = exfalso(@false_zero, $q)
+zero_branch = deduct(@zero_q, $zero_case)
+
+# Successor witness k needs no natp assumption: 0 <= k is an axiom.
+h_pred = assume((k $pred))
+pred_eq = unfold_pred(@h_pred, $pred, k)
+zero_le_k = ax_le_zero(k)
+succ_congr = ax_le_succ_congr(0, k)
+succ_zero_le_succ_k = mp(@zero_le_k, @succ_congr)
+bridge = ax_le_succ_lt(0, (k succ))
+zero_lt_succ_k = mp(@succ_zero_le_succ_k, @bridge)
+sym = ax_eq_sym(a, (k succ))
+succ_k_eq_a = mp(@pred_eq, @sym)
+zero_lt_a = rewrite(@succ_k_eq_a, @zero_lt_succ_k)
+pred_branch = deduct(@zero_lt_a, (k $pred))
+h_ex = assume($ex)
+ex_q = ex_elim($pred, k, $q, @h_ex, @pred_branch)
+ex_branch = deduct(@ex_q, $ex)
+or_elim = ax_or_elim($zero_case, $ex, $q)
+or_mid = mp(@cases_nat, @or_elim)
+or_zero = mp(@zero_branch, @or_mid)
+result_q = mp(@ex_branch, @or_zero)
+reverse = deduct(@result_q, $ne)
+positive_a = inst(@positive, a)
+equiv = iff_intro(@positive_a, @reverse)
+nat_imp = deduct(@equiv, (a natp))
+result = generalize(a, @nat_imp)
+check (λa. ((a natp) ((0 a <) ((a 0 =) False →) ↔) →) ∀)

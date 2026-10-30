@@ -1,0 +1,10 @@
+# Zero-sum first projection at composite summands.
+import zero = "../../library/nat/add/plus_eq_zero.zp"
+term x = (a b +)
+term y = (c d +)
+one = inst(@zero::left_zero, $x)
+hx = assume(($x natp))
+all = mp(@hx, @one)
+two = inst(@all, $y)
+result = deduct(@two, ($x natp))
+check (($x natp) (($y natp) ((($x $y +) 0 =) ($x 0 =) →) →) →)

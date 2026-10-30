@@ -1,0 +1,12 @@
+# Constructive bounded search instantiated with P:=natp.
+# Supply decidability from the left disjunct under the natp guard.
+import search = "../../library/nat/induction/bounded_search.zp" (P := natp)
+term dec = λn. ((n natp) ((n natp) ((n natp) False →) ∨) →)
+hn = assume((n natp))
+or_ax = ax_or_intro_left((n natp), ((n natp) False →))
+dec_n = mp(@hn, @or_ax)
+dec_guard = deduct(@dec_n, (n natp))
+dec_fold = fold_pred(@dec_guard, $dec, n)
+dec_all = forall_intro($dec, n, @dec_fold)
+result = mp(@dec_all, @search)
+check (λn. ((n natp) (((λm. ((m natp) ((m n ≤) (m natp) ∧) ∧)) ∃) ((λm. ((m natp) ((m n ≤) ((m natp) False →) →) →)) ∀) ∨) →) ∀)

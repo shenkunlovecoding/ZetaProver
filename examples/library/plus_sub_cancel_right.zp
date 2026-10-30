@@ -1,0 +1,10 @@
+# Assert the right-subtrahend cancellation at compound terms.
+import right = "../../library/nat/sub/plus_sub_cancel.zp"
+term x = (a b +)
+term y = (c succ)
+hx = assume(($x natp))
+one = inst(@right, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+result = deduct(@three, ($x natp))
+check (($x natp) (($y natp) ((($x $y +) $y -) $x =) →) →)

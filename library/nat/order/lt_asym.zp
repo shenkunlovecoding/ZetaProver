@@ -1,0 +1,23 @@
+# Strict order asymmetry for natural a, derived from transitivity and
+# irreflexivity. The b variable is Nat-sorted but needs no natp guard.
+import trans = "lt_trans.zp"
+import irrefl = "lt_irrefl.zp"
+term ab = (a b <)
+term ba = (b a <)
+ha = assume((a natp))
+h_ab = assume($ab)
+h_ba = assume($ba)
+t1 = inst(@trans, a)
+t2 = inst(@t1, b)
+t3 = inst(@t2, a)
+t4 = mp(@h_ab, @t3)
+aa = mp(@h_ba, @t4)
+ir_a = inst(@irrefl, a)
+not_aa = mp(@ha, @ir_a)
+contradiction = mp(@aa, @not_aa)
+not_ba = deduct(@contradiction, $ba)
+imp = deduct(@not_ba, $ab)
+all_b = generalize(b, @imp)
+nat_imp = deduct(@all_b, (a natp))
+result = generalize(a, @nat_imp)
+check (λa. ((a natp) ((λb. ((a b <) ((b a <) False →) →)) ∀) →) ∀)

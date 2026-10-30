@@ -19,6 +19,7 @@
 //! <       : Nat -> Nat -> Prop
 //! -       : Nat -> Nat -> Nat
 //! ∨       : Prop -> Prop -> Prop
+//! ∧       : Prop -> Prop -> Prop
 //! I       : A -> A
 //! K       : A -> B -> A
 //! B       : (B -> C) -> (A -> B) -> A -> C
@@ -39,10 +40,13 @@
 //! `succ (natp 0)` at the kernel boundary, without reintroducing `term` /
 //! `unop` / `binop` tags into the AST.
 //!
-//! A *failed* check is transactional.  The kernel snapshots the substitution
-//! and the parameter-sort table before running the checker and restores both on
-//! error, so a rejected theorem cannot pin a parameter's sort (or refine an
-//! existing variable) and make a later, unrelated check fail.
+//! A *failed* check is transactional.  The kernel journals the substitution
+//! (see [`SortCtx`]) and the parameter-sort table before running the checker
+//! and rolls both back on error, so a rejected theorem cannot pin a parameter's
+//! sort (or refine an existing variable) and make a later, unrelated check fail.
+//! The journal costs only the bindings a single check actually wrote, so the
+//! rollback machinery is linear in that check's size rather than in the size of
+//! the proof so far.
 //!
 //! This module is part of the trusted core: a bug that lets an ill-sorted
 //! instantiation through would defeat the intended-model reading of the axiom
@@ -100,19 +104,39 @@ impl fmt::Display for SortError {
     }
 }
 
+/// A savepoint in the [`SortCtx`] journal.
+///
+/// Marks are cheap (two integers): taking one never copies the substitution.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SortMark {
+    vars: usize,
+    trail: usize,
+}
+
 /// Unification store for sort variables.
 ///
 /// Variables are never discarded: a variable allocated while checking one
 /// proposition stays in the store, but only variables reachable from a
 /// parameter's persistent sort can affect later checks.
+///
+/// Rollback is journaled rather than snapshot-by-copy.  Every binding written
+/// by [`SortCtx::unify`] pushes its previous value onto `trail`, so undoing a
+/// transaction costs *only the writes it made*, not a copy of the whole
+/// substitution.  This matters because the substitution grows by roughly one
+/// variable per application node in every checked proposition: cloning it on
+/// each rule application is quadratic in the size of the proof so far.
 #[derive(Debug, Default)]
 pub(crate) struct SortCtx {
     subst: Vec<Option<Ty>>,
+    trail: Vec<(u32, Option<Ty>)>,
 }
 
 impl SortCtx {
     pub(crate) fn new() -> Self {
-        Self { subst: Vec::new() }
+        Self {
+            subst: Vec::new(),
+            trail: Vec::new(),
+        }
     }
 
     /// Allocates a fresh unification variable.
@@ -145,16 +169,40 @@ impl SortCtx {
         }
     }
 
-    /// Captures the current substitution so that a failed check can be rolled
-    /// back.
-    pub(crate) fn snapshot(&self) -> Vec<Option<Ty>> {
-        self.subst.clone()
+    /// Records a savepoint so that a failed check can be rolled back.
+    pub(crate) fn mark(&self) -> SortMark {
+        SortMark {
+            vars: self.subst.len(),
+            trail: self.trail.len(),
+        }
     }
 
-    /// Restores a snapshot, discarding every binding and every variable
-    /// allocated after it was taken.
-    pub(crate) fn restore(&mut self, snapshot: Vec<Option<Ty>>) {
-        self.subst = snapshot;
+    /// Undoes every binding and every variable allocation made after `mark`.
+    ///
+    /// Variables allocated after the mark are popped; because a type can only
+    /// mention variables that already existed when it was built, no surviving
+    /// type can refer to a popped index.
+    pub(crate) fn rollback(&mut self, mark: SortMark) {
+        while self.trail.len() > mark.trail {
+            let (var, previous) = self.trail.pop().expect("trail length checked");
+            self.subst[var as usize] = previous;
+        }
+        self.subst.truncate(mark.vars);
+    }
+
+    /// Drops the journal entries of a committed transaction.
+    ///
+    /// Called only when no enclosing mark is live, so the discarded entries can
+    /// never be needed for a rollback.
+    pub(crate) fn commit(&mut self, mark: SortMark) {
+        self.trail.truncate(mark.trail);
+    }
+
+    /// Binds a resolved, unbound variable, journaling the previous value.
+    fn bind(&mut self, var: u32, ty: Ty) {
+        let previous = self.subst[var as usize].take();
+        self.trail.push((var, previous));
+        self.subst[var as usize] = Some(ty);
     }
 
     /// Unifies two types, recording bindings.
@@ -168,14 +216,14 @@ impl SortCtx {
                 if self.occurs(*var, other) {
                     return Err(SortError::new(format!("infinite sort: ?{var} = {other}")));
                 }
-                self.subst[*var as usize] = Some(other.clone());
+                self.bind(*var, other.clone());
                 Ok(())
             }
             (other, Ty::Var(var)) => {
                 if self.occurs(*var, other) {
                     return Err(SortError::new(format!("infinite sort: ?{var} = {other}")));
                 }
-                self.subst[*var as usize] = Some(other.clone());
+                self.bind(*var, other.clone());
                 Ok(())
             }
             (Ty::Arrow(a1, b1), Ty::Arrow(a2, b2)) => {

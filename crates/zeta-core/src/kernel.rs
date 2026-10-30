@@ -69,6 +69,7 @@
 //!   addition monotonicity/cancellation and `¬(x < 0)`
 //! * truncated subtraction: `a - 0 = a`, `0 - b = 0`,
 //!   `succ a - succ b = a - b`, and `natp` closure
+//! * conjunction: `p → q → (p ∧ q)`, `(p ∧ q) → p`, `(p ∧ q) → q`
 //! * disjunction: `p → (p ∨ q)`, `q → (p ∨ q)`,
 //!   `(p ∨ q) → (p → r) → (q → r) → r`
 //! * weakening / Hilbert A1: `p → (q → p)`
@@ -123,6 +124,8 @@ pub struct Consts {
     pub sub: TermId,
     /// `∨`
     pub or: TermId,
+    /// `∧`
+    pub and: TermId,
     /// `natp`
     pub natp: TermId,
     /// `I`
@@ -198,9 +201,16 @@ pub struct Kernel {
     id: u64,
     arena: Arena,
     consts: Consts,
-    builtin_atoms: [AtomId; 20],
+    builtin_atoms: [AtomId; 21],
     sort: SortCtx,
     param_sorts: HashMap<AtomId, Ty>,
+    /// Parameter atoms whose sort was created inside an open sort transaction.
+    /// A rollback removes them again, so a rejected check cannot pin a
+    /// parameter's sort.
+    param_trail: Vec<AtomId>,
+    /// Number of sort transactions currently open.  The journal is only trimmed
+    /// once the outermost transaction commits.
+    sort_depth: usize,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
     /// stored sorted and deduplicated, so set equality is slice equality.
     hyp_sets: Vec<Box<[TermId]>>,
@@ -230,6 +240,7 @@ impl Kernel {
         let lt = arena.atom("<");
         let sub = arena.atom("-");
         let or = arena.atom("∨");
+        let and = arena.atom("∧");
         let natp = arena.atom("natp");
         let comb_i = arena.atom("I");
         let comb_k = arena.atom("K");
@@ -254,6 +265,7 @@ impl Kernel {
             lt,
             sub,
             or,
+            and,
             natp,
             comb_i,
             comb_k,
@@ -285,6 +297,7 @@ impl Kernel {
             arena.as_atom(sub).expect("atom"),
             arena.as_atom(or).expect("atom"),
             arena.as_atom(mul).expect("atom"),
+            arena.as_atom(and).expect("atom"),
         ];
 
         Self {
@@ -294,6 +307,8 @@ impl Kernel {
             builtin_atoms,
             sort: SortCtx::new(),
             param_sorts: HashMap::new(),
+            param_trail: Vec::new(),
+            sort_depth: 0,
             hyp_sets: vec![Box::new([])],
             hyp_index: HashMap::new(),
         }
@@ -391,39 +406,29 @@ impl Kernel {
     /// Returns whether `term` can be inferred to have an arrow sort.
     ///
     /// This is a **read-only query**: the sort substitution and the parameter
-    /// sort table are always restored, whether inference succeeds or fails, so
-    /// asking about a term never pins a later parameter sort.  Untrusted
+    /// sort table are always rolled back, whether inference succeeds or fails,
+    /// so asking about a term never pins a later parameter sort.  Untrusted
     /// elaboration uses it to decide whether the η-reduction `B M I = M` is
     /// type-safe; an ill-typed `M` must keep the explicit `B M I` so the sort
     /// gate can reject the result.
     pub fn term_is_function(&mut self, term: TermId) -> bool {
-        let substitution = self.sort.snapshot();
-        let parameters = self.param_sorts.clone();
-        let result = match self.infer(term) {
-            Ok(ty) => matches!(self.sort.resolve(&ty), Ty::Arrow(..)),
+        self.sort_probe(|kernel| match kernel.infer(term) {
+            Ok(ty) => matches!(kernel.sort.resolve(&ty), Ty::Arrow(..)),
             Err(_) => false,
-        };
-        self.sort.restore(substitution);
-        self.param_sorts = parameters;
-        result
+        })
     }
 
     /// Read-only query for the specialized Nat-to-Prop fork optimization.
     /// Both sorts must follow from inference, rather than being forced by the
     /// query. Unknown sorts use the general S abstraction instead.
     pub fn term_is_nat_predicate_body(&mut self, body: TermId, param: TermId) -> bool {
-        let substitution = self.sort.snapshot();
-        let parameters = self.param_sorts.clone();
-        let result = match self.infer(body) {
-            Ok(ty) if self.sort.resolve(&ty) == Ty::Prop => match self.infer(param) {
-                Ok(ty) => self.sort.resolve(&ty) == Ty::Nat,
+        self.sort_probe(|kernel| match kernel.infer(body) {
+            Ok(ty) if kernel.sort.resolve(&ty) == Ty::Prop => match kernel.infer(param) {
+                Ok(ty) => kernel.sort.resolve(&ty) == Ty::Nat,
                 Err(_) => false,
             },
             _ => false,
-        };
-        self.sort.restore(substitution);
-        self.param_sorts = parameters;
-        result
+        })
     }
 
     // ------------------------------------------------------------------
@@ -586,6 +591,10 @@ impl Kernel {
         self.arena.app(self.consts.or, &[p, q])
     }
 
+    fn and_term(&mut self, p: TermId, q: TermId) -> TermId {
+        self.arena.app(self.consts.and, &[p, q])
+    }
+
     fn app1(&mut self, f: TermId, x: TermId) -> TermId {
         self.arena.app(f, &[x])
     }
@@ -631,7 +640,7 @@ impl Kernel {
     /// persistent sort variable per kernel.
     fn atom_type(&mut self, atom: AtomId) -> Ty {
         // Order matches the construction of `builtin_atoms` in `new`.
-        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt, sub, or, mul] =
+        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt, sub, or, mul, and] =
             self.builtin_atoms;
         if atom == falsity {
             Ty::Prop
@@ -654,7 +663,7 @@ impl Kernel {
             Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Prop))
         } else if atom == sub {
             Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
-        } else if atom == or {
+        } else if atom == or || atom == and {
             Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop))
         } else if atom == mul {
             Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
@@ -704,6 +713,7 @@ impl Kernel {
         } else {
             let var = self.sort.fresh();
             self.param_sorts.insert(atom, var.clone());
+            self.param_trail.push(atom);
             var
         }
     }
@@ -736,21 +746,67 @@ impl Kernel {
         // A rejected theorem must not leave partial sort bindings behind.  The
         // checker unifies while it walks, so a failure halfway through could
         // otherwise pin a parameter (or refine an existing variable) and make a
-        // later, unrelated check fail.  Snapshot both pieces of persistent
-        // state and roll them back on error; a successful check commits.
-        let substitution = self.sort.snapshot();
-        let parameters = self.param_sorts.clone();
-
-        let result = match self.infer(prop) {
-            Ok(ty) => self.sort.unify(&ty, &Ty::Prop),
+        // later, unrelated check fail.  The transaction below journals only the
+        // bindings this check writes, so the cost is linear in one proposition
+        // instead of a copy of the whole substitution table.
+        self.sort_transaction(|kernel| match kernel.infer(prop) {
+            Ok(ty) => kernel.sort.unify(&ty, &Ty::Prop),
             Err(err) => Err(err),
-        };
+        })
+    }
 
-        if result.is_err() {
-            self.sort.restore(substitution);
-            self.param_sorts = parameters;
+    /// Runs `body` inside a committed-on-success sort transaction.
+    fn sort_transaction<T>(
+        &mut self,
+        body: impl FnOnce(&mut Self) -> Result<T, SortError>,
+    ) -> Result<T, SortError> {
+        let mark = self.sort.mark();
+        let parameters = self.param_trail.len();
+        self.sort_depth += 1;
+        match body(self) {
+            Ok(value) => {
+                self.sort_depth -= 1;
+                if self.sort_depth == 0 {
+                    self.sort.commit(mark);
+                    self.param_trail.clear();
+                }
+                Ok(value)
+            }
+            Err(err) => {
+                self.sort_depth -= 1;
+                self.rollback_sorts(mark, parameters);
+                Err(err)
+            }
         }
-        result
+    }
+
+    /// Runs `body` inside a sort transaction that is *always* rolled back.
+    ///
+    /// Used for read-only sort queries: asking whether a term is a function must
+    /// never pin a parameter's sort.
+    fn sort_probe<T>(&mut self, body: impl FnOnce(&mut Self) -> T) -> T {
+        let mark = self.sort.mark();
+        let parameters = self.param_trail.len();
+        self.sort_depth += 1;
+        let value = body(self);
+        self.sort_depth -= 1;
+        self.rollback_sorts(mark, parameters);
+        value
+    }
+
+    /// Undoes every sort binding and parameter sort created since the mark.
+    fn rollback_sorts(&mut self, mark: crate::sort::SortMark, parameters: usize) {
+        self.sort.rollback(mark);
+        while self.param_trail.len() > parameters {
+            let atom = self
+                .param_trail
+                .pop()
+                .expect("parameter trail length checked");
+            self.param_sorts.remove(&atom);
+        }
+        if self.sort_depth == 0 {
+            self.param_trail.clear();
+        }
     }
 
     /// Returns whether `atom` occurs anywhere in `term`.
@@ -1709,8 +1765,30 @@ impl Kernel {
     }
 
     // ------------------------------------------------------------------
-    // disjunction
+    // conjunction and disjunction
     // ------------------------------------------------------------------
+
+    /// `⊢ p → q → (p ∧ q)`.
+    pub fn ax_and_intro(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let conjunction = self.and_term(p, q);
+        let inner = self.imp(q, conjunction);
+        let prop = self.imp(p, inner);
+        self.make(prop)
+    }
+
+    /// `⊢ (p ∧ q) → p`.
+    pub fn ax_and_left(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let conjunction = self.and_term(p, q);
+        let prop = self.imp(conjunction, p);
+        self.make(prop)
+    }
+
+    /// `⊢ (p ∧ q) → q`.
+    pub fn ax_and_right(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {
+        let conjunction = self.and_term(p, q);
+        let prop = self.imp(conjunction, q);
+        self.make(prop)
+    }
 
     /// `⊢ p → (p ∨ q)`.
     pub fn ax_or_intro_left(&mut self, p: TermId, q: TermId) -> Result<Thm, Error> {

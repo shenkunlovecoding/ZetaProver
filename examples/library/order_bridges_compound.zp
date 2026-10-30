@@ -1,0 +1,12 @@
+# Assert all order equivalences at composite terms in an independent importer.
+import succ_le = "../../library/nat/order/succ_le_iff.zp"
+import bridges = "../../library/nat/order/lt_succ_iff.zp"
+term x = (a b +)
+term y = (c succ)
+s1 = inst(@succ_le, $x)
+s2 = inst(@s1, $y)
+l1 = inst(@bridges::lt_succ_iff, $x)
+l2 = inst(@l1, $y)
+r1 = inst(@bridges::lt_iff_succ_le, $x)
+r2 = inst(@r1, $y)
+check (($x $y <) (($x succ) $y ≤) ↔)

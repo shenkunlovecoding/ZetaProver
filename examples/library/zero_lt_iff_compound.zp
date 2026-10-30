@@ -1,0 +1,12 @@
+# Check positivity iff nonzero at a composite natural term.
+import lemma = "../../library/nat/order/zero_lt_iff.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+closure = ax_natp_plus(a, b)
+closure_a = mp(@ha, @closure)
+sum_nat = mp(@hb, @closure_a)
+at_sum = inst(@lemma, (a b +))
+eq = mp(@sum_nat, @at_sum)
+b_imp = deduct(@eq, (b natp))
+a_imp = deduct(@b_imp, (a natp))
+check ((a natp) ((b natp) ((0 (a b +) <) (((a b +) 0 =) False →) ↔) →) →)

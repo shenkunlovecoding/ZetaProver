@@ -1,0 +1,5 @@
+# Independently import both closed results and instantiate at a compound term.
+import nonzero = "../../library/nat/basic/succ_ne_zero.zp"
+forward = inst(@nonzero::succ_ne_zero, (a b +))
+reverse = inst(@nonzero::zero_ne_succ, (a b +))
+check ((0 ((a b +) succ) =) False →)

@@ -1,0 +1,14 @@
+# Constructive quantifier negation: ¬∃x.P(x) -> ∀x.¬P(x).
+# P is a schema parameter of sort Nat -> Prop; applications use RPN.
+term exists_p = (P ∃)
+term not_exists = ($exists_p False →)
+term px = (x P)
+h_not = assume($not_exists)
+h_px = assume($px)
+ex_ax = ax_ex_intro(P, x)
+ex_proof = mp(@h_px, @ex_ax)
+false_proof = mp(@ex_proof, @h_not)
+not_proof = deduct(@false_proof, $px)
+all_not = generalize(x, @not_proof)
+result = deduct(@all_not, $not_exists)
+check ($not_exists ((λx. ((x P) False →)) ∀) →)

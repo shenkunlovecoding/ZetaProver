@@ -1,0 +1,7 @@
+# Assert successor order equivalence at composite terms.
+import lemma = "../../library/nat/order/succ_le_iff.zp"
+term x = (a b +)
+term y = (c succ)
+one = inst(@lemma, $x)
+two = inst(@one, $y)
+check ((($x succ) ($y succ) ≤) ($x $y ≤) ↔)

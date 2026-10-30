@@ -4,6 +4,10 @@
 //! primitive kernel calls and returns those steps in order.  None of them can
 //! construct a [`zeta_core::Thm`] directly, so a bug in this module can only
 //! make the tool reject a valid proof — never accept an invalid one.
+//! A failed multi-step expansion is not currently atomic: successful primitive
+//! calls preceding the error may constrain parameter sorts in the same kernel.
+//! Callers must discard that kernel after an expansion error rather than reuse
+//! it under an assumption that all constraints were rolled back.
 //!
 //! The script executor uses the same expansion functions, records every
 //! primitive step in the trace, and binds the source-level name to the last
@@ -265,6 +269,72 @@ fn find_redex_path(
     None
 }
 
+/// Prove `term = beta_normal_form(term)` using only primitive kernel calls.
+///
+/// Only saturated `I`, `K`, `B`, `C`, `S` and `Φ` redexes are contracted;
+/// underapplied combinators remain unchanged. No eta or extensionality rule is
+/// assumed. `max_reductions` bounds contractions, not memory, term size, or
+/// primitive trace length; callers should impose their own resource limits.
+/// An error is not atomic: successful primitive calls performed before the
+/// error may have constrained parameter sorts in the kernel.
+pub fn normalize_term_eq(
+    kernel: &mut Kernel,
+    term: TermId,
+    max_reductions: usize,
+) -> Result<Expansion, String> {
+    Ok(normalize_term_eq_traced(kernel, term, max_reductions)?.0)
+}
+
+/// Normalize a term and record the actual theorem inputs of every primitive
+/// call, as zero-based indices local to the returned expansion.
+pub(crate) fn normalize_term_eq_traced(
+    kernel: &mut Kernel,
+    term: TermId,
+    max_reductions: usize,
+) -> Result<(Expansion, Vec<Vec<usize>>), String> {
+    let mut expansion = Expansion { calls: Vec::new() };
+    let mut parents = vec![vec![]];
+    let mut equation_node = 0;
+    let mut equation = kernel
+        .ax_eq_refl(term)
+        .map_err(|err| format!("ax_eq_refl: {err}"))?;
+    expansion.push("ax_eq_refl", equation);
+    for count in 0..=max_reductions {
+        let current = equation_rhs(kernel, &equation)?;
+        let Some((redex_path, subterm)) = find_redex_path(kernel, current, &mut Vec::new()) else {
+            return Ok((expansion, parents));
+        };
+        if count == max_reductions {
+            return Err(format!(
+                "term normalization exceeded {max_reductions} reductions"
+            ));
+        }
+        let redex = build_redex_expansion(kernel, subterm)?
+            .ok_or_else(|| "internal error: redex could not be proved".to_owned())?;
+        let axiom = redex.result();
+        let redex_start = expansion.calls.len();
+        for index in 0..redex.calls.len() {
+            parents.push(if index == 0 {
+                vec![]
+            } else {
+                vec![redex_start + index - 1]
+            });
+        }
+        let redex_node = redex_start + redex.calls.len() - 1;
+        expansion.calls.extend(redex.calls);
+        let mut path = Vec::with_capacity(redex_path.len() + 1);
+        path.push(1);
+        path.extend(redex_path);
+        equation = kernel
+            .rewrite_at(&axiom, &equation, &path)
+            .map_err(|err| format!("rewrite_at: {err}"))?;
+        parents.push(vec![redex_node, equation_node]);
+        equation_node = expansion.calls.len();
+        expansion.push("rewrite_at", equation);
+    }
+    unreachable!("the bounded loop returns at its limit")
+}
+
 /// Computes a proof of `pred x = normal_form(pred x)`.
 ///
 /// The proof is produced with primitive kernel calls only: an optional root
@@ -275,11 +345,31 @@ fn normalize_predicate(
     pred: TermId,
     arg: TermId,
 ) -> Result<(Expansion, TermId, TermId), String> {
+    let (expansion, instance, normal, _) = normalize_predicate_traced(kernel, pred, arg)?;
+    Ok((expansion, instance, normal))
+}
+
+/// One parent list per expansion step; `None` marks a step without a DAG node.
+type ExpansionParents = Vec<Vec<Option<usize>>>;
+
+/// Result of a traced predicate normalization: expansion, instance and normal
+/// forms plus the per-step parent lists.
+type NormalizePredicate = (Expansion, TermId, TermId, ExpansionParents);
+
+fn normalize_predicate_traced(
+    kernel: &mut Kernel,
+    pred: TermId,
+    arg: TermId,
+) -> Result<NormalizePredicate, String> {
     let instance = kernel.app(pred, &[arg]);
     let mut expansion = Expansion { calls: Vec::new() };
+    let mut parents = Vec::new();
 
     let mut equation = if let Some(root) = build_redex_expansion(kernel, instance)? {
         let equation = root.result();
+        for i in 0..root.calls.len() {
+            parents.push(if i == 0 { vec![] } else { vec![Some(i - 1)] });
+        }
         expansion.calls.extend(root.calls);
         equation
     } else {
@@ -287,6 +377,7 @@ fn normalize_predicate(
             .ax_eq_refl(instance)
             .map_err(|err| format!("ax_eq_refl: {err}"))?;
         expansion.push("ax_eq_refl", refl);
+        parents.push(vec![]);
         refl
     };
 
@@ -296,7 +387,7 @@ fn normalize_predicate(
         let current = equation_rhs(kernel, &equation)?;
         let Some((redex_path, subterm)) = find_redex_path(kernel, current, &mut Vec::new()) else {
             let normal = equation_rhs(kernel, &equation)?;
-            return Ok((expansion, instance, normal));
+            return Ok((expansion, instance, normal, parents));
         };
         let Some(redex) = build_redex_expansion(kernel, subterm)? else {
             return Err(
@@ -304,6 +395,16 @@ fn normalize_predicate(
             );
         };
         let axiom = redex.result();
+        let equation_node = expansion.calls.len() - 1;
+        let start = expansion.calls.len();
+        for i in 0..redex.calls.len() {
+            parents.push(if i == 0 {
+                vec![]
+            } else {
+                vec![Some(start + i - 1)]
+            });
+        }
+        let redex_node = start + redex.calls.len() - 1;
         expansion.calls.extend(redex.calls);
 
         let mut path = Vec::with_capacity(redex_path.len() + 1);
@@ -312,6 +413,7 @@ fn normalize_predicate(
         equation = kernel
             .rewrite_at(&axiom, &equation, &path)
             .map_err(|err| format!("rewrite_at: {err}"))?;
+        parents.push(vec![Some(redex_node), Some(equation_node)]);
         expansion.push("rewrite_at", equation);
     }
 
@@ -330,7 +432,17 @@ pub fn unfold_pred(
     pred: TermId,
     arg: TermId,
 ) -> Result<Expansion, String> {
-    let (mut expansion, instance, _normal) = normalize_predicate(kernel, pred, arg)?;
+    Ok(unfold_pred_traced(kernel, target, pred, arg)?.0)
+}
+
+pub(crate) fn unfold_pred_traced(
+    kernel: &mut Kernel,
+    target: &Thm,
+    pred: TermId,
+    arg: TermId,
+) -> Result<(Expansion, ExpansionParents), String> {
+    let (mut expansion, instance, _normal, mut parents) =
+        normalize_predicate_traced(kernel, pred, arg)?;
     let equation = expansion.result();
     let result = kernel.rewrite(&equation, target).map_err(|err| {
         format!(
@@ -339,8 +451,9 @@ pub fn unfold_pred(
             display::pretty(kernel, target.prop()),
         )
     })?;
+    parents.push(vec![Some(expansion.calls.len() - 1), None]);
     expansion.push("rewrite", result);
-    Ok(expansion)
+    Ok((expansion, parents))
 }
 
 /// `fold_pred(@thm, p, x)` replaces the combinator normal form of `p x` by
@@ -351,26 +464,65 @@ pub fn fold_pred(
     pred: TermId,
     arg: TermId,
 ) -> Result<Expansion, String> {
-    let (mut expansion, instance, normal) = normalize_predicate(kernel, pred, arg)?;
+    Ok(fold_pred_traced(kernel, target, pred, arg)?.0)
+}
+
+pub(crate) fn fold_pred_traced(
+    kernel: &mut Kernel,
+    target: &Thm,
+    pred: TermId,
+    arg: TermId,
+) -> Result<(Expansion, ExpansionParents), String> {
+    let (mut expansion, instance, normal, mut parents) =
+        normalize_predicate_traced(kernel, pred, arg)?;
     let equation = expansion.result();
+    let equation_node = expansion.calls.len() - 1;
     let sym = kernel
         .ax_eq_sym(instance, normal)
         .map_err(|err| format!("ax_eq_sym: {err}"))?;
+    let sym_node = expansion.calls.len();
+    parents.push(vec![]);
     expansion.push("ax_eq_sym", sym);
     let reversed = kernel
         .mp(&equation, &sym)
         .map_err(|err| format!("mp: {err}"))?;
+    let reversed_node = expansion.calls.len();
+    parents.push(vec![Some(equation_node), Some(sym_node)]);
     expansion.push("mp", reversed);
-    let result = kernel.rewrite(&reversed, target).map_err(|err| {
-        format!(
-            "rewrite: {err}\n  expected normal form: {}\n  theorem:              {}\n  hint: the theorem must contain this normal form verbatim; run \
-             unfold_pred or normalize if it is still folded",
-            display::pretty(kernel, normal),
-            display::pretty(kernel, target.prop()),
-        )
-    })?;
+    let mut target_node = None;
+    let result = match kernel.rewrite(&reversed, target) {
+        Ok(result) => result,
+        Err(original_error) => {
+            // Import substitution can insert a lambda-generated combinator redex
+            // into the *entire* target proposition. Normalize only in this
+            // unambiguous case: do not rewrite unrelated parts of a larger
+            // proposition or silently change the selected occurrence.
+            let (normalized, normalized_parents) = normalize_traced(kernel, target)?;
+            let normalized_target = normalized.result();
+            if normalized_target.prop() != normal {
+                return Err(format!(
+                    "rewrite: {original_error}\n  expected normal form: {}\n  theorem:              {}\n  hint: the theorem must contain this normal form verbatim; run \
+                     unfold_pred or normalize if it is still folded",
+                    display::pretty(kernel, normal),
+                    display::pretty(kernel, target.prop()),
+                ));
+            }
+            let start = expansion.calls.len();
+            parents.extend(
+                normalized_parents
+                    .into_iter()
+                    .map(|ps| ps.into_iter().map(|p| p.map(|i| i + start)).collect()),
+            );
+            target_node = Some(start + normalized.calls.len() - 1);
+            expansion.calls.extend(normalized.calls);
+            kernel
+                .rewrite(&reversed, &normalized_target)
+                .map_err(|err| format!("rewrite: {err}"))?
+        }
+    };
+    parents.push(vec![Some(reversed_node), target_node]);
     expansion.push("rewrite", result);
-    Ok(expansion)
+    Ok((expansion, parents))
 }
 
 /// Returns the predicate of a universal theorem `⊢ ∀p`.
@@ -395,7 +547,17 @@ fn forall_predicate(kernel: &Kernel, prop: TermId) -> Result<TermId, String> {
 /// proposition without a redex is returned unchanged through a reflexive
 /// rewrite, so the macro always yields at least one checked step.
 pub fn normalize(kernel: &mut Kernel, target: &Thm) -> Result<Expansion, String> {
+    Ok(normalize_traced(kernel, target)?.0)
+}
+
+/// Primitive parents: None denotes the external target, Some(i) a local call.
+pub(crate) fn normalize_traced(
+    kernel: &mut Kernel,
+    target: &Thm,
+) -> Result<(Expansion, ExpansionParents), String> {
     let mut expansion = Expansion { calls: Vec::new() };
+    let mut parents = Vec::new();
+    let mut current_node = None;
     let mut current = *target;
     let mut rounds = 0usize;
 
@@ -412,10 +574,21 @@ pub fn normalize(kernel: &mut Kernel, target: &Thm) -> Result<Expansion, String>
             );
         };
         let equation = redex.result();
+        let redex_start = expansion.calls.len();
+        for index in 0..redex.calls.len() {
+            parents.push(if index == 0 {
+                vec![]
+            } else {
+                vec![Some(redex_start + index - 1)]
+            });
+        }
+        let redex_node = redex_start + redex.calls.len() - 1;
         expansion.calls.extend(redex.calls);
         current = kernel
             .rewrite_at(&equation, &current, &path)
             .map_err(|err| format!("rewrite_at: {err}"))?;
+        parents.push(vec![Some(redex_node), current_node]);
+        current_node = Some(expansion.calls.len());
         expansion.push("rewrite_at", current);
         rounds += 1;
     }
@@ -425,12 +598,14 @@ pub fn normalize(kernel: &mut Kernel, target: &Thm) -> Result<Expansion, String>
             .ax_eq_refl(current.prop())
             .map_err(|err| format!("ax_eq_refl: {err}"))?;
         expansion.push("ax_eq_refl", refl);
+        parents.push(vec![]);
         let unchanged = kernel
             .rewrite(&refl, &current)
             .map_err(|err| format!("rewrite: {err}"))?;
         expansion.push("rewrite", unchanged);
+        parents.push(vec![Some(0), None]);
     }
-    Ok(expansion)
+    Ok((expansion, parents))
 }
 
 /// Returns the combinator normal form of `pred arg`.
@@ -458,6 +633,14 @@ pub fn normal_form(kernel: &mut Kernel, pred: TermId, arg: TermId) -> Result<Ter
 /// predicate would be the substituted family instead of `p`.  This is exactly
 /// what makes the induction step infer `Φ(→, natp, Φ(→, p, B p succ))`.
 pub fn generalize(kernel: &mut Kernel, thm: &Thm, param: TermId) -> Result<Expansion, String> {
+    Ok(generalize_traced(kernel, thm, param)?.0)
+}
+
+pub(crate) fn generalize_traced(
+    kernel: &mut Kernel,
+    thm: &Thm,
+    param: TermId,
+) -> Result<(Expansion, ExpansionParents), String> {
     if kernel.as_atom(param).is_none() {
         return Err(format!(
             "generalize: the generalized argument {} is not an atom",
@@ -471,6 +654,7 @@ pub fn generalize(kernel: &mut Kernel, thm: &Thm, param: TermId) -> Result<Expan
     let chain = reduction_chain(kernel, instance, body)?;
 
     let mut expansion = Expansion { calls: Vec::new() };
+    let mut parents = vec![vec![]];
     let mut equation = kernel
         .ax_eq_refl(instance)
         .map_err(|err| format!("ax_eq_refl: {err}"))?;
@@ -486,6 +670,16 @@ pub fn generalize(kernel: &mut Kernel, thm: &Thm, param: TermId) -> Result<Expan
         let redex = build_redex_expansion(kernel, subterm)?
             .ok_or_else(|| "generalize: internal error: lost a redex".to_owned())?;
         let axiom = redex.result();
+        let prior = expansion.calls.len() - 1;
+        let start = expansion.calls.len();
+        for i in 0..redex.calls.len() {
+            parents.push(if i == 0 {
+                vec![]
+            } else {
+                vec![Some(start + i - 1)]
+            });
+        }
+        let redex_node = start + redex.calls.len() - 1;
         expansion.calls.extend(redex.calls);
         let mut full = Vec::with_capacity(path.len() + 1);
         full.push(1); // the right-hand side of `instance = current`
@@ -493,26 +687,35 @@ pub fn generalize(kernel: &mut Kernel, thm: &Thm, param: TermId) -> Result<Expan
         equation = kernel
             .rewrite_at(&axiom, &equation, &full)
             .map_err(|err| format!("rewrite_at: {err}"))?;
+        parents.push(vec![Some(redex_node), Some(prior)]);
         expansion.push("rewrite_at", equation);
     }
 
+    let equation_node = expansion.calls.len() - 1;
     let sym = kernel
         .ax_eq_sym(instance, body)
         .map_err(|err| format!("ax_eq_sym: {err}"))?;
+    let sym_node = expansion.calls.len();
+    parents.push(vec![]);
     expansion.push("ax_eq_sym", sym);
     let reversed = kernel
         .mp(&equation, &sym)
         .map_err(|err| format!("mp: {err}"))?;
+    let reversed_node = expansion.calls.len();
+    parents.push(vec![Some(equation_node), Some(sym_node)]);
     expansion.push("mp", reversed);
     let folded = kernel
         .rewrite(&reversed, thm)
         .map_err(|err| format!("rewrite: {err}"))?;
+    let folded_node = expansion.calls.len();
+    parents.push(vec![Some(reversed_node), None]);
     expansion.push("rewrite", folded);
     let result = kernel
         .forall_intro(pred, param, &folded)
         .map_err(|err| format!("forall_intro: {err}"))?;
+    parents.push(vec![Some(folded_node)]);
     expansion.push("forall_intro", result);
-    Ok(expansion)
+    Ok((expansion, parents))
 }
 
 /// Returns every redex path in `term`, root-first.
@@ -651,13 +854,28 @@ fn reduction_chain(
 /// does not repeat it; the instance `p x` is then put in combinator normal
 /// form, which is the readable shape the arithmetic lemmas use.
 pub fn inst(kernel: &mut Kernel, univ: &Thm, x: TermId) -> Result<Expansion, String> {
+    Ok(inst_traced(kernel, univ, x)?.0)
+}
+
+pub(crate) fn inst_traced(
+    kernel: &mut Kernel,
+    univ: &Thm,
+    x: TermId,
+) -> Result<(Expansion, ExpansionParents), String> {
     let pred = forall_predicate(kernel, univ.prop())?;
     let mut expansion =
         instantiate_mp(kernel, univ, pred, x).map_err(|err| format!("instantiate_mp: {err}"))?;
     let instance = expansion.result();
-    let unfolded = unfold_pred(kernel, &instance, pred, x)?;
+    let (unfolded, unfolded_parents) = unfold_pred_traced(kernel, &instance, pred, x)?;
+    let start = expansion.calls.len();
+    let mut parents = vec![vec![], vec![None, Some(0)]];
+    parents.extend(unfolded_parents.into_iter().map(|ps| {
+        ps.into_iter()
+            .map(|p| Some(p.map(|i| start + i).unwrap_or(start - 1)))
+            .collect()
+    }));
     expansion.calls.extend(unfolded.calls);
-    Ok(expansion)
+    Ok((expansion, parents))
 }
 
 /// `exfalso(@false, P)` expands to `ax_false_elim(P); mp`.
@@ -1015,6 +1233,27 @@ mod tests {
         let open = k.assume(normal).expect("assume normal");
         let expansion = fold_pred(&mut k, &open, p, x).expect("fold_pred on open");
         assert_eq!(expansion.result().prop(), instance);
+    }
+
+    #[test]
+    fn fold_pred_normalizes_whole_target_without_losing_hypotheses() {
+        let mut k = Kernel::new();
+        let c = k.consts();
+        let normal = k.app(c.natp, &[c.zero]);
+        let identity_natp = k.app(c.comb_i, &[c.natp]);
+        let redex = k.app(identity_natp, &[c.zero]);
+        let target = k.assume(redex).unwrap();
+        let expansion = fold_pred(&mut k, &target, c.natp, c.zero).unwrap();
+        assert_eq!(expansion.result().prop(), normal);
+        assert_eq!(k.hypotheses(&expansion.result()).unwrap(), &[redex]);
+        assert!(expansion.calls.iter().any(|call| call.rule == "rewrite_at"));
+        assert_eq!(expansion.calls.last().unwrap().rule, "rewrite");
+
+        // A different proposition is not accepted merely because normalization
+        // was attempted; matching the whole normal form is mandatory.
+        let other = k.app(c.comb_i, &[c.falsity]);
+        let other_target = k.assume(other).unwrap();
+        assert!(fold_pred(&mut k, &other_target, c.natp, c.zero).is_err());
     }
 
     #[test]

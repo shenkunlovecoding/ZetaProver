@@ -1,0 +1,47 @@
+# Swap the first two terms of a right-associated three-term sum.
+# This is derived from associativity and commutativity, with explicit guards.
+import assoc = "plus_assoc_universal.zp"
+import comm = "plus_comm.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+hc = assume((c natp))
+
+# (a+b)+c = a+(b+c).
+a1 = inst(@assoc, a)
+a2 = mp(@ha, @a1)
+a3 = inst(@a2, b)
+a4 = mp(@hb, @a3)
+a5 = inst(@a4, c)
+assoc_ab = mp(@hc, @a5)
+sym_ax = ax_eq_sym(((a b +) c +), (a (b c +) +))
+assoc_reverse = mp(@assoc_ab, @sym_ax)
+
+# a+b=b+a, lifted under +c.
+c1 = inst(@comm, a)
+c2 = mp(@ha, @c1)
+c3 = inst(@c2, b)
+comm_ab = mp(@hb, @c3)
+comm_lift_raw = congr_fun(@comm_ab, (+ c C))
+comm_lift = normalize(@comm_lift_raw)
+
+# (b+a)+c = b+(a+c).
+b1 = inst(@assoc, b)
+b2 = mp(@hb, @b1)
+b3 = inst(@b2, a)
+b4 = mp(@ha, @b3)
+b5 = inst(@b4, c)
+assoc_ba = mp(@hc, @b5)
+
+trans1 = ax_eq_trans((a (b c +) +), ((a b +) c +), ((b a +) c +))
+trans1_mid = mp(@assoc_reverse, @trans1)
+part = mp(@comm_lift, @trans1_mid)
+trans2 = ax_eq_trans((a (b c +) +), ((b a +) c +), (b (a c +) +))
+trans2_mid = mp(@part, @trans2)
+eq = mp(@assoc_ba, @trans2_mid)
+c_imp = deduct(@eq, (c natp))
+all_c = generalize(c, @c_imp)
+b_imp = deduct(@all_c, (b natp))
+all_b = generalize(b, @b_imp)
+a_imp = deduct(@all_b, (a natp))
+result = generalize(a, @a_imp)
+check (λa. ((a natp) ((λb. ((b natp) ((λc. ((c natp) ((a (b c +) +) (b (a c +) +) =) →)) ∀) →)) ∀) →) ∀)

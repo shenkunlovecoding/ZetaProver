@@ -1,0 +1,7 @@
+# Assert the left-factor projection at compound terms.
+import lemma = "../../library/nat/mul/nonzero_product.zp"
+term x = (a b +)
+term y = (c succ)
+one = inst(@lemma::nonzero_left, $x)
+two = inst(@one, $y)
+check (($y natp) (((($x $y *) 0 =) False →) ((($x 0 =) False →)) →) →)

@@ -1,0 +1,15 @@
+# Bounded-prefix induction with its successor-bound split discharged by proof.
+import bounded = "bounded_prefix.zp" (P := P)
+import split = "succ_bound_split.zp"
+term Q = λn. ((λm. ((m natp) ((m n ≤) (m P) →) →)) ∀)
+term base = (0 $Q)
+term advance = λn. ((n natp) ((n $Q) ((n succ) P) →) →)
+term advance_all = ($advance ∀)
+hbase = assume($base)
+hadvance = assume($advance_all)
+one = mp(@hbase, @bounded)
+two = mp(@split, @one)
+all = mp(@hadvance, @two)
+adv_imp = deduct(@all, $advance_all)
+result = deduct(@adv_imp, $base)
+check ($base ($advance_all ((λn. ((n natp) (n P) →)) ∀) →) →)

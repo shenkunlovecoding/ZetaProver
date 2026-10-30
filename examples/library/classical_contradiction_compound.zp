@@ -1,0 +1,4 @@
+# Classical contradiction on a composite proposition.
+classical
+import theorem = "../../library/logic/classical_contradiction.zp" (p := ((a natp) (b natp) ∧))
+check (((((a natp) (b natp) ∧) False →) False →) ((a natp) (b natp) ∧) →)

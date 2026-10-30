@@ -1,0 +1,15 @@
+# Classic least-number principle instantiated at P(x) := (x = 0).
+classical
+import least = "../../library/logic/classical_least_number.zp" (P := (= 0 C))
+term pred = λx. ((x natp) (x 0 =) ∧)
+zero_nat = ax_natp_0()
+zero_refl = ax_eq_refl(0)
+pair_ax = ax_and_intro((0 natp), (0 0 =))
+pair1 = mp(@zero_nat, @pair_ax)
+pair = mp(@zero_refl, @pair1)
+pair_fold = fold_pred(@pair, $pred, 0)
+ex_ax = ax_ex_intro($pred, 0)
+exists = mp(@pair_fold, @ex_ax)
+result = mp(@exists, @least)
+term Min = λm. ((m natp) ((m 0 =) ((λk. ((k natp) ((k m <) ((k 0 =) False →) →) →)) ∀) ∧) ∧)
+check ($Min ∃)

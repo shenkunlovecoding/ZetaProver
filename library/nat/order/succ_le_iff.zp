@@ -1,0 +1,10 @@
+# Successor order reflection/congruence: succ(a) ≤ succ(b) iff a ≤ b.
+# This is the canonical reusable wrapper around the two primitive schemas.
+term lhs = ((a succ) (b succ) ≤)
+term rhs = (a b ≤)
+forward_ax = ax_le_succ_reflect(a, b)
+backward_ax = ax_le_succ_congr(a, b)
+equiv = iff_intro(@forward_ax, @backward_ax)
+all_b = generalize(b, @equiv)
+all_a = generalize(a, @all_b)
+check (λa. ((λb. (((a succ) (b succ) ≤) (a b ≤) ↔)) ∀) ∀)

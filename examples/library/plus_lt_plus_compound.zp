@@ -1,0 +1,18 @@
+# Strict addition monotonicity on compound terms.
+import theorem = "../../library/nat/order/plus_lt_plus.zp"
+term x = (a b +)
+term y = (c succ)
+term z = (d e +)
+hx = assume(($x natp))
+hy = assume(($y natp))
+hz = assume(($z natp))
+one = inst(@theorem, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+five = inst(@four, $z)
+six = mp(@hz, @five)
+z_guard = deduct(@six, ($z natp))
+y_guard = deduct(@z_guard, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) (($z natp) (($x $y <) (($x $z +) ($y $z +) <) →) →) →) →)

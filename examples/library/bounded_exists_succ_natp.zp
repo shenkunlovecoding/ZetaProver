@@ -1,0 +1,11 @@
+# Instantiate bounded-exists successor expansion at P := natp, n := succ a.
+import theorem = "../../library/nat/induction/bounded_exists_succ.zp" (P := natp)
+term n = (a succ)
+ha = assume((a natp))
+succ_ax = ax_natp_succ()
+succ_a = inst(@succ_ax, a)
+n_nat = mp(@ha, @succ_a)
+t1 = inst(@theorem, $n)
+t2 = mp(@n_nat, @t1)
+result = deduct(@t2, (a natp))
+check ((a natp) (((λm. ((m natp) ((m ($n succ) <) (m natp) ∧) ∧)) ∃) (((λm. ((m natp) ((m $n <) (m natp) ∧) ∧)) ∃) ($n natp) ∨) =) →)

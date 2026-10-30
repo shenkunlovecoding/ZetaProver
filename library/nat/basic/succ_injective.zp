@@ -1,0 +1,12 @@
+# Successor equality is equivalent to equality (no natp assumptions).
+# The forward direction is a primitive axiom; the converse uses congr_fun.
+term succ_eq = ((a succ) (b succ) =)
+term eq = (a b =)
+forward = ax_succ_injective(a, b)
+h_eq = assume($eq)
+succ_eq_proof = congr_fun(@h_eq, succ)
+backward = deduct(@succ_eq_proof, $eq)
+equiv = iff_intro(@forward, @backward)
+all_b = generalize(b, @equiv)
+result = generalize(a, @all_b)
+check (λa. ((λb. (((a succ) (b succ) =) (a b =) ↔)) ∀) ∀)

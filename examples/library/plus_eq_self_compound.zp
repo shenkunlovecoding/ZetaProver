@@ -1,0 +1,13 @@
+# A compound instance of the fixed-point equivalence.
+import lemma = "../../library/nat/add/plus_eq_self.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+closure = ax_natp_plus(a, b)
+closure_a = mp(@ha, @closure)
+sum_nat = mp(@hb, @closure_a)
+first = inst(@lemma, (a b +))
+all = mp(@sum_nat, @first)
+result = inst(@all, (c succ))
+b_guard = deduct(@result, (b natp))
+a_guard = deduct(@b_guard, (a natp))
+check ((a natp) ((b natp) ((((a b +) (c succ) +) (a b +) =) ((c succ) 0 =) ↔) →) →)

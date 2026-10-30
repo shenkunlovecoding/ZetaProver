@@ -1,0 +1,3 @@
+# Exchange compound propositions with overlapping terms.
+import theorem = "../../library/logic/imp_permutation.zp" (p := ((a natp) (b natp) ∧), q := (a natp), r := ((a natp) False →))
+check ((((a natp) (b natp) ∧) ((a natp) ((a natp) False →) →) →) ((a natp) (((a natp) (b natp) ∧) ((a natp) False →) →) →) →)

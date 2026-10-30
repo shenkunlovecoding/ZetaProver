@@ -1,0 +1,9 @@
+# Check mixed strict/weak order transitivity at compound terms.
+import trans = "../../library/nat/order/lt_trans.zp"
+term x = (a b +)
+term y = (c succ)
+term z = (d 0 +)
+first = inst(@trans::lt_le_trans, $x)
+second = inst(@first, $y)
+result = inst(@second, $z)
+check (($x $y <) (($y $z ≤) ($x $z <) →) →)

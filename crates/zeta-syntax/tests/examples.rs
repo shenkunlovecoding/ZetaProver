@@ -721,7 +721,8 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_sub_succ" | "ax_natp_sub" => "0, (0 succ)",
             "ax_natp_succ_inv" => "0",
             "ax_natp_plus_inv" => "0, (0 succ)",
-            "ax_or_intro_left" | "ax_or_intro_right" => "(0 natp), (0 natp)",
+            "ax_and_intro" | "ax_and_left" | "ax_and_right" | "ax_or_intro_left"
+            | "ax_or_intro_right" => "(0 natp), (0 natp)",
             "ax_or_elim" => "(0 natp), (0 natp), (0 natp)",
             "ax_nat_ind" => "(→ natp natp Φ)",
             "ax_forall_inst" => "(→ natp natp Φ), 0",

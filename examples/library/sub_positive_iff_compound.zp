@@ -1,0 +1,13 @@
+# Independent compound-term application of the positivity criterion.
+import theorem = "../../library/nat/sub/sub_positive_iff.zp"
+term x = (a b +)
+term y = (c succ)
+hx = assume(($x natp))
+hy = assume(($y natp))
+one = inst(@theorem, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+y_guard = deduct(@four, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) ((0 ($x $y -) <) ($y $x <) ↔) →) →)

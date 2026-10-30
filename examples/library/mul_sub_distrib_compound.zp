@@ -1,0 +1,18 @@
+# Compound instance of right-factor subtraction distribution.
+import distrib = "../../library/nat/mul/mul_sub_distrib_right.zp"
+term x = (a b +)
+term y = (c succ)
+term z = (d succ)
+hx = assume(($x natp))
+hy = assume(($y natp))
+hz = assume(($z natp))
+one = inst(@distrib, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+five = inst(@four, $z)
+six = mp(@hz, @five)
+z_guard = deduct(@six, ($z natp))
+y_guard = deduct(@z_guard, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) (($z natp) ((($x $y -) $z *) (($x $z *) ($y $z *) -) =) →) →) →)

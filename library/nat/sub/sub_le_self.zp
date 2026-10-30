@@ -1,0 +1,21 @@
+# Truncated subtraction cannot exceed its minuend.
+# Antitonicity in the subtrahend and 0<=b give a-b<=a-0=a.
+import mono = "sub_monotone.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+zero_nat = ax_natp_0()
+zero_le_b = ax_le_zero(b)
+one = inst(@mono::subtrahend_antitone, a)
+two = mp(@ha, @one)
+three = inst(@two, 0)
+four = mp(@zero_nat, @three)
+five = inst(@four, b)
+six = mp(@hb, @five)
+seven = mp(@zero_le_b, @six)
+sub_zero = ax_sub_0(a)
+result_le = rewrite(@sub_zero, @seven)
+b_guard = deduct(@result_le, (b natp))
+b_all = generalize(b, @b_guard)
+a_guard = deduct(@b_all, (a natp))
+result = generalize(a, @a_guard)
+check (λa. ((a natp) ((λb. ((b natp) ((a b -) a ≤) →)) ∀) →) ∀)

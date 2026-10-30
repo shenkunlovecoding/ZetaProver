@@ -1,0 +1,6 @@
+# Predicate chosen to collide with the previous fixed conjunction tag.
+import theorem = "../../library/logic/guarded_not_exists_iff.zp" (P := λx. ((x natp) (x natp) ∧))
+term Q = λx. ((x natp) ((x natp) (x natp) ∧) ∧)
+term neg_ex = (($Q ∃) False →)
+term all = λx. ((x natp) (((x natp) (x natp) ∧) False →) →)
+check ($neg_ex ($all ∀) =)

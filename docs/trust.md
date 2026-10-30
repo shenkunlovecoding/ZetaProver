@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.15.0 prototype.
+and what is explicitly **not** claimed by the v0.16.0 prototype.
 
 ## Trusted computing base
 
@@ -70,7 +70,7 @@ Two additional guards:
 
 These guards close the holes of the original Erlang prototype:
 
-| prototype hole | v0.15.0 |
+| prototype hole | v0.16.0 |
 |----------------|---------|
 | tags are forgeable — one can write `['⊦', garbage]` directly | `Thm` has private fields and no constructor outside the kernel |
 | `verify(T, T)` trivially passes | there is no function-equality verifier and no way to supply a "proof function"; traces are replayed step by step through kernel rules |
@@ -337,7 +337,7 @@ These are described with the other equivalence and order axioms above.  The
 macro `iff_intro` is untrusted; `≤` / `<` are trusted axioms; `≥`, `>` and `↔`
 are untrusted surface/display sugar only.
 
-### Truncated subtraction and disjunction
+### Truncated subtraction, conjunction and disjunction
 
 `- : Nat → Nat → Nat` is defined by three recursion equations:
 
@@ -352,6 +352,21 @@ the intended model.  `ax_natp_sub`, `ax_natp_succ_inv` and
 `ax_natp_plus_inv` add the Nat closure/predecessor/summand facts needed by the
 library proofs.  They do not construct `False`; every conclusion is a
 sort-checked equation or implication.
+
+`∧ : Prop → Prop → Prop` is a constructive primitive with introduction and
+left/right elimination schemas:
+
+```text
+p → q → (p ∧ q)
+(p ∧ q) → p
+(p ∧ q) → q
+```
+
+The schemas are sort-checked logic rules, not arithmetic axioms. They are used
+by guarded existential witnesses such as `∃x.(natp x ∧ P(x))`; the kernel still
+only quantifies over Nat predicates, so this is an ordinary existential whose
+predicate contains a Prop conjunction. The implementation is tested for shape,
+closure, ill-sorted rejection and sort-transaction rollback.
 
 `∨ : Prop → Prop → Prop` has the standard introduction and elimination
 schemas; `p ∨ q` is true exactly when one disjunct is.  The elimination schema
@@ -588,13 +603,15 @@ kernel has already checked the theorem that is reported.
 * **Quantifiers range over `Nat` only.**  `∀` and `∃` both have signature
   `(Nat → Prop) → Prop`; there is no quantification over `Prop`, over function
   spaces or over multiple sorts.
-* **The order theory is partial.**  Addition monotonicity/cancellation and
-  the `x ≤ y ↔ ∃k. x + k = y` characterization are checked, but trichotomy and
-  `a - b = 0 ↔ a ≤ b` are not yet proved.  The axioms are sound in the standard
-  model but not complete.
-* **Some subtraction laws are proved, others are pending.**  `a - a = 0`,
-  `b ≤ a → b + (a-b) = a` and `a ≤ b = ∃k. a+k=b` are checked;
-  `a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)` and trichotomy remain open.
+* **The order theory covers `Nat` only.**  `≤` is a linear order with
+  totality, trichotomy, decidability and the `x ≤ y ↔ ∃k. x + k = y`
+  characterization (`library/nat/order/`), all derived from the fixed order
+  axioms.  There is no other order type and no completeness or well-ordering
+  statement beyond least elements of nonempty decidable sets.
+* **Subtraction is truncated monus.**  `a - a = 0`, `a - b = 0 ↔ a ≤ b`,
+  `(a-b)-c = a-(b+c)`, `(a+c)-(b+c) = a-b` and the recovery laws are checked;
+  laws such as `b + (a-b) = a` hold only under `b ≤ a`, and there are no
+  negative numbers.
 * **`≥`, `>` and `↔` are untrusted sugar.**  They exist only in the parser and
   display layer; no kernel constant or axiom names them.  A sugar bug can only
   change or reject a term, never create an unchecked theorem.
@@ -621,7 +638,7 @@ kernel has already checked the theorem that is reported.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.15.0 does not do so.
+  in parallel, but v0.16.0 does not do so.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker, imports run sequentially in one kernel, and the
   replay cache is per process.  A cross-run cache would need a proof
@@ -636,6 +653,8 @@ cargo tree -p zeta-core          # no dependencies
 grep -rn "unsafe" crates/zeta-core/src
 cargo test -p zeta-core          # kernel rules, sorts and direct proofs
 cargo test                       # parser, macros, examples and CLI
+python3 tools/verify_pa_catalog.py  # replay all 145 library exports
+python3 tools/replay_all.py         # replay every .zp in library/ and examples/
 ```
 
 The kernel's logical content is short enough to read in one sitting:

@@ -1,0 +1,75 @@
+# Constructive negated strict-order characterization:
+# ¬(a<b) iff b≤a, for natural numbers.
+import tri = "trichotomy.zp"
+import irrefl = "lt_irrefl.zp"
+import asym = "lt_asym.zp"
+term lt = (a b <)
+term not_lt = ($lt False →)
+term le = (b a ≤)
+term tri_tail = ((a b =) (b a <) ∨)
+term tri_prop = ($lt $tri_tail ∨)
+
+ha = assume((a natp))
+hb = assume((b natp))
+
+# Forward: not a<b, by trichotomy.
+h_not = assume($not_lt)
+t1 = inst(@tri, a)
+t2 = mp(@ha, @t1)
+t3 = inst(@t2, b)
+t4 = mp(@hb, @t3)
+# a<b branch is impossible.
+h_lt = assume($lt)
+false_lt = mp(@h_lt, @h_not)
+branch_lt = exfalso(@false_lt, $le)
+lt_case = deduct(@branch_lt, $lt)
+# a=b branch rewrites reflexive b<=a.
+h_eq = assume((a b =))
+refl_a = ax_le_refl(a)
+eq_case = rewrite(@h_eq, @refl_a)
+eq_branch = deduct(@eq_case, (a b =))
+# b<a branch implies b<=a.
+h_b_lt = assume((b a <))
+bridge = ax_lt_le_succ(b, a)
+b_succ_le_a = mp(@h_b_lt, @bridge)
+b_le_succ = ax_le_succ(b)
+trans_ax = ax_le_trans(b, (b succ), a)
+trans_mid = mp(@b_le_succ, @trans_ax)
+b_le_a = mp(@b_succ_le_a, @trans_mid)
+lt_right_branch = deduct(@b_le_a, (b a <))
+# Merge trichotomy.
+h_tail = assume($tri_tail)
+tail_ax = ax_or_elim((a b =), (b a <), $le)
+tail_disj = mp(@h_tail, @tail_ax)
+tail_mid = mp(@eq_branch, @tail_disj)
+tail_blt = mp(@lt_right_branch, @tail_mid)
+tail_branch = deduct(@tail_blt, $tri_tail)
+outer_ax = ax_or_elim($lt, $tri_tail, $le)
+outer_mid = mp(@t4, @outer_ax)
+outer_lt = mp(@lt_case, @outer_mid)
+forward = mp(@tail_branch, @outer_lt)
+forward_imp = deduct(@forward, $not_lt)
+
+# Reverse: b<=a and a<b yields contradiction in each trichotomy branch.
+h_le = assume($le)
+h_lt2 = assume($lt)
+# a<b branch: succ a<=b, then succ a<=a, hence a<a.
+lt_bridge = ax_lt_le_succ(a, b)
+sa_le_b = mp(@h_lt2, @lt_bridge)
+trans2_ax = ax_le_trans((a succ), b, a)
+trans2 = mp(@sa_le_b, @trans2_ax)
+sa_le_a = mp(@h_le, @trans2)
+sa_lt_a_ax = ax_le_succ_lt(a, a)
+a_lt_a = mp(@sa_le_a, @sa_lt_a_ax)
+ir1 = inst(@irrefl, a)
+ir1_nat = mp(@ha, @ir1)
+false1 = mp(@a_lt_a, @ir1_nat)
+not_lt_result = deduct(@false1, $lt)
+reverse_body = deduct(@not_lt_result, $le)
+
+iff = iff_intro(@forward_imp, @reverse_body)
+iff_b = deduct(@iff, (b natp))
+all_b = generalize(b, @iff_b)
+iff_a = deduct(@all_b, (a natp))
+result = generalize(a, @iff_a)
+check (λa. ((a natp) ((λb. ((b natp) (((a b <) False →) (b a ≤) ↔) →)) ∀) →) ∀)

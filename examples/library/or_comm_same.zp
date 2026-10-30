@@ -1,0 +1,3 @@
+# Both schema parameters coincide.
+import theorem = "../../library/logic/or_comm.zp" (p := (a natp), q := (a natp))
+check (((a natp) (a natp) ∨) ((a natp) (a natp) ∨) =)

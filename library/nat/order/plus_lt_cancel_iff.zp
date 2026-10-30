@@ -1,0 +1,63 @@
+# Strict order is preserved and reflected by addition on either side.
+# Reflection uses the strict/weak bridge and existing weak cancellation.
+import monotone = "plus_lt_plus.zp"
+import comm = "../add/plus_comm.zp"
+import left_succ = "../add/left_succ_plus.zp"
+term lt = (a b <)
+term rt = ((a c +) (b c +) <)
+term lt_left = ((c a +) (c b +) <)
+ha = assume((a natp))
+hb = assume((b natp))
+hc = assume((c natp))
+
+# Forward: previously proved strict monotonicity.
+m1 = inst(@monotone, a)
+m2 = mp(@ha, @m1)
+m3 = inst(@m2, b)
+m4 = mp(@hb, @m3)
+m5 = inst(@m4, c)
+forward = mp(@hc, @m5)
+
+# Reverse: succ(a+c)<=b+c, identify succ(a+c)=succ a+c,
+# and cancel the common right addend.
+h_rt = assume($rt)
+bridge = ax_lt_le_succ((a c +), (b c +))
+sac_le_bc = mp(@h_rt, @bridge)
+ls1 = inst(@left_succ, a)
+ls2 = mp(@ha, @ls1)
+ls3 = inst(@ls2, c)
+ls = mp(@hc, @ls3)
+ls_sym_ax = ax_eq_sym(((a succ) c +), ((a c +) succ))
+ls_sym = mp(@ls, @ls_sym_ax)
+sa_c_le_bc = rewrite(@ls_sym, @sac_le_bc)
+cancel = ax_le_plus_cancel((a succ), b, c)
+sa_le_b = mp(@sa_c_le_bc, @cancel)
+back_bridge = ax_le_succ_lt(a, b)
+a_lt_b = mp(@sa_le_b, @back_bridge)
+backward = deduct(@a_lt_b, $rt)
+r_iff = iff_intro(@forward, @backward)
+r_c = deduct(@r_iff, (c natp))
+r_all_c = generalize(c, @r_c)
+r_b = deduct(@r_all_c, (b natp))
+r_all_b = generalize(b, @r_b)
+r_a = deduct(@r_all_b, (a natp))
+right_iff = generalize(a, @r_a)
+
+# Rewrite both sides using commutativity to get the left orientation.
+ca1 = inst(@comm, a)
+ca2 = mp(@ha, @ca1)
+ca3 = inst(@ca2, c)
+ca = mp(@hc, @ca3)
+cb1 = inst(@comm, b)
+cb2 = mp(@hb, @cb1)
+cb3 = inst(@cb2, c)
+cb = mp(@hc, @cb3)
+l_iff_mid = rewrite(@ca, @r_iff)
+l_iff = rewrite(@cb, @l_iff_mid)
+l_c = deduct(@l_iff, (c natp))
+l_all_c = generalize(c, @l_c)
+l_b = deduct(@l_all_c, (b natp))
+l_all_b = generalize(b, @l_b)
+l_a = deduct(@l_all_b, (a natp))
+left_iff = generalize(a, @l_a)
+check (λa. ((a natp) ((λb. ((b natp) ((λc. ((c natp) ((a b <) ((c a +) (c b +) <) ↔) →)) ∀) →)) ∀) →) ∀)

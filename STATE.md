@@ -1,53 +1,51 @@
-# Active work
+# 当前状态
 
-Goal: grow the checked Peano fragment into a reusable arithmetic library:
-the library/import layer is in place (v0.13.0: multi-theorem exports, private
-parameter scopes, import-time substitution, per-run replay cache) and
-multiplication is primitive as of v0.14.0, so the next step is filling the
-library with multiplication commutativity and distributivity lemmas on top of
-the checked quantifier and order layer.
-Acceptance: executable closed proofs, primitive checked traces, synchronized
-trust/language documentation, and committed verified milestones.
+**PA-Core 1.0 已发布**（workspace `v0.16.0`）。`library/` 是完整的 PA 核心算术库：
+123 个模块、145 个闭定理导出，全部由 kernel 重放检查。
 
-Stable anchor: `main` at v0.15.0 (opt-in classical layer: the single axiom
-`ax_lem`, a `classical` file declaration, and an executor gate on use;
-multiplication with its Peano recursion axioms; library imports with
-`@lib::step` exports, `param@lib` private parameter atoms, `(param := term)`
-substitutions and the per-run replay cache). The kernel provides
-polymorphic `S` /
-`ax_S`, bracket abstraction with guarded Φ and type-safe η, checked source
-imports (32-level nested cap), `False` and defined negation, the `exfalso` /
-`deduct_mp` / `deduct2` / `iff_intro` / `weaken` source macros, successor
-nonzero and injectivity, `ax_natp_plus`, `ax_ex_intro` + `ex_elim`,
-`ax_iff_intro`, the primitive `≤` / `<` order axioms, `-` with its recursion
-axioms, `∨`, `congr_fun`, `ax_imp_1`, addition monotonicity/cancellation, and
-multiplication.  Multiplication's successor equation keeps its result inside Nat
-through `ax_natp_plus`; `x * 0 = 0` is unguarded on purpose.
+## 验证
 
-Validation channel: local. Reuse the evidence while executable inputs stay
-unchanged; documentation and version changes do not require repetition.
-- `cargo test` passes 242 tests including the doctest at the default stack size.
-- `cargo clippy --all-targets` is clean.
-- All 48 `examples/*.zp` scripts check, including the subtraction/order
-  library (`sub_add.zp` 562 steps, `le_exists_add.zp` 767 steps including
-  imports), the 47-step `zero_plus_universal_short.zp`, the 109-step
-  `left_succ_plus.zp` that uses `inst` + `generalize`, the four `library_*.zp`
-  import examples, the three multiplication examples
-  (`mul_one.zp` 36 steps, `mul_two.zp` 77 steps, `zero_mul.zp` 76 steps), and
-  the two classical examples (`classical_dne.zp` 14 steps, `classical_use.zp`
-  19 steps).
-- Every non-classical example checks without a `classical` declaration; the two
-  classical examples require it, and importing them from a constructive file is
-  rejected by the gate.
+本地渠道，输入为当前工作树：
 
-Next continuation: prove multiplication commutativity and distributivity
-(`succ a * b = a * b + b`, `a * (b + c) = a*b + a*c`) in `library_*.zp` files,
-then finish the subtraction/order library (`a-b=0 ↔ a≤b`, `(a-b)-c = a-(b+c)`,
-trichotomy) on top of `ax_mul_0`, `ax_mul_succ`, `ax_natp_plus`, `ax_nat_ind`,
-`ex_elim`, `sub_add` and the order axioms.  Prefer constructive proofs and the
-decidability lemmas (`a = b ∨ a ≠ b`, `a ≤ b ∨ b ≤ a`) before reaching for the
-`classical` layer; when a theorem genuinely needs `ax_lem`, keep it in a
-`classical`-declared file so the constructive subset stays greppable.
-Imports must replay and re-check in the owning kernel; never deserialize `Thm`.
-The per-run import cache reuses only `Thm` values this kernel already produced.
-The overall goal remains active and must not be marked complete yet.
+```console
+cargo test                          # 269 passed
+cargo clippy --all-targets          # clean
+python3 tools/verify_pa_catalog.py  # 145 条 catalog 条目逐条重放
+python3 tools/replay_all.py         # 289 个 .zp 脚本全部通过
+```
+
+`verify_pa_catalog.py` 对每条导出核对：精确 RPN、空假设集、源文件与递归 import
+的 SHA-256、精确 primitive 依赖 DAG 公理足迹，以及构造性条目不得触及 `ax_lem`。
+`replay_all.py` 覆盖 123 个库模块、118 个库客户端和 48 个历史示例。
+
+## 库的范围
+
+| 层 | 目录 | 主要内容 |
+|---|---|---|
+| 逻辑 | `library/logic/` | 蕴含、∧、∨、量词、逆否、De Morgan，6 条 `classical_*` 经典定理 |
+| 自然数 | `library/nat/basic/` | 后继非零、后继单射、自然数分类、前驱存在与唯一 |
+| 加法 | `library/nat/add/` | 零元、后继递归、交换、结合、四项重排、消去、零和判据 |
+| 序 | `library/nat/order/` | 全序、三歧、互斥、传递、可判定性、加法单调与消去、`∃k` 见证 |
+| 减法 | `library/nat/sub/` | 递归、恢复式、零判据、正差判据、连续减法、单调性、伴随 |
+| 乘法 | `library/nat/mul/` | 交换半环、分配、结合、平方展开、序单调/反射、消去、零因子、单位因子 |
+| 归纳 | `library/nat/induction/` | 强归纳、二重归纳、偏移/区间归纳、有界量词、有界搜索、最小元、有限下降 |
+
+完整定理清单见 [docs/pa-library.md](docs/pa-library.md)（由 catalog 生成），
+分层与 A0–A8 覆盖见 [docs/pa-core.md](docs/pa-core.md)。
+
+kernel 在库建设期间只增加了一条逻辑规则集：构造性合取 `∧` 及
+`ax_and_intro` / `ax_and_left` / `ax_and_right`。其余全部定理都是既有公理上的
+导出结果；算术目标没有新增公理。
+
+## 已知限制
+
+- 量词只有 `Nat` 个体，没有高阶或多种类量词；
+- β 归约只处理饱和的 `I/K/B/C/S/Φ` 前缀，没有 η 或函数外延性；
+- import 是源码重放，只有单进程缓存，没有跨进程证明证书；
+- 步骤顺序检查，无并行、无 GVN。
+
+## 下一步
+
+PA-NumberTheory 1.0：B0 关系与见证接口 → B1 整除/奇偶/同余 → B2 带余除法 →
+B3 gcd/lcm 与 Euclid → B4 素数 → B5 有限编码。计划见
+[docs/pa-library-plan.md](docs/pa-library-plan.md)。

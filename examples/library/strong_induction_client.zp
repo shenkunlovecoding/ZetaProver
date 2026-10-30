@@ -1,0 +1,14 @@
+# Independent strong-induction client: P(n)=natp(n).
+# The schema parameter is a native predicate; the strong-step premise is
+# proved here, not assumed as a finished theorem.
+import strong = "../../library/nat/induction/strong_induction.zp" (P := natp)
+term below = λn. ((λm. ((m natp) ((m n <) (m natp) →) →)) ∀)
+term step = λn. ((n natp) ((n $below) (n natp) →) →)
+hn = assume((n natp))
+imp_below = weaken(@hn, (n $below))
+imp_nat = deduct(@imp_below, (n natp))
+imp_normal = normalize(@imp_nat)
+step_fold = fold_pred(@imp_normal, $step, n)
+step_all = forall_intro($step, n, @step_fold)
+result = mp(@step_all, @strong)
+check (λn. ((n natp) (n natp) →) ∀)

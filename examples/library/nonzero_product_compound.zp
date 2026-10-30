@@ -1,0 +1,10 @@
+# Check the constructive nonzero-product introduction at compound terms.
+import lemma = "../../library/nat/mul/nonzero_product.zp"
+term x = (a b +)
+term y = (c succ)
+one = inst(@lemma::product_nonzero, $x)
+hx = assume(($x natp))
+all = mp(@hx, @one)
+two = inst(@all, $y)
+result = deduct(@two, ($x natp))
+check (($x natp) (($y natp) ((($x 0 =) False →) ((($y 0 =) False →) ((($x $y *) 0 =) False →) →) →) →) →)

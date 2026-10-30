@@ -1,0 +1,71 @@
+# Constructive zero-sum criteria, with explicit naturality guards.
+# Split projections remain useful as primitive clients; the conjunction-form iff
+# is exported separately by plus_eq_zero_iff.zp.
+import self_le = "../order/le_self_plus.zp"
+import le_zero = "../order/le_zero_iff.zp"
+import comm = "plus_comm.zp"
+term sum_zero = ((a b +) 0 =)
+term a_zero = (a 0 =)
+term b_zero = (b 0 =)
+ha = assume((a natp))
+hb = assume((b natp))
+hsum = assume($sum_zero)
+
+# a <= a+b=0, hence a=0.
+le_a1 = inst(@self_le, a)
+le_a2 = mp(@ha, @le_a1)
+le_a3 = inst(@le_a2, b)
+a_le_sum = mp(@hb, @le_a3)
+a_le_zero = rewrite(@hsum, @a_le_sum)
+zero_a = inst(@le_zero, a)
+zero_a_ax = ax_iff_left((a 0 ≤), $a_zero)
+zero_a_imp = mp(@zero_a, @zero_a_ax)
+a_eq_zero = mp(@a_le_zero, @zero_a_imp)
+a_imp0 = deduct(@a_eq_zero, $sum_zero)
+a_impb = deduct(@a_imp0, (b natp))
+a_allb = generalize(b, @a_impb)
+a_impa = deduct(@a_allb, (a natp))
+left_zero = generalize(a, @a_impa)
+
+# b <= b+a=a+b=0, hence b=0.
+le_b1 = inst(@self_le, b)
+le_b2 = mp(@hb, @le_b1)
+le_b3 = inst(@le_b2, a)
+b_le_sum = mp(@ha, @le_b3)
+comm_a = inst(@comm, a)
+comm_a_nat = mp(@ha, @comm_a)
+comm_ab = inst(@comm_a_nat, b)
+comm_eq = mp(@hb, @comm_ab)
+comm_sym_ax = ax_eq_sym((a b +), (b a +))
+comm_sym = mp(@comm_eq, @comm_sym_ax)
+b_le_sum2 = rewrite(@comm_sym, @b_le_sum)
+b_le_zero = rewrite(@hsum, @b_le_sum2)
+zero_b = inst(@le_zero, b)
+zero_b_ax = ax_iff_left((b 0 ≤), $b_zero)
+zero_b_imp = mp(@zero_b, @zero_b_ax)
+b_eq_zero = mp(@b_le_zero, @zero_b_imp)
+b_imp0 = deduct(@b_eq_zero, $sum_zero)
+b_impb = deduct(@b_imp0, (b natp))
+b_allb = generalize(b, @b_impb)
+b_impa = deduct(@b_allb, (a natp))
+right_zero = generalize(a, @b_impa)
+
+# Conversely a=0 and b=0 entail a+b=0. The equality rewrite is targeted at
+# the first summand, then addition's right-zero equation closes the chain.
+h_a_zero = assume($a_zero)
+h_b_zero = assume($b_zero)
+zero_nat = ax_natp_0()
+plus0 = ax_plus_0()
+plus0_0_imp = inst(@plus0, 0)
+zero_plus_zero = mp(@zero_nat, @plus0_0_imp)
+sym_a_ax = ax_eq_sym(a, 0)
+zero_a_eq = mp(@h_a_zero, @sym_a_ax)
+sym_b_ax = ax_eq_sym(b, 0)
+zero_b_eq = mp(@h_b_zero, @sym_b_ax)
+with_a = rewrite_at(@zero_a_eq, @zero_plus_zero, (0 0))
+with_b = rewrite_at(@zero_b_eq, @with_a, (0 1))
+construct_b = deduct(@with_b, $b_zero)
+construct_a = deduct(@construct_b, $a_zero)
+construct_bq = generalize(b, @construct_a)
+construct = generalize(a, @construct_bq)
+check (λa. ((λb. ((a 0 =) ((b 0 =) ((a b +) 0 =) →) →)) ∀) ∀)

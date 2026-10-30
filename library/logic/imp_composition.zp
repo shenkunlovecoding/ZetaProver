@@ -1,0 +1,23 @@
+# Constructive implication composition: (p->q)->((q->r)->(p->r)).
+# Use tag f->g to avoid merging assumptions when f and g coincide, then
+# reuse permutation to restore the conventional f, g argument order.
+import swap = "imp_permutation.zp" (p := (q r →), q := (p q →), r := (p r →))
+term f = (p q →)
+term g = (q r →)
+term tag = ($f $g →)
+ht = assume($tag)
+hf = assume($f)
+hp = assume(p)
+g = mp(@hf, @ht)
+qval = mp(@hp, @hf)
+rval = mp(@qval, @g)
+p_imp = deduct(@rval, p)
+f_imp = deduct(@p_imp, $f)
+tag_imp = deduct(@f_imp, $tag)
+hg = assume($g)
+tag_ax = ax_imp_1($g, $f)
+tag_val = mp(@hg, @tag_ax)
+f_to_pr = mp(@tag_val, @tag_imp)
+g_first = deduct(@f_to_pr, $g)
+result = mp(@g_first, @swap)
+check ($f ($g (p r →) →) →)

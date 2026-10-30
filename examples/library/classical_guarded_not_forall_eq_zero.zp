@@ -1,0 +1,6 @@
+# Explicitly classical client, instantiated at P(x) := (x=0).
+classical
+import theorem = "../../library/logic/classical_guarded_not_forall_iff.zp" (P := (= 0 C))
+term all = λx. ((x natp) (x 0 =) →)
+term counterexample = λx. ((x natp) ((x 0 =) False →) ∧)
+check ((($all ∀) False →) ($counterexample ∃) =)

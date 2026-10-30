@@ -1,0 +1,6 @@
+# Classical implication/or equivalence instantiated at arithmetic propositions.
+classical
+import theorem = "../../library/logic/classical_imp_or_iff.zp" (p := (a natp), q := ((a 0 =) ((a 0 =) False →) ∨))
+term p = (a natp)
+term q = ((a 0 =) ((a 0 =) False →) ∨)
+check (($p $q →) (($p False →) $q ∨) =)

@@ -1,0 +1,7 @@
+# Assert the other strict-order bridge at composite terms.
+import bridges = "../../library/nat/order/lt_succ_iff.zp"
+term x = (a b +)
+term y = (c succ)
+one = inst(@bridges::lt_succ_iff, $x)
+two = inst(@one, $y)
+check (($x ($y succ) <) ($x $y ≤) ↔)

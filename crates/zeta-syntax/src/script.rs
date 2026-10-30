@@ -56,6 +56,8 @@ pub struct ImportBinding {
     pub name: String,
     /// Caller term bound to that parameter.
     pub expr: TermExpr,
+    /// Normalize the binding with a checked beta equality before replay.
+    pub beta: bool,
 }
 
 /// A named term definition (`term NAME = ...`).
@@ -171,6 +173,8 @@ pub enum Call {
     Inst { univ: String, x: TermExpr },
     /// `normalize(@thm)`
     Normalize { target: String },
+    /// `normalize_term_eq(term)`; at most 10,000 beta contractions.
+    NormalizeTermEq { term: TermExpr },
     /// An axiom-schema instantiation.
     Axiom { rule: String, terms: Vec<TermExpr> },
 }
@@ -203,6 +207,7 @@ impl Call {
             Call::Generalize { .. } => "generalize",
             Call::Inst { .. } => "inst",
             Call::Normalize { .. } => "normalize",
+            Call::NormalizeTermEq { .. } => "normalize_term_eq",
             Call::Axiom { rule, .. } => rule,
         }
     }
@@ -471,10 +476,17 @@ fn parse_import_bindings(tail: &str, line: usize) -> Result<Vec<ImportBinding>, 
                 message: format!("missing term for import parameter `{name}`"),
             });
         }
-        let expr = parse_term_at(expr_src, line, &format!("in import parameter `{name}`"))?;
+        let beta = expr_src.starts_with("beta(") && expr_src.ends_with(')');
+        let inner = if beta {
+            &expr_src[5..expr_src.len() - 1]
+        } else {
+            expr_src
+        };
+        let expr = parse_term_at(inner, line, &format!("in import parameter `{name}`"))?;
         bindings.push(ImportBinding {
             name: name.to_owned(),
             expr,
+            beta,
         });
     }
     if bindings.is_empty() {
@@ -882,6 +894,12 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 target: step_reference(args[0], line)?,
             })
         }
+        "normalize_term_eq" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::NormalizeTermEq {
+                term: parse_term_at(args[0], line, "term of `normalize_term_eq`")?,
+            })
+        }
         _ => {
             let expected = axiom_arity(rule).expect("known rule has an arity");
             require_arity(rule, args, expected, line)?;
@@ -1030,6 +1048,32 @@ pub struct Execution {
     pub steps: Vec<ExecutedStep>,
     /// The last step's theorem; always closed.
     pub conclusion: Thm,
+    /// Exact primitive-only provenance; absent when imports or macros occur.
+    pub proof_dag: Option<ProofDag>,
+}
+
+/// Auditing metadata for a checked primitive-only script; not a proof certificate.
+#[derive(Debug, Clone)]
+pub struct ProofDag {
+    /// Nodes in source order; parents are zero-based indices into this vector.
+    pub nodes: Vec<ProofDagNode>,
+    /// Index of the final checked conclusion.
+    pub root: usize,
+    /// Names visible to importers, mapped to exact derivation nodes.
+    pub exports: HashMap<String, usize>,
+}
+
+/// One primitive theorem application and its explicit theorem inputs.
+#[derive(Debug, Clone)]
+pub struct ProofDagNode {
+    /// Source-level theorem name.
+    pub name: String,
+    /// Primitive kernel rule.
+    pub rule: String,
+    /// Ordered theorem input indices.
+    pub parents: Vec<usize>,
+    /// Whether this derivation has no open assumptions.
+    pub closed: bool,
 }
 
 /// A failure while executing a script.
@@ -1071,9 +1115,267 @@ pub fn execute_with_base(
     let mut cache = HashMap::new();
     let mut scope = AtomScope::top();
     let result = run_script(script, kernel, &mut cache, base_dir, &mut scope, 0)?;
+    let proof_dag = result.proof_dag;
     Ok(Execution {
         steps: result.steps,
         conclusion: result.conclusion,
+        proof_dag,
+    })
+}
+
+/// One import's DAG contribution: alias, nested graph, trace length and the
+/// exported evidence steps with their parent lists.
+type ImportDag = (
+    String,
+    Option<ProofDag>,
+    usize,
+    Vec<(String, Vec<Vec<usize>>)>,
+);
+
+fn primitive_proof_dag(
+    script: &Script,
+    steps: &[ExecutedStep],
+    imports: &[ImportDag],
+    dynamic: &[Option<Vec<Vec<Option<usize>>>>],
+) -> Option<ProofDag> {
+    if imports.len() != script.imports.len() || steps.is_empty() {
+        return None;
+    }
+    let mut names = HashMap::new();
+    let mut nodes = Vec::new();
+    let mut offset = 0;
+    let mut last = None;
+    for (alias, imported, trace_len, evidence) in imports {
+        for (name, parents) in evidence {
+            if parents.is_empty() {
+                return None;
+            }
+            let base = nodes.len();
+            for (index, local) in parents.iter().enumerate() {
+                let checked = steps.get(offset)?;
+                let expected = if parents.len() == 1 {
+                    format!("{alias}::{name}")
+                } else {
+                    format!("{alias}::{name}#{}", index + 1)
+                };
+                if checked.name != expected || local.iter().any(|p| *p >= index) {
+                    return None;
+                }
+                nodes.push(ProofDagNode {
+                    name: checked.name.clone(),
+                    rule: checked.rule.clone(),
+                    parents: local.iter().map(|p| base + p).collect(),
+                    closed: checked.hypotheses.is_empty(),
+                });
+                offset += 1;
+            }
+            names.insert(format!("{alias}::{name}"), nodes.len() - 1);
+        }
+        let graph = imported.as_ref()?;
+        let base = nodes.len();
+        for node in &graph.nodes {
+            nodes.push(ProofDagNode {
+                name: format!("{}::{}", alias, node.name),
+                rule: node.rule.clone(),
+                parents: node.parents.iter().map(|p| base + p).collect(),
+                closed: node.closed,
+            });
+        }
+        for (name, id) in &graph.exports {
+            names.insert(format!("{}::{}", alias, name), base + id);
+        }
+        names.insert(alias.clone(), base + graph.root);
+        last = Some(base + graph.root);
+        offset += trace_len;
+    }
+    if dynamic.len() != script.steps.len() {
+        return None;
+    }
+    for (source, local_parents) in script.steps.iter().zip(dynamic) {
+        if matches!(
+            source.call,
+            Call::NormalizeTermEq { .. }
+                | Call::Normalize { .. }
+                | Call::FoldPred { .. }
+                | Call::UnfoldPred { .. }
+                | Call::Inst { .. }
+                | Call::Generalize { .. }
+        ) {
+            let external = match &source.call {
+                Call::Normalize { target }
+                | Call::FoldPred { target, .. }
+                | Call::UnfoldPred { target, .. } => Some(*names.get(target)?),
+                Call::Inst { univ, .. } => Some(*names.get(univ)?),
+                Call::Generalize { thm, .. } => Some(*names.get(thm)?),
+                _ => None,
+            };
+            let parents = local_parents.as_ref()?;
+            if parents.is_empty() {
+                return None;
+            }
+            let base = nodes.len();
+            for (index, local) in parents.iter().enumerate() {
+                let checked = steps.get(offset)?;
+                let expected = if parents.len() == 1 {
+                    source.name.clone()
+                } else {
+                    format!("{}#{}", source.name, index + 1)
+                };
+                if checked.name != expected || local.iter().flatten().any(|p| *p >= index) {
+                    return None;
+                }
+                let resolved = local
+                    .iter()
+                    .map(|p| match p {
+                        Some(id) => Some(base + id),
+                        None => external,
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                nodes.push(ProofDagNode {
+                    name: checked.name.clone(),
+                    rule: checked.rule.clone(),
+                    parents: resolved,
+                    closed: checked.hypotheses.is_empty(),
+                });
+                offset += 1;
+            }
+            let id = nodes.len() - 1;
+            names.insert(source.name.clone(), id);
+            last = Some(id);
+            continue;
+        }
+        // These templates mirror the exact primitive sequences in macros.rs.
+        // Verify names and rules against the actual checked trace; never infer
+        // theorem identity from an equal proposition or equal Thm value.
+        let macro_parts: Option<Vec<(&str, Vec<usize>)>> = match &source.call {
+            Call::IffIntro { forward, backward } => {
+                let f = *names.get(forward)?;
+                let b = *names.get(backward)?;
+                let base = nodes.len();
+                Some(vec![
+                    ("ax_iff_intro", vec![]),
+                    ("mp", vec![f, base]),
+                    ("mp", vec![b, base + 1]),
+                ])
+            }
+            Call::Weaken { thm, .. } => {
+                let input = *names.get(thm)?;
+                let base = nodes.len();
+                Some(vec![("ax_imp_1", vec![]), ("mp", vec![input, base])])
+            }
+            Call::InstantiateMp { univ, .. } => {
+                let input = *names.get(univ)?;
+                let base = nodes.len();
+                Some(vec![("ax_forall_inst", vec![]), ("mp", vec![input, base])])
+            }
+            Call::UnfoldPhi { target, .. } | Call::UnfoldI { target, .. } => {
+                let input = *names.get(target)?;
+                let base = nodes.len();
+                let rule = if matches!(source.call, Call::UnfoldPhi { .. }) {
+                    "ax_Phi"
+                } else {
+                    "ax_I"
+                };
+                Some(vec![(rule, vec![]), ("rewrite", vec![base, input])])
+            }
+            Call::Exfalso { falsity, .. } => {
+                let input = *names.get(falsity)?;
+                let base = nodes.len();
+                Some(vec![("ax_false_elim", vec![]), ("mp", vec![input, base])])
+            }
+            Call::Deduct2 { thm, .. } => {
+                let input = *names.get(thm)?;
+                let base = nodes.len();
+                Some(vec![("deduct", vec![input]), ("deduct", vec![base])])
+            }
+            Call::DeductMp {
+                premise,
+                implication,
+                ..
+            } => {
+                let p = *names.get(premise)?;
+                let i = *names.get(implication)?;
+                let base = nodes.len();
+                Some(vec![("mp", vec![p, i]), ("deduct", vec![base])])
+            }
+            Call::NatInd { base, step, .. } => {
+                let initial = *names.get(base)?;
+                let induction = *names.get(step)?;
+                let node = nodes.len();
+                Some(vec![
+                    ("ax_nat_ind", vec![]),
+                    ("mp", vec![initial, node]),
+                    ("mp", vec![induction, node + 1]),
+                ])
+            }
+            Call::RewriteThenMp {
+                eq,
+                premise,
+                implication,
+            } => {
+                let e = *names.get(eq)?;
+                let p = *names.get(premise)?;
+                let i = *names.get(implication)?;
+                let base = nodes.len();
+                Some(vec![("rewrite", vec![e, p]), ("mp", vec![base, i])])
+            }
+            _ => None,
+        };
+        if let Some(parts) = macro_parts {
+            for (index, (rule, parents)) in parts.into_iter().enumerate() {
+                let checked = steps.get(offset)?;
+                if checked.name != format!("{}#{}", source.name, index + 1) || checked.rule != rule
+                {
+                    return None;
+                }
+                nodes.push(ProofDagNode {
+                    name: checked.name.clone(),
+                    rule: rule.to_owned(),
+                    parents,
+                    closed: checked.hypotheses.is_empty(),
+                });
+                offset += 1;
+            }
+            let id = nodes.len() - 1;
+            names.insert(source.name.clone(), id);
+            last = Some(id);
+            continue;
+        }
+        let checked = steps.get(offset)?;
+        if source.name != checked.name || source.call.rule_name() != checked.rule {
+            return None;
+        }
+        let refs: Vec<&str> = match &source.call {
+            Call::Axiom { .. } | Call::Assume { .. } => vec![],
+            Call::Mp { ante, imp } => vec![ante, imp],
+            Call::Congr { eq, .. } | Call::CongrFun { eq, .. } => vec![eq],
+            Call::Rewrite { eq, target } | Call::RewriteAt { eq, target, .. } => vec![eq, target],
+            Call::ForallIntro { thm, .. } | Call::Deduct { thm, .. } => vec![thm],
+            Call::ExElim { exists, body, .. } => vec![exists, body],
+            _ => return None,
+        };
+        let parents = refs
+            .iter()
+            .map(|name| names.get(*name).copied())
+            .collect::<Option<Vec<_>>>()?;
+        let id = nodes.len();
+        nodes.push(ProofDagNode {
+            name: source.name.clone(),
+            rule: checked.rule.clone(),
+            parents,
+            closed: checked.hypotheses.is_empty(),
+        });
+        names.insert(source.name.clone(), id);
+        last = Some(id);
+        offset += 1;
+    }
+    if offset != steps.len() {
+        return None;
+    }
+    Some(ProofDag {
+        root: last?,
+        nodes,
+        exports: names,
     })
 }
 
@@ -1102,6 +1404,8 @@ struct RunResult {
     /// classical axiom.  Importers without a `classical` declaration are
     /// rejected when this is set.
     uses_classical: bool,
+    /// Exact primitive provenance, absent if any macro was encountered.
+    proof_dag: Option<ProofDag>,
 }
 
 /// One import already checked earlier in this run.
@@ -1167,6 +1471,7 @@ fn run_script(
 
     let mut thm_env: HashMap<String, Thm> = HashMap::new();
     let mut executed = Vec::with_capacity(script.imports.len() + script.steps.len());
+    let mut import_graphs = Vec::with_capacity(script.imports.len());
     for import in &script.imports {
         let import_path = base_dir.join(&import.path);
         let source = std::fs::read_to_string(&import_path).map_err(|err| ExecError {
@@ -1179,6 +1484,7 @@ fn run_script(
         // Substitutions are written in the *importing* file, so they resolve in
         // the importing scope and may name its parameters or `$terms`.
         let mut bindings: Vec<(String, TermId)> = Vec::with_capacity(import.bindings.len());
+        let mut beta_proofs = Vec::new();
         for binding in &import.bindings {
             let step_name = format!("import {}", import.name);
             if kernel.is_constant_name(&binding.name) {
@@ -1200,6 +1506,27 @@ fn run_script(
                     completed: executed.len(),
                 },
             )?;
+            let term = if binding.beta {
+                let (expansion, parents) = macros::normalize_term_eq_traced(kernel, term, 10_000)
+                    .map_err(|message| ExecError {
+                    line: import.line,
+                    step: Some(format!("import {}", import.name)),
+                    message: format!(
+                        "beta import parameter `{}`: {message} (failure is not sort-atomic)",
+                        binding.name
+                    ),
+                    completed: executed.len(),
+                })?;
+                let equation = expansion.result();
+                let (_, args) = kernel
+                    .as_app(equation.prop())
+                    .expect("normalization returns equality");
+                let normal = args[1];
+                beta_proofs.push((format!("__beta_{}", binding.name), expansion, parents));
+                normal
+            } else {
+                term
+            };
             bindings.push((binding.name.clone(), term));
         }
 
@@ -1270,6 +1597,43 @@ fn run_script(
             }
         };
 
+        let mut beta_graphs = Vec::new();
+        for (name, expansion, parents) in beta_proofs {
+            if imported.thms.contains_key(&name) {
+                return Err(ExecError {
+                    line: import.line,
+                    step: Some(format!("import {}", import.name)),
+                    message: format!("beta evidence name `{name}` conflicts with imported theorem"),
+                    completed: executed.len(),
+                });
+            }
+            let evidence = expansion.result();
+            let length = expansion.calls.len();
+            for (i, call) in expansion.calls.into_iter().enumerate() {
+                executed.push(ExecutedStep {
+                    name: if length == 1 {
+                        format!("{}::{name}", import.name)
+                    } else {
+                        format!("{}::{name}#{}", import.name, i + 1)
+                    },
+                    rule: call.rule.to_owned(),
+                    prop: call.thm.prop(),
+                    hypotheses: kernel
+                        .hypotheses(&call.thm)
+                        .expect("local theorem")
+                        .to_vec(),
+                    line: import.line,
+                });
+            }
+            thm_env.insert(format!("{}::{name}", import.name), evidence);
+            beta_graphs.push((name, parents));
+        }
+        import_graphs.push((
+            import.name.clone(),
+            imported.proof_dag.clone(),
+            imported.steps.len(),
+            beta_graphs,
+        ));
         let rule_prefix = if replayed { "import" } else { "import/cached" };
         for step in &imported.steps {
             executed.push(ExecutedStep {
@@ -1318,16 +1682,68 @@ fn run_script(
         .last()
         .and_then(|import| thm_env.get(&import.name).copied());
 
+    let mut dynamic_parents = Vec::with_capacity(script.steps.len());
     for step in &script.steps {
-        let parts =
-            run_step(kernel, &term_env, scope, &thm_env, &step.call).map_err(|message| {
-                ExecError {
-                    line: step.line,
-                    step: Some(step.name.clone()),
-                    message,
-                    completed: executed.len(),
-                }
-            })?;
+        let parts = if let Call::NormalizeTermEq { term } = &step.call {
+            (|| {
+                let term = intern_term(kernel, &term_env, scope, term)?;
+                let (expansion, parents) = macros::normalize_term_eq_traced(kernel, term, 10_000)?;
+                dynamic_parents.push(Some(
+                    parents
+                        .into_iter()
+                        .map(|p| p.into_iter().map(Some).collect())
+                        .collect(),
+                ));
+                Ok(expansion_steps(expansion))
+            })()
+        } else if let Call::Normalize { target } = &step.call {
+            (|| {
+                let thm = lookup_thm(&thm_env, target)?;
+                let (expansion, parents) = macros::normalize_traced(kernel, thm)?;
+                dynamic_parents.push(Some(parents));
+                Ok(expansion_steps(expansion))
+            })()
+        } else if let Call::FoldPred { target, pred, arg }
+        | Call::UnfoldPred { target, pred, arg } = &step.call
+        {
+            (|| {
+                let thm = lookup_thm(&thm_env, target)?;
+                let pred = intern_term(kernel, &term_env, scope, pred)?;
+                let arg = intern_term(kernel, &term_env, scope, arg)?;
+                let (expansion, parents) = if matches!(step.call, Call::FoldPred { .. }) {
+                    macros::fold_pred_traced(kernel, thm, pred, arg)?
+                } else {
+                    macros::unfold_pred_traced(kernel, thm, pred, arg)?
+                };
+                dynamic_parents.push(Some(parents));
+                Ok(expansion_steps(expansion))
+            })()
+        } else if let Call::Inst { univ, x } = &step.call {
+            (|| {
+                let input = lookup_thm(&thm_env, univ)?;
+                let x = intern_term(kernel, &term_env, scope, x)?;
+                let (expansion, parents) = macros::inst_traced(kernel, input, x)?;
+                dynamic_parents.push(Some(parents));
+                Ok(expansion_steps(expansion))
+            })()
+        } else if let Call::Generalize { param, thm } = &step.call {
+            (|| {
+                let input = lookup_thm(&thm_env, thm)?;
+                let param = intern_term(kernel, &term_env, scope, param)?;
+                let (expansion, parents) = macros::generalize_traced(kernel, input, param)?;
+                dynamic_parents.push(Some(parents));
+                Ok(expansion_steps(expansion))
+            })()
+        } else {
+            dynamic_parents.push(None);
+            run_step(kernel, &term_env, scope, &thm_env, &step.call)
+        }
+        .map_err(|message| ExecError {
+            line: step.line,
+            step: Some(step.name.clone()),
+            message,
+            completed: executed.len(),
+        })?;
         let total = parts.len();
         for (index, (rule, thm)) in parts.into_iter().enumerate() {
             let name = if total == 1 {
@@ -1427,6 +1843,7 @@ fn run_script(
         }
     }
 
+    let proof_dag = primitive_proof_dag(script, &executed, &import_graphs, &dynamic_parents);
     Ok(RunResult {
         steps: executed,
         conclusion,
@@ -1434,6 +1851,7 @@ fn run_script(
         terms: term_env,
         atoms: scope.bindings().clone(),
         uses_classical,
+        proof_dag,
     })
 }
 
@@ -1617,6 +2035,12 @@ fn run_step(
                 macros::normalize(kernel, target).map_err(|err| format!("normalize: {err}"))?;
             Ok(expansion_steps(expansion))
         }
+        Call::NormalizeTermEq { term } => {
+            let term = intern_term(kernel, term_env, scope, term)?;
+            let expansion = macros::normalize_term_eq(kernel, term, 10_000)
+                .map_err(|err| format!("normalize_term_eq: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
         Call::InstantiateMp { univ, pred, x } => {
             let univ = lookup_thm(thm_env, univ)?;
             let pred = intern_term(kernel, term_env, scope, pred)?;
@@ -1771,6 +2195,9 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_natp_sub" => kernel.ax_natp_sub(terms[0], terms[1]),
         "ax_natp_succ_inv" => kernel.ax_natp_succ_inv(terms[0]),
         "ax_natp_plus_inv" => kernel.ax_natp_plus_inv(terms[0], terms[1]),
+        "ax_and_intro" => kernel.ax_and_intro(terms[0], terms[1]),
+        "ax_and_left" => kernel.ax_and_left(terms[0], terms[1]),
+        "ax_and_right" => kernel.ax_and_right(terms[0], terms[1]),
         "ax_or_intro_left" => kernel.ax_or_intro_left(terms[0], terms[1]),
         "ax_or_intro_right" => kernel.ax_or_intro_right(terms[0], terms[1]),
         "ax_or_elim" => kernel.ax_or_elim(terms[0], terms[1], terms[2]),

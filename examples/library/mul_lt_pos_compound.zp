@@ -1,0 +1,19 @@
+# Independent client checks strict multiplication monotonicity for compound
+# terms while keeping the positivity guard explicit.
+import theorem = "../../library/nat/mul/mul_lt_pos.zp"
+term x = (a b +)
+term y = (c succ)
+term k = (d e +)
+hx = assume(($x natp))
+hy = assume(($y natp))
+hk = assume(($k natp))
+one = inst(@theorem, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+five = inst(@four, $k)
+six = mp(@hk, @five)
+k_guard = deduct(@six, ($k natp))
+y_guard = deduct(@k_guard, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) (($k natp) (($x $y <) ((0 $k <) (($x $k *) ($y $k *) <) →) →) →) →) →)

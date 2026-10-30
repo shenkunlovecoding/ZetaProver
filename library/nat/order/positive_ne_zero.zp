@@ -1,0 +1,13 @@
+# Positive naturals are nonzero; this direction is constructive even before
+# totality or natural-number case splitting is established.
+term pos = (0 a <)
+term eq = (a 0 =)
+h_pos = assume($pos)
+h_eq = assume($eq)
+zero_lt_zero = rewrite(@h_eq, @h_pos)
+not_lt_zero = ax_not_lt_zero(0)
+contradiction = mp(@zero_lt_zero, @not_lt_zero)
+ne = deduct(@contradiction, $eq)
+imp = deduct(@ne, $pos)
+result = generalize(a, @imp)
+check (λa. ((0 a <) ((a 0 =) False →) →) ∀)

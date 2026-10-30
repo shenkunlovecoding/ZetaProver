@@ -1,0 +1,3 @@
+# Compound, overlapping propositions exercise substitution and replay.
+import theorem = "../../library/logic/or_comm.zp" (p := ((a natp) (b natp) ∧), q := ((a natp) False →))
+check ((((a natp) (b natp) ∧) ((a natp) False →) ∨) (((a natp) False →) ((a natp) (b natp) ∧) ∨) =)

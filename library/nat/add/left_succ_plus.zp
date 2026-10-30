@@ -1,0 +1,80 @@
+# ZetaProver — left successor:  natp a → ∀b. natp b → succ a + b = succ (a + b)
+#
+# Induction on b.  The base rewrites `succ a + 0` and `succ (a + 0)` to
+# `succ a`; the step chains the two successor-recursion equations with the
+# induction hypothesis under `succ`.
+#
+# Two macros keep the point-free plumbing out of the source:
+#
+#   inst(@forall, x)   reads the predicate off the ∀ theorem, instantiates it
+#                      and normalizes the instance to the readable equation;
+#   generalize(x, @thm) infers `p = [x]thm` by bracket abstraction, folds the
+#                      theorem to `p x` and applies `forall_intro`.
+#
+# `normalize(@thm)` contracts every combinator redex at once, which replaces the
+# pairwise `unfold_pred` calls the step used to need.
+
+term PA = λb. (((a succ) b +) ((a b +) succ) =)
+term a_natp = (a natp)
+term b_natp = (b natp)
+
+# ---- base: PA 0 ----
+h_a = assume($a_natp)
+natp_succ_ax = ax_natp_succ()
+natp_succ_imp = inst(@natp_succ_ax, a)            # natp a → natp (succ a)
+natp_succ_a = mp(@h_a, @natp_succ_imp)            # natp (succ a)
+
+plus0_ax = ax_plus_0()
+plus0_a_imp = inst(@plus0_ax, a)                  # natp a → a + 0 = a
+a_plus_0 = mp(@h_a, @plus0_a_imp)                 # a + 0 = a
+plus0_sa_imp = inst(@plus0_ax, (a succ))          # natp (succ a) → succ a + 0 = succ a
+sa_plus_0 = mp(@natp_succ_a, @plus0_sa_imp)       # succ a + 0 = succ a
+
+a_plus_0_succ = congr_fun(@a_plus_0, succ)        # succ (a + 0) = succ a
+sym_plus0_succ = ax_eq_sym(((a 0 +) succ), (a succ))
+sa_eq_succ_a_plus_0 = mp(@a_plus_0_succ, @sym_plus0_succ)
+                                                  # succ a = succ (a + 0)
+trans_base = ax_eq_trans(((a succ) 0 +), (a succ), ((a 0 +) succ))
+after_sa = mp(@sa_plus_0, @trans_base)            # (succ a = succ (a+0)) → ...
+base_eq = mp(@sa_eq_succ_a_plus_0, @after_sa)     # succ a + 0 = succ (a + 0)
+base = fold_pred(@base_eq, $PA, 0)                # PA 0
+
+# ---- step: natp b → (PA b → PA (succ b)) ----
+h_b = assume($b_natp)
+h_pb = assume((b $PA))
+pb_unfold = unfold_pred(@h_pb, $PA, b)            # succ a + b = succ (a + b)
+pb_unfold_succ = congr_fun(@pb_unfold, succ)      # succ (succ a + b) = succ (succ (a + b))
+
+step_lhs_ax = ax_plus_succ((a succ), b)
+step_lhs_mid = mp(@natp_succ_a, @step_lhs_ax)
+step_lhs = mp(@h_b, @step_lhs_mid)
+                                                  # succ a + succ b = succ (succ a + b)
+step_rhs_ax = ax_plus_succ(a, b)
+step_rhs_mid = mp(@h_a, @step_rhs_ax)
+step_rhs = mp(@h_b, @step_rhs_mid)                # a + succ b = succ (a + b)
+step_rhs_succ = congr_fun(@step_rhs, succ)        # succ (a + succ b) = succ (succ (a + b))
+
+trans_step = ax_eq_trans(((a succ) (b succ) +), (((a succ) b +) succ), (((a b +) succ) succ))
+after_lhs = mp(@step_lhs, @trans_step)
+after_ih = mp(@pb_unfold_succ, @after_lhs)        # succ a + succ b = succ (succ (a + b))
+sym_rhs = ax_eq_sym(((a (b succ) +) succ), (((a b +) succ) succ))
+rhs_sym = mp(@step_rhs_succ, @sym_rhs)
+                                                  # succ (succ (a + b)) = succ (a + succ b)
+trans_rhs = ax_eq_trans(((a succ) (b succ) +), (((a b +) succ) succ), ((a (b succ) +) succ))
+after_rhs = mp(@after_ih, @trans_rhs)
+step_eq = mp(@rhs_sym, @after_rhs)                # succ a + succ b = succ (a + succ b)
+step_body = fold_pred(@step_eq, $PA, (b succ))    # PA (succ b)
+
+step_imp = deduct(@step_body, (b $PA))            # PA b → PA (succ b)
+step_imp2 = deduct(@step_imp, $b_natp)            # natp b → (PA b → PA (succ b))
+step = generalize(b, @step_imp2)                  # ∀b. natp b → (PA b → PA (succ b))
+
+ind = nat_ind($PA, @base, @step)                  # ∀b. natp b → PA b
+goal = deduct(@ind, $a_natp)                      # natp a → ∀b. natp b → PA b
+
+# Close over a so the theorem can be instantiated at arbitrary terms later.
+closed = generalize(a, @goal)
+
+# The check target may be written with a readable λ predicate; the executor
+# compares both sides after normalizing them at a fresh parameter.
+check (λa. ((a natp) ((λb. ((b natp) (((a succ) b +) ((a b +) succ) =) →)) ∀) →) ∀)

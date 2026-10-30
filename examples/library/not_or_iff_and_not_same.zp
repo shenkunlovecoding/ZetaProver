@@ -1,0 +1,3 @@
+# Same-parameter client for constructive De Morgan.
+import theorem = "../../library/logic/not_or_iff_and_not.zp" (p := (a natp), q := (a natp))
+check ((((a natp) (a natp) ∨) False →) (((a natp) False →) ((a natp) False →) ∧) =)

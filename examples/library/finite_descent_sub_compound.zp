@@ -1,0 +1,18 @@
+# Canonical finite descent with compound starting value and indices.
+import theorem = "../../library/nat/induction/finite_descent_sub.zp"
+term b0 = (a b +)
+term n0 = (c succ)
+term m0 = (d e +)
+hb = assume(($b0 natp))
+hn = assume(($n0 natp))
+hm = assume(($m0 natp))
+one = inst(@theorem, $b0)
+two = mp(@hb, @one)
+three = inst(@two, $n0)
+four = mp(@hn, @three)
+five = inst(@four, $m0)
+six = mp(@hm, @five)
+m_guard = deduct(@six, ($m0 natp))
+n_guard = deduct(@m_guard, ($n0 natp))
+b_guard = deduct(@n_guard, ($b0 natp))
+check (($b0 natp) (($n0 natp) (($m0 natp) (($n0 $b0 ≤) (($m0 $n0 <) (($b0 $n0 -) ($b0 $m0 -) <) →) →) →) →) →)

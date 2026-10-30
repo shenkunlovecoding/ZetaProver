@@ -1,0 +1,5 @@
+# Classic De Morgan with equal arithmetic proposition parameters.
+classical
+import theorem = "../../library/logic/classical_not_and_iff_or_not.zp" (p := (a natp), q := (a natp))
+term p = (a natp)
+check ((($p $p ∧) False →) (($p False →) ($p False →) ∨) =)

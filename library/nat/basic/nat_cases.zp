@@ -1,0 +1,39 @@
+# ZetaProver — natural-number case split:  ∀b. natp b → (b = 0 ∨ ∃k. b = succ k)
+#
+# Induction on b.  The base picks the left disjunct (0 = 0); the step always
+# picks the right disjunct with witness b.  The induction hypothesis is not
+# needed, so the step uses `weaken` for the vacuous `P b` premise.
+
+term P = λb. ((b 0 =) ((λk. (b (k succ) =)) ∃) ∨)
+term stepPred = λb. ((b natp) ((b $P) ((b succ) $P) →) →)
+term targetPred = λb. ((b natp) (b $P) →)
+term b_natp = (b natp)
+
+# ---- base: P 0 ----
+refl0 = ax_eq_refl(0)                             # 0 = 0
+or0 = ax_or_intro_left((0 0 =), ((λk. (0 (k succ) =)) ∃))
+base_or = mp(@refl0, @or0)                        # 0 = 0 ∨ ∃k. succ 0 = succ k
+base = fold_pred(@base_or, $P, 0)                 # P 0
+
+# ---- step: natp b → (P b → P (succ b)) ----
+term sb = (b succ)
+term Q = λk. ($sb (k succ) =)                     # succ b = succ k
+refl_sb = ax_eq_refl($sb)                         # succ b = succ b
+q_b = fold_pred(@refl_sb, $Q, b)                  # Q b
+ex_ax = ax_ex_intro($Q, b)
+ex_q = mp(@q_b, @ex_ax)                           # ∃Q
+or_right = ax_or_intro_right(($sb 0 =), ($Q ∃))
+p_succ = mp(@ex_q, @or_right)                     # (succ b = 0) ∨ ∃Q
+p_succ_folded = fold_pred(@p_succ, $P, $sb)       # P (succ b)
+
+step_p = weaken(@p_succ_folded, (b $P))           # P b → P (succ b)
+step_natp = weaken(@step_p, $b_natp)              # natp b → (P b → P (succ b))
+
+step_norm_b = unfold_pred(@step_natp, $P, b)
+step_norm_sb = unfold_pred(@step_norm_b, $P, (b succ))
+step_pred_b = fold_pred(@step_norm_sb, $stepPred, b)
+step = forall_intro($stepPred, b, @step_pred_b)   # ∀b. natp b → (P b → P (succ b))
+
+ind = nat_ind($P, @base, @step)                   # ∀b. natp b → P b
+
+check ($targetPred ∀)

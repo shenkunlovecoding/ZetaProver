@@ -1,0 +1,18 @@
+# Finite descent bound with compound terms.
+import theorem = "../../library/nat/induction/finite_descent_two.zp"
+term x = (a b +)
+term y = (c succ)
+term z = (d e +)
+hx = assume(($x natp))
+hy = assume(($y natp))
+hz = assume(($z natp))
+one = inst(@theorem, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+five = inst(@four, $z)
+six = mp(@hz, @five)
+z_imp = deduct(@six, ($z natp))
+y_imp = deduct(@z_imp, ($y natp))
+x_imp = deduct(@y_imp, ($x natp))
+check (($x natp) (($y natp) (($z natp) (($x $y <) (($y $z <) ((($x succ) succ) $z ≤) →) →) →) →) →)

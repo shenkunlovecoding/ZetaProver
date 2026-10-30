@@ -1,0 +1,13 @@
+# Equality excludes reverse strict inequality on composite terms.
+import theorem = "../../library/nat/order/trichotomy_exclusive.zp"
+term x = (a b +)
+term y = (c succ)
+hx = assume(($x natp))
+hy = assume(($y natp))
+one = inst(@theorem::eq_excludes_gt, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+y_guard = deduct(@four, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) (($x $y =) (($y $x <) False →) →) →) →)

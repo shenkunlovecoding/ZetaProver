@@ -1,0 +1,48 @@
+# Pairwise exclusivity of a<b, a=b, and b<a for natural a,b.
+# Separate closed implication exports avoid imposing a bracket convention on ∧.
+import irrefl = "lt_irrefl.zp"
+import asym = "lt_asym.zp"
+term eq = (a b =)
+term lt = (a b <)
+term gt = (b a <)
+ha = assume((a natp))
+hb = assume((b natp))
+h_eq = assume($eq)
+h_lt = assume($lt)
+h_gt = assume($gt)
+
+# a=b and a<b contradict b<b.
+b_lt_b = rewrite(@h_eq, @h_lt)
+ir_b = inst(@irrefl, b)
+ir_bn = mp(@hb, @ir_b)
+false_lt = mp(@b_lt_b, @ir_bn)
+not_lt = deduct(@false_lt, $lt)
+eq_to_not_lt = deduct(@not_lt, $eq)
+lt_not_b = deduct(@eq_to_not_lt, (b natp))
+lt_all_b = generalize(b, @lt_not_b)
+lt_not_a = weaken(@lt_all_b, (a natp))
+eq_excludes_lt = generalize(a, @lt_not_a)
+
+# a=b and b<a contradict a<a.
+sym_ax = ax_eq_sym(a, b)
+b_eq_a = mp(@h_eq, @sym_ax)
+a_lt_a = rewrite(@b_eq_a, @h_gt)
+ir_a = inst(@irrefl, a)
+ir_an = mp(@ha, @ir_a)
+false_gt = mp(@a_lt_a, @ir_an)
+not_gt = deduct(@false_gt, $gt)
+eq_to_not_gt = deduct(@not_gt, $eq)
+gt_not_b = weaken(@eq_to_not_gt, (b natp))
+gt_all_b = generalize(b, @gt_not_b)
+gt_not_a = deduct(@gt_all_b, (a natp))
+eq_excludes_gt = generalize(a, @gt_not_a)
+
+# Opposite strict inequalities contradict asymmetry.
+asym_a = inst(@asym, a)
+asym_an = mp(@ha, @asym_a)
+asym_b = inst(@asym_an, b)
+strict_b = weaken(@asym_b, (b natp))
+strict_all_b = generalize(b, @strict_b)
+strict_a = deduct(@strict_all_b, (a natp))
+strict_exclusive = generalize(a, @strict_a)
+check (λa. ((a natp) ((λb. ((b natp) ((a b <) ((b a <) False →) →) →)) ∀) →) ∀)

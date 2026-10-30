@@ -1,0 +1,48 @@
+# Constructive natural number cases with a natural predecessor witness:
+# forall n. natp n -> (n=0 or exists k. natp k and n=succ k).
+# The old nat_cases theorem supplies an unguarded witness; natp(succ k) is
+# obtained by equality substitution and its predecessor inverted.
+import cases = "nat_cases.zp"
+term zero = (n 0 =)
+term raw_pred = λk. (n (k succ) =)
+term guarded_pred = λk. ((k natp) (n (k succ) =) ∧)
+term raw_ex = ($raw_pred ∃)
+term guarded_ex = ($guarded_pred ∃)
+term result_prop = ($zero $guarded_ex ∨)
+hn = assume((n natp))
+case_n = inst(@cases, n)
+case_proof = mp(@hn, @case_n)
+
+# n=0 branch.
+h_zero = assume($zero)
+intro_left = ax_or_intro_left($zero, $guarded_ex)
+left_result = mp(@h_zero, @intro_left)
+left_branch = deduct(@left_result, $zero)
+
+# A fresh existential witness k: n=succ k, so natp k.
+h_raw = assume((k $raw_pred))
+raw_eq = unfold_pred(@h_raw, $raw_pred, k)
+nat_succ = rewrite(@raw_eq, @hn)
+inv = ax_natp_succ_inv(k)
+nat_k = mp(@nat_succ, @inv)
+conj_ax = ax_and_intro((k natp), (n (k succ) =))
+conj_mid = mp(@nat_k, @conj_ax)
+conj = mp(@raw_eq, @conj_mid)
+conj_fold = fold_pred(@conj, $guarded_pred, k)
+ex_intro = ax_ex_intro($guarded_pred, k)
+guarded_witness = mp(@conj_fold, @ex_intro)
+intro_right = ax_or_intro_right($zero, $guarded_ex)
+right_result = mp(@guarded_witness, @intro_right)
+raw_branch = deduct(@right_result, (k $raw_pred))
+h_ex = assume($raw_ex)
+ex_result = ex_elim($raw_pred, k, $result_prop, @h_ex, @raw_branch)
+right_branch = deduct(@ex_result, $raw_ex)
+
+# Merge cases and generalize.
+or_ax = ax_or_elim($zero, $raw_ex, $result_prop)
+or_mid = mp(@case_proof, @or_ax)
+or_left = mp(@left_branch, @or_mid)
+result_n = mp(@right_branch, @or_left)
+nat_imp = deduct(@result_n, (n natp))
+result = generalize(n, @nat_imp)
+check (λn. ((n natp) ((n 0 =) ((λk. ((k natp) (n (k succ) =) ∧)) ∃) ∨) →) ∀)

@@ -1,0 +1,20 @@
+# Guarded zero-product equivalence, combining the two checked directions.
+import forward = "zero_product.zp"
+import backward = "zero_product_converse.zp"
+term prod = ((a b *) 0 =)
+term disj = ((b 0 =) (a 0 =) ∨)
+ha = assume((a natp))
+hb = assume((b natp))
+f1 = inst(@forward, a)
+f2 = mp(@ha, @f1)
+f3 = inst(@f2, b)
+f = mp(@hb, @f3)
+r1 = inst(@backward, a)
+r2 = inst(@r1, b)
+r = mp(@hb, @r2)
+equiv = iff_intro(@f, @r)
+b_imp = deduct(@equiv, (b natp))
+b_all = generalize(b, @b_imp)
+a_imp = deduct(@b_all, (a natp))
+result = generalize(a, @a_imp)
+check (λa. ((a natp) ((λb. ((b natp) (((a b *) 0 =) ((b 0 =) (a 0 =) ∨) ↔) →)) ∀) →) ∀)

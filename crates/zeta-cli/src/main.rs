@@ -341,7 +341,22 @@ fn emit_json_success(file: &str, kernel: &Kernel, execution: &zeta_syntax::Execu
         "    \"pretty\": \"{}\"",
         json_escape(&pretty(kernel, conclusion))
     );
-    println!("  }}");
+    println!("  }},");
+    match &execution.proof_dag {
+        Some(dag) => {
+            println!("  \"proof_dag\": {{\"version\": 1, \"status\": \"complete\", \"root\": {}, \"nodes\": [", dag.root);
+            for (id, node) in dag.nodes.iter().enumerate() {
+                let parents = node.parents.iter().map(usize::to_string).collect::<Vec<_>>().join(", ");
+                let comma = if id + 1 == dag.nodes.len() { "" } else { "," };
+                println!("    {{\"id\": {}, \"name\": \"{}\", \"rule\": \"{}\", \"parents\": [{}], \"closed\": {}}}{}", id, json_escape(&node.name), json_escape(&node.rule), parents, node.closed, comma);
+            }
+            let mut exports = dag.exports.iter().collect::<Vec<_>>();
+            exports.sort_by_key(|(name, _)| *name);
+            let export_json = exports.iter().map(|(name, id)| format!("\"{}\": {}", json_escape(name), id)).collect::<Vec<_>>().join(", ");
+            println!("  ], \"exports\": {{{}}}}}", export_json);
+        }
+        None => println!("  \"proof_dag\": {{\"version\": 1, \"status\": \"unavailable\", \"reason\": \"macro expansion or unsupported provenance\"}}"),
+    }
     println!("}}");
 }
 

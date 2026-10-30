@@ -1,0 +1,17 @@
+# A guarded existential search below zero has no witness.
+# P is a Nat -> Prop module parameter; no higher-order quantifier is added.
+term witness = λm. ((m natp) ((m 0 <) (m P) ∧) ∧)
+term ex = ($witness ∃)
+h_ex = assume($ex)
+h_w = assume((w $witness))
+parts = unfold_pred(@h_w, $witness, w)
+outer_right = ax_and_right((w natp), ((w 0 <) (w P) ∧))
+inner = mp(@parts, @outer_right)
+inner_left = ax_and_left((w 0 <), (w P))
+lt = mp(@inner, @inner_left)
+not_lt = ax_not_lt_zero(w)
+contradiction = mp(@lt, @not_lt)
+w_imp = deduct(@contradiction, (w $witness))
+false_from_ex = ex_elim($witness, w, False, @h_ex, @w_imp)
+result = deduct(@false_from_ex, $ex)
+check ($ex False →)

@@ -1,0 +1,13 @@
+# Independent asymmetry client at composite natural terms.
+import lemma = "../../library/nat/order/lt_asym.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+closure = ax_natp_plus(a, b)
+closure_a = mp(@ha, @closure)
+sum_nat = mp(@hb, @closure_a)
+one = inst(@lemma, (a b +))
+all = mp(@sum_nat, @one)
+result = inst(@all, (c succ))
+b_imp = deduct(@result, (b natp))
+a_imp = deduct(@b_imp, (a natp))
+check ((a natp) ((b natp) (((a b +) (c succ) <) (((c succ) (a b +) <) False →) →) →) →)

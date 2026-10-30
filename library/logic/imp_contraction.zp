@@ -1,0 +1,11 @@
+# Constructive contraction: (p -> p -> q) -> (p -> q).
+# One p hypothesis is reused, so equal schema parameters do not create
+# multiple occurrences in the kernel's set of hypotheses.
+term premise = (p (p q →) →)
+h = assume($premise)
+hp = assume(p)
+first = mp(@hp, @h)
+second = mp(@hp, @first)
+p_imp = deduct(@second, p)
+result = deduct(@p_imp, $premise)
+check ($premise (p q →) →)

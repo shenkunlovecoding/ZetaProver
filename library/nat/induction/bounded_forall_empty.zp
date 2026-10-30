@@ -1,0 +1,12 @@
+# Bounded universal quantifier over the empty initial interval.
+# P is a Nat->Prop module parameter, not a quantified function.
+term bound = λm. ((m natp) ((m 0 <) (m P) →) →)
+hnat = assume((m natp))
+hlt = assume((m 0 <))
+not_lt = ax_not_lt_zero(m)
+absurd = mp(@hlt, @not_lt)
+pm = exfalso(@absurd, (m P))
+lt_guard = deduct(@pm, (m 0 <))
+nat_guard = weaken(@lt_guard, (m natp))
+result = generalize(m, @nat_guard)
+check ($bound ∀)

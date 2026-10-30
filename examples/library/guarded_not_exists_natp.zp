@@ -1,0 +1,6 @@
+# Guarded quantifier negation specialized to natp.
+import theorem = "../../library/logic/guarded_not_exists_iff.zp" (P := natp)
+term Q = λx. ((x natp) (x natp) ∧)
+term neg_ex = (($Q ∃) False →)
+term all = ((→ natp ((→ natp B) False C) Φ) ∀)
+check ($neg_ex $all =)

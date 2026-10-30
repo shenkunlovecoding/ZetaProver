@@ -1,0 +1,16 @@
+# Classical least number principle for arbitrary Nat -> Prop P.
+# P is a schema parameter, not a higher-order quantified variable.
+# Constructive decidable_least is the only arithmetic proof; this module
+# uses excluded middle solely to provide its decidability premise.
+classical
+import least = "../nat/induction/decidable_least.zp" (P := P)
+term dec = λn. ((n natp) ((n P) ((n P) False →) ∨) →)
+term existsP = ((λx. ((x natp) (x P) ∧)) ∃)
+term Min = λm. ((m natp) ((m P) ((λk. ((k natp) ((k m <) ((k P) False →) →) →)) ∀) ∧) ∧)
+term existsMin = ($Min ∃)
+lem = ax_lem((n P))
+lem_guard = weaken(@lem, (n natp))
+lem_fold = fold_pred(@lem_guard, $dec, n)
+dec_all = forall_intro($dec, n, @lem_fold)
+result = mp(@dec_all, @least)
+check ($existsP $existsMin →)

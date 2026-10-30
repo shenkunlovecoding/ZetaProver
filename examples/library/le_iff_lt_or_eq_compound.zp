@@ -1,0 +1,13 @@
+# Weak-order decomposition at compound natural expressions.
+import theorem = "../../library/nat/order/le_iff_lt_or_eq.zp"
+term x = (a b +)
+term y = (c succ)
+hx = assume(($x natp))
+hy = assume(($y natp))
+one = inst(@theorem, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+y_guard = deduct(@four, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) (($x $y ≤) (($x $y <) ($x $y =) ∨) =) →) →)

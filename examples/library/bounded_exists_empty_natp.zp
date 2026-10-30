@@ -1,0 +1,4 @@
+# The empty bounded existential schema instantiated with natp.
+import empty = "../../library/nat/induction/bounded_exists_empty.zp" (P := natp)
+term witness = λm. ((m natp) ((m 0 <) (m natp) ∧) ∧)
+check (($witness ∃) False →)

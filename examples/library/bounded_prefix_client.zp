@@ -1,0 +1,16 @@
+# Instantiation of the bounded-prefix schema with P = natp. The split and
+# successor-progress hypotheses are retained explicitly, not asserted as facts.
+import bounded = "../../library/nat/induction/bounded_prefix.zp" (P := natp)
+term Q = λn. ((λm. ((m natp) ((m n ≤) (m natp) →) →)) ∀)
+term split = λn. ((n natp) ((λm. ((m natp) ((m (n succ) ≤) ((m n ≤) (m (n succ) =) ∨) →) →)) ∀) →)
+term advance = λn. ((n natp) ((n $Q) ((n succ) natp) →) →)
+hbase = assume((0 $Q))
+hsplit = assume(($split ∀))
+hadvance = assume(($advance ∀))
+one = mp(@hbase, @bounded)
+two = mp(@hsplit, @one)
+all = mp(@hadvance, @two)
+adv_imp = deduct(@all, ($advance ∀))
+split_imp = deduct(@adv_imp, ($split ∀))
+result = deduct(@split_imp, (0 $Q))
+check ((0 $Q) (($split ∀) (($advance ∀) ((λn. ((n natp) (n natp) →)) ∀) →) →) →)

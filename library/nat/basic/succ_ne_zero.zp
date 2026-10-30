@@ -1,0 +1,24 @@
+# Successors are distinct from zero, without a natp hypothesis.
+# This is derived from order axioms, not from the special-case
+# ax_succ_ne_zero() (which only states succ 0 != 0).
+term sn = (n succ)
+term sn_eq_zero = ($sn 0 =)
+term zero_eq_sn = (0 $sn =)
+
+refl = ax_le_refl($sn)
+bridge = ax_le_succ_lt(n, $sn)
+lt_succ = mp(@refl, @bridge)
+h_eq = assume($sn_eq_zero)
+lt_zero = rewrite(@h_eq, @lt_succ)
+not_lt_zero = ax_not_lt_zero(n)
+contradiction = mp(@lt_zero, @not_lt_zero)
+not_succ_zero = deduct(@contradiction, $sn_eq_zero)
+succ_ne_zero = generalize(n, @not_succ_zero)
+
+h_reverse = assume($zero_eq_sn)
+sym = ax_eq_sym(0, $sn)
+forward = mp(@h_reverse, @sym)
+contradiction_reverse = mp(@forward, @not_succ_zero)
+not_zero_succ = deduct(@contradiction_reverse, $zero_eq_sn)
+zero_ne_succ = generalize(n, @not_zero_succ)
+check (λn. ((0 (n succ) =) False →) ∀)

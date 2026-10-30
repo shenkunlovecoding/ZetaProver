@@ -1,0 +1,35 @@
+# For a natural a, a+b=a iff b=0.  The cancellation lemma uses
+# order cancellation and antisymmetry; its axiom footprint is not pure PA.
+import cancel = "plus_cancel.zp"
+term sum = (a b +)
+term eq_self = ($sum a =)
+term b_zero = (b 0 =)
+ha = assume((a natp))
+zero_ax = ax_plus_0()
+zero_imp = inst(@zero_ax, a)
+zero_eq = mp(@ha, @zero_imp)
+zero_sym_ax = ax_eq_sym((a 0 +), a)
+zero_sym = mp(@zero_eq, @zero_sym_ax)
+
+# a+b=a -> a+b=a+0 -> b=0.
+h_eq = assume($eq_self)
+trans_ax = ax_eq_trans($sum, a, (a 0 +))
+trans_mid = mp(@h_eq, @trans_ax)
+sum_eq_zero_sum = mp(@zero_sym, @trans_mid)
+cancel_a = inst(@cancel::left_cancel, b)
+cancel_b = inst(@cancel_a, 0)
+cancel_c = inst(@cancel_b, a)
+b_eq_zero = mp(@sum_eq_zero_sum, @cancel_c)
+forward = deduct(@b_eq_zero, $eq_self)
+
+# b=0 -> a+b=a by reversing a+0=a and replacing its zero.
+h_zero = assume($b_zero)
+sym_b_ax = ax_eq_sym(b, 0)
+zero_b = mp(@h_zero, @sym_b_ax)
+reverse_result = rewrite(@zero_b, @zero_eq)
+backward = deduct(@reverse_result, $b_zero)
+equiv = iff_intro(@forward, @backward)
+all_b = generalize(b, @equiv)
+a_imp = deduct(@all_b, (a natp))
+result = generalize(a, @a_imp)
+check (λa. ((a natp) ((λb. (((a b +) a =) (b 0 =) ↔)) ∀) →) ∀)

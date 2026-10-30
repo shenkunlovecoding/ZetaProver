@@ -1,0 +1,13 @@
+# Compound instance of the subtraction upper bound.
+import theorem = "../../library/nat/sub/sub_le_self.zp"
+term x = (a b +)
+term y = (c succ)
+hx = assume(($x natp))
+hy = assume(($y natp))
+one = inst(@theorem, $x)
+two = mp(@hx, @one)
+three = inst(@two, $y)
+four = mp(@hy, @three)
+y_guard = deduct(@four, ($y natp))
+x_guard = deduct(@y_guard, ($x natp))
+check (($x natp) (($y natp) (($x $y -) $x ≤) →) →)

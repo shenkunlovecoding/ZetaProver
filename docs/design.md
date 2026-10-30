@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.15.0**:
+Status at **v0.16.0**:
 
 | item | status | where |
 |------|--------|-------|
@@ -29,10 +29,12 @@ Status at **v0.15.0**:
 | predicate unfold/fold macros | implemented as proof-producing normalizers | `unfold_pred`, `fold_pred` in `crates/zeta-syntax/src/macros.rs` |
 | derived-rule macros | implemented, including `nat_ind`, `exfalso`, `deduct_mp`, `iff_intro`, `weaken` | `crates/zeta-syntax/src/macros.rs` |
 | truncated subtraction | implemented | `Kernel::ax_sub_*`, `Kernel::ax_natp_sub` |
+| conjunction | implemented constructively | `Kernel::ax_and_intro/left/right` |
 | disjunction | implemented | `Kernel::ax_or_intro_left/right`, `Kernel::ax_or_elim` |
 | function congruence | implemented | `Kernel::congr_fun` |
 | weakening / Hilbert A1 | implemented | `Kernel::ax_imp_1`, `weaken` macro |
 | addition monotonicity / cancellation | implemented | `Kernel::ax_le_plus*` |
+| PA-Core 1.0 theorem library | released: 123 modules, 145 exports | `library/`, `library/catalog.json` |
 
 The next extension points are listed at the end of this document.
 

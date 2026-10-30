@@ -1,0 +1,10 @@
+# Transport a schema instantiated at the beta-normal form of a predicate.
+term Q = (natp I)
+term Q_nf = natp
+import schema = "../../library/logic/not_exists_forall_not.zp" (P := $Q_nf)
+eq = normalize_term_eq($Q)
+sym = ax_eq_sym($Q, $Q_nf)
+back = mp(@eq, @sym)
+first = rewrite_at(@back, @schema, (0 0 0))
+result = rewrite_at(@back, @first, (1 0 0 1))
+check ((($Q ∃) False →) (((→ $Q B) False C) ∀) →)

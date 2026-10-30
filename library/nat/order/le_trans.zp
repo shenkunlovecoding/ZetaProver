@@ -1,0 +1,8 @@
+# Transitivity of <= as a universally quantified library interface.
+# The primitive schema is already sound and unguarded; this wrapper gives a
+# stable theorem id for imports and cataloging.
+trans = ax_le_trans(a, b, c)
+all_c = generalize(c, @trans)
+all_b = generalize(b, @all_c)
+result = generalize(a, @all_b)
+check (λa. ((λb. ((λc. ((a b ≤) ((b c ≤) (a c ≤) →) →)) ∀)) ∀) ∀)

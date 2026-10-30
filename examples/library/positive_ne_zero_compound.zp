@@ -1,0 +1,4 @@
+# Check positive -> nonzero for a composite expression.
+import lemma = "../../library/nat/order/positive_ne_zero.zp"
+result = inst(@lemma, (a b +))
+check ((0 (a b +) <) (((a b +) 0 =) False →) →)

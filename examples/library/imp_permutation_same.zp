@@ -1,0 +1,3 @@
+# p=q=r exercises deduplication of the exchanged assumptions.
+import theorem = "../../library/logic/imp_permutation.zp" (p := (a natp), q := (a natp), r := (a natp))
+check (((a natp) ((a natp) (a natp) →) →) ((a natp) ((a natp) (a natp) →) →) →)
