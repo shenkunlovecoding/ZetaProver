@@ -207,4 +207,6 @@ primitive 祖先数与公理集合）。`classical` 由该足迹是否含 `ax_le
 - 初等数论（整除、带余除法、gcd、素数、有限编码）属于 PA-NumberTheory 1.0，
   见 [pa-library-plan.md](pa-library-plan.md)。
 - 高阶量词、函数外延性、η 等价、任意递归定义的函数符号。
-- 跨进程证明证书缓存、并行检查、GVN。
+- 跨进程证明证书缓存、并行检查。
+- 单进程内的 GVN 与 session 复用已实现（`--gvn`、`zetaprover batch`，
+  见 [gvn.md](gvn.md)）；跨进程仍然没有证书缓存。

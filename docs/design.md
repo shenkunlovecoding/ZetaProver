@@ -13,6 +13,8 @@ Status at **v0.16.0**:
 | M3 `∀n. natp n → 0 + n = n` | checked | `examples/zero_plus_universal.zp` |
 | falsity / negation | implemented | `False`, `ax_false_elim`, surface `¬` |
 | sort gate (`Signature validation`) | implemented, with rollback on failure | `crates/zeta-core/src/sort.rs` |
+| value numbering (GVN) + replay worlds | implemented, opt-in | `crates/zeta-core/src/gvn.rs`, `docs/gvn.md` |
+| long-lived session (one kernel, imports amortized) | implemented | `zeta_syntax::Session`, `zetaprover batch` |
 | universal generalization | implemented | `Kernel::forall_intro` |
 | existential introduction / elimination | implemented | `Kernel::ax_ex_intro`, `Kernel::ex_elim` |
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
@@ -824,7 +826,11 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
    are still open.  `mul_one.zp`, `mul_two.zp` and `zero_mul.zp` are the checked
    starting points.
 4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
-   core.
+   core.  v0.17.0 lands the value-numbering half: `--gvn` reuses checked
+   derivations within a script and `zetaprover batch` amortizes imports across
+   scripts in one process (`docs/gvn.md`).  The compression half — factoring a
+   repeated sub-derivation into a lemma and importing it — is still open;
+   `--gvn --gvn-report` lists the candidates.
 5. **Parallel checking** of the explicit dependency DAG.
 
 ## 11. Point-free helpers (`inst`, `generalize`, `normalize`)

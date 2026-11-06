@@ -254,6 +254,10 @@ impl Parser {
 pub struct AtomScope {
     /// Import name used to display private parameters; `None` for top level.
     prefix: Option<String>,
+    /// Canonical identity of the imported module, if this is an import scope.
+    /// Parameter atoms are keyed by this, so two replays of the same module
+    /// agree on their atoms.
+    module: Option<String>,
     /// Substitutions requested by the importing script, by parameter name.
     subst: HashMap<String, TermId>,
     /// Names already resolved in this scope (private atoms and substitutions).
@@ -270,6 +274,16 @@ impl AtomScope {
     pub fn scoped(prefix: impl Into<String>) -> Self {
         Self {
             prefix: Some(prefix.into()),
+            ..Self::default()
+        }
+    }
+
+    /// The private scope of an import, with the canonical module identity that
+    /// parameter atoms are keyed by.
+    pub fn scoped_module(prefix: impl Into<String>, module: impl Into<String>) -> Self {
+        Self {
+            prefix: Some(prefix.into()),
+            module: Some(module.into()),
             ..Self::default()
         }
     }
@@ -312,9 +326,13 @@ impl AtomScope {
         if kernel.is_constant_name(name) {
             return kernel.atom(name);
         }
-        // Only parameters are scoped; the display marker keeps two imports of
-        // the same spelling distinguishable in trace output.
-        let term = kernel.scoped_atom(&format!("{name}@{prefix}"));
+        // Only parameters are scoped.  When the module identity is known the
+        // atom is canonical for that module, so every replay shares it; the
+        // display marker still keeps trace output readable.
+        let term = match self.module.as_deref() {
+            Some(module) => kernel.canonical_scoped_atom(module, name, prefix),
+            None => kernel.scoped_atom(&format!("{name}@{prefix}")),
+        };
         self.bound.insert(name.to_owned(), term);
         term
     }

@@ -38,10 +38,12 @@
 #![forbid(unsafe_code)]
 
 pub mod error;
+mod gvn;
 pub mod kernel;
 mod sort;
 pub mod term;
 
 pub use error::{Error, ErrorKind};
-pub use kernel::{Consts, Kernel, Thm};
+pub use gvn::GvnStats;
+pub use kernel::{Consts, Frame, Kernel, Thm};
 pub use term::{Arena, AtomId, TermId};

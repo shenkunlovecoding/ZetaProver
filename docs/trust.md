@@ -127,6 +127,31 @@ on later checks.  It is part of the trusted core because letting an ill-sorted
 instantiation through would defeat the intended-model reading of the axioms.
 Untrusted parsing and display are not involved.
 
+### Value numbering (v0.17.0)
+
+`Kernel::enable_gvn()` adds an opt-in derivation store keyed by value number.
+A value number is `(prop, hyps)`: both are interned, so the pair identifies a
+theorem exactly.  On a hit the kernel returns a `Thm` that a rule already
+produced **in this run**; no new way of building a theorem is introduced, and
+the kernel still has exactly one constructor (rule application).  Only
+successful gate verdicts and *ground* sorts are memoized, and a rolled-back sort
+transaction also drops the sorts it memoized.
+
+Two diagnostics weaken, both only about rejection and both documented in
+`docs/gvn.md`: a conflict with an earlier parameter pin is not re-reported, and
+a hit does not pin a parameter's sort a second time.  Neither can make an
+unchecked theorem appear.
+
+A **session** (`zeta_syntax::Session`, `zetaprover batch`) reuses one kernel and
+one import cache across scripts.  This is not a cache of theorems with a trust
+claim: an import reused across scripts is a replay the same kernel already
+checked, keyed by path + content digest + substitution vector.  Replay is
+deterministic because private atoms are canonical per replay world (module
+digest) rather than per site, so the reused terms are *identical*, not merely
+equal as statements.  Per-script parameter frames keep one script's parameter
+sorts from leaking into the next.  `tools/verify_session.py` checks that a
+session proves exactly what one process per script proves.
+
 ## Falsity and negation
 
 `False` is a reserved constant of sort `Prop`, interpreted as false. It cannot

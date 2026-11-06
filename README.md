@@ -778,9 +778,12 @@ ZetaProver is designed around a finite action space and immediate local feedback
 }
 ```
 
-* **GVN-friendly.** Hash-consing shares every repeated subterm; proofs are
-  SSA-style, so repeated sub-derivations can later be factored into lemmas
-  without changing the checker.
+* **GVN-friendly.** Hash-consing shares every repeated subterm, and a theorem's
+  value is just `(proposition, hypotheses)` — both interned, so the proof DAG is
+  value-numbered for free.  `--gvn` reuses an already-checked derivation for a
+  repeated value, and `zetaprover batch` reuses imports across scripts in one
+  process (9.4x on the 289-script corpus, same output).  See
+  [docs/gvn.md](docs/gvn.md).
 
 ---
 
@@ -1013,7 +1016,11 @@ private parameters and import-time substitution.  The limits are:
 * **imports replay per process** — the cache is per run; a cross-run cache
   would need a proof-certificate format with its own checker;
 * **checking is sequential** and uncompressed — the dependency DAG is recorded
-  but not parallelized or factored into lemmas (GVN).
+  and value-numbered (GVN, opt-in), but not parallelized or factored into
+  lemmas;
+* **GVN is per script.**  Its value tables are cleared at script boundaries
+  because elaboration (η-reduction) depends on the sort state; across scripts
+  only whole import replays are shared.  Nothing is cached across processes.
 
 ---
 
@@ -1051,8 +1058,9 @@ Near term:
    [docs/pa-library-plan.md](docs/pa-library-plan.md).  Each stage defines
    relations as formulas with `natp` witnesses instead of adding function
    symbols or arithmetic axioms.
-2. Proof compression by factoring repeated sub-derivations (GVN) and reusing
-   the largest modules as lemma edges.
+2. Proof compression by factoring repeated sub-derivations into lemmas —
+   value numbering and its report (`--gvn --gvn-report`) landed in v0.17.0; the
+   factoring itself is open.
 3. Parallel step checking over the dependency DAG.
 4. A stable JSON schema for training-data generation, including the
    `hypotheses` field introduced in v0.3.0 and the `proof_dag` block.

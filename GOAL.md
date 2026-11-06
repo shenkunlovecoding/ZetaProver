@@ -160,7 +160,7 @@ distributivity landed later in [library/nat/add/](library/nat/add/) and
 
 ## Current Objective
 
-**Current version: v0.16.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.17.0.**  The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -512,3 +512,35 @@ All Definition-of-Done items above are met:
 
 The milestone status is kept in sync with `SPEC.md`, `README.md`,
 `docs/design.md` and `docs/trust.md`.
+
+## Status (v0.17.0)
+
+v0.17.0 adds two untrusted-layer capabilities.  The kernel rules, the axioms, the
+sort semantics and every catalogued statement are unchanged: the regenerated
+`library/catalog.json` differs only in its toolchain fingerprints, and
+`docs/pa-library.md` is byte-identical to PA-Core 1.0.
+
+1. **Value numbering (GVN), opt-in.**  A theorem's value is `(prop, hyps)` —
+   both interned, so the pair is a canonical value number.  With `--gvn` a rule
+   reuses an already-checked derivation for a repeated value instead of checking
+   it again, and a ground subterm sort is memoized per `TermId`.  The tables are
+   cleared at script boundaries because elaboration (η-reduction) reads the sort
+   state.  Soundness: the returned `Thm` was produced by a kernel rule in the
+   same run; only successes are memoized, and rolled-back sort transactions drop
+   the sorts they memoized.
+2. **Sessions.**  `zeta_syntax::Session` and `zetaprover batch` reuse one kernel
+   and one import cache across scripts, so an import already checked in the
+   process is replayed from the cache.  Replay is now deterministic: private
+   parameter and binder atoms are canonical per replay world (module content
+   digest), so two replays produce identical terms rather than merely equal
+   statements.  A per-script parameter frame keeps one script's sorts out of the
+   next.
+3. **Measured.**  289 scripts, 261 834 trace steps: 4497 ms one process per
+   script, 1198 ms with `check --gvn`, 1845 ms in one session, **480 ms** in one
+   session with GVN (9.4x).  `--gvn --gvn-report` lists the most repeated values,
+   which is the raw material for the still-open proof-compression item.
+4. **Verification.**  `cargo test` 280 passed, clippy clean;
+   `tools/verify_session.py` reports 289 scripts x 4 modes with identical
+   conclusions and trace sizes; `tools/replay_all.py` 289/289;
+   `tools/verify_pa_catalog.py` 145/145.  Design and limits are in
+   [docs/gvn.md](docs/gvn.md).

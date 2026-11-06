@@ -1114,13 +1114,100 @@ pub fn execute_with_base(
 ) -> Result<Execution, ExecError> {
     let mut cache = HashMap::new();
     let mut scope = AtomScope::top();
-    let result = run_script(script, kernel, &mut cache, base_dir, &mut scope, 0)?;
+    let top = World {
+        key: "top",
+        tag: "top",
+    };
+    let result = run_script(script, kernel, &mut cache, base_dir, &mut scope, 0, top)?;
     let proof_dag = result.proof_dag;
     Ok(Execution {
         steps: result.steps,
         conclusion: result.conclusion,
         proof_dag,
     })
+}
+
+/// A long-lived checking session.
+///
+/// A [`Session`] owns one [`Kernel`] plus one import cache, so the two things
+/// that make repeated checking expensive amortize across scripts:
+///
+/// * an import that a previous script already checked is copied into the trace
+///   instead of being replayed (the cache key is path + content digest +
+///   substitution vector, so *unbound* imports are shared freely).
+///
+/// Every script still gets a fresh [`AtomScope`] and a parameter frame, so one
+/// script's free parameters can never be pinned by another script's sorts.
+/// Replays are shared only because private atoms are canonical per module
+/// content digest, which makes the reused terms *identical* rather than merely
+/// equal statements.  Nothing about the trust model changes: a session produces
+/// theorems the kernel derived in this process.
+#[derive(Default)]
+pub struct Session {
+    kernel: Kernel,
+    cache: HashMap<ImportKey, CachedImport>,
+}
+
+impl Session {
+    /// A session over a fresh kernel.
+    pub fn new() -> Self {
+        Self {
+            kernel: Kernel::new(),
+            cache: HashMap::new(),
+        }
+    }
+
+    /// A session whose kernel has GVN enabled.
+    pub fn with_gvn() -> Self {
+        let mut kernel = Kernel::new();
+        kernel.enable_gvn();
+        Self {
+            kernel,
+            cache: HashMap::new(),
+        }
+    }
+
+    /// The session kernel, e.g. for `rpn` / `pretty` / GVN statistics.
+    pub fn kernel(&self) -> &Kernel {
+        &self.kernel
+    }
+
+    /// The session kernel, mutably.
+    pub fn kernel_mut(&mut self) -> &mut Kernel {
+        &mut self.kernel
+    }
+
+    /// Checks one script in this session.
+    pub fn check(&mut self, script: &Script, base_dir: &Path) -> Result<Execution, ExecError> {
+        let mut scope = AtomScope::top();
+        let frame = self.kernel.begin_frame();
+        let top = World {
+            key: "top",
+            tag: "top",
+        };
+        let outcome = run_script(
+            script,
+            &mut self.kernel,
+            &mut self.cache,
+            base_dir,
+            &mut scope,
+            0,
+            top,
+        );
+        self.kernel.end_frame(frame);
+        let result = outcome?;
+        let proof_dag = result.proof_dag;
+        Ok(Execution {
+            steps: result.steps,
+            conclusion: result.conclusion,
+            proof_dag,
+        })
+    }
+
+    /// Number of imports cached in this session.
+    pub fn cached_imports(&self) -> usize {
+        self.cache.len()
+    }
 }
 
 /// One import's DAG contribution: alias, nested graph, trace length and the
@@ -1438,6 +1525,19 @@ fn source_digest(source: &str) -> u64 {
     hasher.finish()
 }
 
+/// The canonical namespace one elaboration runs in.
+///
+/// `key` must be deterministic for the same input — a module's content digest,
+/// or `top` for a script — because binder atoms are minted per `(key, index)`
+/// and replay determinism is what lets a session share an import across
+/// scripts.  `tag` is only for trace output.
+#[derive(Clone, Copy)]
+struct World<'a> {
+    key: &'a str,
+    tag: &'a str,
+}
+
+/// Runs one script (or one import replay) inside its own world.
 fn run_script(
     script: &Script,
     kernel: &mut Kernel,
@@ -1445,6 +1545,22 @@ fn run_script(
     base_dir: &Path,
     scope: &mut AtomScope,
     depth: usize,
+    world: World<'_>,
+) -> Result<RunResult, ExecError> {
+    kernel.begin_world(world.key, world.tag);
+    let result = run_script_inner(script, kernel, cache, base_dir, scope, depth, world);
+    kernel.end_world();
+    result
+}
+
+fn run_script_inner(
+    script: &Script,
+    kernel: &mut Kernel,
+    cache: &mut HashMap<ImportKey, CachedImport>,
+    base_dir: &Path,
+    scope: &mut AtomScope,
+    depth: usize,
+    _world: World<'_>,
 ) -> Result<RunResult, ExecError> {
     if depth > MAX_IMPORT_DEPTH {
         return Err(ExecError {
@@ -1554,7 +1670,16 @@ fn run_script(
                     message: format!("cannot parse imported proof `{}`: {err}", import.path),
                     completed: executed.len(),
                 })?;
-                let mut import_scope = AtomScope::scoped(&import.name);
+                let module_key = format!("{:016x}", source_digest(&source));
+                let module_tag = import_path
+                    .file_stem()
+                    .map(|stem| stem.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| import.name.clone());
+                let module_world = World {
+                    key: &module_key,
+                    tag: &module_tag,
+                };
+                let mut import_scope = AtomScope::scoped_module(&import.name, &module_key);
                 for (name, term) in &bindings {
                     import_scope.substitute(name, *term);
                 }
@@ -1566,6 +1691,7 @@ fn run_script(
                     imported_base,
                     &mut import_scope,
                     depth + 1,
+                    module_world,
                 )
                 .map_err(|err| ExecError {
                     line: import.line,

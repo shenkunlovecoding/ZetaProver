@@ -5,26 +5,27 @@
   "scope": "A0-A8",
   "description": "Kernel-checked statements of the PA-Core library.  Every entry is a closed theorem replayed by the checker, pinned to the source digests and to the exact primitive dependency footprint of its export.",
   "toolchain": {
-    "rules_sha256": "57694dae74914c8d8ad57cd6e696ea8857ba8a294128da1b008ffc175ca83c60",
+    "rules_sha256": "b9aa165debb40e025a0e4f122355ec9d1417ab30a05b48febd169ed45cf109a6",
     "checker_source_sha256": {
-      "Cargo.lock": "5c43dc86a9bff1d6420861568897af43bb17efc565c1b2395bd9fc0349258ed4",
-      "Cargo.toml": "a175d7903239280d77ec72a9690872063d9348072b7da2558f84022e0d1698f8",
+      "Cargo.lock": "d1ab3340919feccf91bda61f33897eb1d4b62cef618f7c62f49f369822add965",
+      "Cargo.toml": "c380b614fc13bb15f12bc0493ac77d90901ab86fb224932ae9a6164227f9f7cc",
       "crates/zeta-cli/Cargo.toml": "4e6a426a4f66d194e9a430eae3477b00f0fd0ce40b9a3eb6ab7ab600ef5ec6b8",
-      "crates/zeta-cli/src/main.rs": "8fb6ce694318889a9209d8eccc7a68193b88829a986ae89f0bf705a1c816dc1c",
+      "crates/zeta-cli/src/main.rs": "4d15a35e2df7ed36a4933350fe568fcf9eb44199e4d74e0730941fb5676d12a9",
       "crates/zeta-core/Cargo.toml": "fc2b30d22028cbd2a366b8f5c7d4459234343871adf944cc4a5438edaa451277",
       "crates/zeta-core/src/error.rs": "3e7b957b65adb4b50cd957fcb651dd5c0093771238599dad12d5b3fd8c25d251",
-      "crates/zeta-core/src/kernel.rs": "82188ddaa20b6e4d455742c445284517c915851ce8801a6c0af53b401664cbf2",
-      "crates/zeta-core/src/lib.rs": "9480936c1a7d5263135e8f69e700752a23a350fc2e577902bd3f7d7abcb71782",
+      "crates/zeta-core/src/gvn.rs": "38632da1ed16794a5ba57a1cb91b170d9d3172e957542bc374e6f973fbd57963",
+      "crates/zeta-core/src/kernel.rs": "1b172a05d8aa2c75e300daa1c6d01d03d119c7a97fe392a5184f1f7910dd1028",
+      "crates/zeta-core/src/lib.rs": "1b2d1e6314e40b1fabbf0de41c06386e16ec87c7db78eed55a8dbe3241ab83d5",
       "crates/zeta-core/src/sort.rs": "0961c02b26c147e71acacb55df584af08b2f41a1c2fe3a69b01f04d42447a9e9",
       "crates/zeta-core/src/term.rs": "0d3cc7059a0651cd14b2c02859a626887c2f0c2f556ae9c8653f17f16e2a5540",
       "crates/zeta-syntax/Cargo.toml": "90068c2bf500733c15620e4ccc9dd73377c347fbbdf83e6242ff3655437c6c34",
       "crates/zeta-syntax/src/bracket.rs": "480d839ce61a95fd21b4cdb3f80b1a22829b2b8da3ba70fc2ebda8d8672d36a0",
       "crates/zeta-syntax/src/display.rs": "fbf59004e70a853ed09146fb12933e3dab2417e1a148a283e81db80d0b15c8cf",
-      "crates/zeta-syntax/src/lib.rs": "bf99e1f6fe67ff748715f0a8c2cc53263da1f786ead2acb5830b6467d391cf0b",
+      "crates/zeta-syntax/src/lib.rs": "fa2cfacc1fe75a7a03bc6785177721f0a20b283f3c2987fe93703b6aa69f84c8",
       "crates/zeta-syntax/src/macros.rs": "59e98c9765ecebab8d24f7b075d673a51f9bee87a00c97ab3957860e6866e167",
       "crates/zeta-syntax/src/rules.rs": "b9a086dd094a5f893df40b96b56f36888dbd6f95461f8f0bf2c4017d63e0ab9e",
-      "crates/zeta-syntax/src/script.rs": "d0de72837645e7e79ce459e4db949b0da00eda319bb7bd711aaf0ab71d43dc76",
-      "crates/zeta-syntax/src/term_text.rs": "62d3e9761956023cb3235dcf3d17d797eaedbb8a82fa9c139bb31d4a262efa64"
+      "crates/zeta-syntax/src/script.rs": "5b323ab7d53392200666c891db40cfcf406d5b84902d4fe17846b2b5f138347a",
+      "crates/zeta-syntax/src/term_text.rs": "b105b94eaf385531a6e846f708617ffa42332f5509765ed9f32442434af86b9f"
     }
   },
   "entries": [

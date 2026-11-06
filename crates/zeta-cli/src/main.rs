@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
@@ -19,7 +20,8 @@ const USAGE: &str = "\
 ZetaProver — a flat, point-free theorem prover for AI
 
 USAGE:
-    zetaprover check <FILE> [--verbose] [--json]
+    zetaprover check <FILE> [--verbose] [--json] [--gvn] [--gvn-report]
+    zetaprover batch [--gvn] [--dump] <FILE>...
     zetaprover rules
     zetaprover --help
     zetaprover --version
@@ -30,6 +32,8 @@ ARGUMENTS:
 OPTIONS:
     -v, --verbose    print every checked step
         --json       machine-readable output (success and failure)
+        --gvn        enable global value numbering (reuse checked derivations)
+        --gvn-report with --gvn, list the values that were derived most often
     -h, --help       show this help
     -V, --version    show the version
 ";
@@ -58,14 +62,35 @@ fn run(args: &[String]) -> i32 {
             print_rules();
             0
         }
+        "batch" => {
+            let mut gvn = false;
+            let mut dump = false;
+            let mut files: Vec<&str> = Vec::new();
+            for arg in &args[1..] {
+                match arg.as_str() {
+                    "--gvn" => gvn = true,
+                    "--dump" => dump = true,
+                    other if other.starts_with('-') && other != "-" => {
+                        eprintln!("error: unknown option `{other}`");
+                        return 2;
+                    }
+                    other => files.push(other),
+                }
+            }
+            batch(&files, gvn, dump)
+        }
         "check" => {
             let mut file: Option<&str> = None;
             let mut verbose = false;
             let mut json = false;
+            let mut gvn = false;
+            let mut gvn_report = false;
             for arg in &args[1..] {
                 match arg.as_str() {
                     "-v" | "--verbose" => verbose = true,
                     "--json" => json = true,
+                    "--gvn" => gvn = true,
+                    "--gvn-report" => gvn_report = true,
                     "-h" | "--help" => {
                         print!("{USAGE}");
                         return 0;
@@ -91,7 +116,7 @@ fn run(args: &[String]) -> i32 {
                 return 2;
             };
 
-            check(file, verbose, json)
+            check(file, verbose, json, gvn, gvn_report)
         }
         other => {
             eprintln!("error: unknown command `{other}`\n");
@@ -101,7 +126,82 @@ fn run(args: &[String]) -> i32 {
     }
 }
 
-fn check(file: &str, verbose: bool, json: bool) -> i32 {
+/// Checks many scripts in one long-lived session and reports the amortization.
+fn batch(files: &[&str], gvn: bool, dump: bool) -> i32 {
+    let mut session = if gvn {
+        zeta_syntax::Session::with_gvn()
+    } else {
+        zeta_syntax::Session::new()
+    };
+    let started = std::time::Instant::now();
+    let mut steps = 0usize;
+    let mut failed = 0;
+    for file in files {
+        let source = match read_source(file) {
+            Ok(source) => source,
+            Err(err) => {
+                eprintln!("error: cannot read `{file}`: {err}");
+                failed += 1;
+                continue;
+            }
+        };
+        let script = match parse_script(&source) {
+            Ok(script) => script,
+            Err(err) => {
+                eprintln!("error: {file}: {err}");
+                failed += 1;
+                continue;
+            }
+        };
+        let base = Path::new(file).parent().unwrap_or_else(|| Path::new("."));
+        match session.check(&script, base) {
+            Ok(execution) => {
+                steps += execution.steps.len();
+                if dump {
+                    println!(
+                        "{file}\t{}\t{}",
+                        execution.steps.len(),
+                        session.kernel().rpn(execution.conclusion.prop())
+                    );
+                }
+            }
+            Err(err) => {
+                eprintln!("error: {file}: {err}");
+                failed += 1;
+            }
+        }
+    }
+    let elapsed = started.elapsed();
+    println!(
+        "batch: {} scripts, {steps} steps, {} cached imports, {:.2?}{}",
+        files.len(),
+        session.cached_imports(),
+        elapsed,
+        if failed > 0 {
+            format!(", {failed} failed")
+        } else {
+            String::new()
+        }
+    );
+    if let Some(stats) = session.kernel().gvn_stats() {
+        println!(
+            "  gvn: {} of {} derivations reused ({:.1}%), sort {} of {} memoized ({:.1}%)",
+            stats.hits,
+            stats.lookups,
+            stats.hit_rate() * 100.0,
+            stats.sort_hits,
+            stats.sort_hits + stats.sort_misses,
+            stats.sort_hit_rate() * 100.0
+        );
+    }
+    if failed > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+fn check(file: &str, verbose: bool, json: bool, gvn: bool, gvn_report: bool) -> i32 {
     let source = match read_source(file) {
         Ok(source) => source,
         Err(err) => {
@@ -128,6 +228,9 @@ fn check(file: &str, verbose: bool, json: bool) -> i32 {
 
     let started = std::time::Instant::now();
     let mut kernel = Kernel::new();
+    if gvn {
+        kernel.enable_gvn();
+    }
     let base = Path::new(file).parent().unwrap_or_else(|| Path::new("."));
     let execution = match execute_with_base(&script, &mut kernel, base) {
         Ok(execution) => execution,
@@ -194,6 +297,26 @@ fn check(file: &str, verbose: bool, json: bool) -> i32 {
         if execution.steps.len() == 1 { "" } else { "s" },
         elapsed
     );
+    if gvn_report {
+        print_gvn_report(&kernel, &execution);
+    }
+    if let Some(stats) = kernel.gvn_stats() {
+        let values = value_numbering(&execution.steps).0;
+        println!(
+            "  gvn: {} of {} derivations reused ({:.1}%), gate {} of {} memoized ({:.1}%), sort {} of {} memoized ({:.1}%), {} distinct values for {} steps",
+            stats.hits,
+            stats.lookups,
+            stats.hit_rate() * 100.0,
+            stats.gate_hits,
+            stats.gate_lookups,
+            stats.gate_hit_rate() * 100.0,
+            stats.sort_hits,
+            stats.sort_hits + stats.sort_misses,
+            stats.sort_hit_rate() * 100.0,
+            values,
+            execution.steps.len()
+        );
+    }
     println!("  ⊢ {}", pretty(&kernel, conclusion));
     println!("  rpn: {}", kernel.rpn(conclusion));
     0
@@ -300,7 +423,70 @@ fn json_escape(source: &str) -> String {
     out
 }
 
+/// Prints the values that the trace derived more than once, most repeated first.
+///
+/// Each entry is one *value*: the same proposition under the same hypothesis
+/// set.  A block of identical steps is the raw material for the roadmap's
+/// "factor repeated sub-derivations into a lemma" compression step.
+fn print_gvn_report(kernel: &Kernel, execution: &zeta_syntax::Execution) {
+    let (distinct, numbers) = value_numbering(&execution.steps);
+    let mut counts: HashMap<u32, (usize, usize)> = HashMap::new();
+    for (index, vn) in numbers.iter().enumerate() {
+        let entry = counts.entry(*vn).or_insert((0, index));
+        entry.0 += 1;
+    }
+    let mut repeated: Vec<(u32, usize, usize)> = counts
+        .into_iter()
+        .filter(|(_, (count, _))| *count > 1)
+        .map(|(vn, (count, first))| (vn, count, first))
+        .collect();
+    repeated.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+
+    println!();
+    println!(
+        "  GVN: {} steps, {distinct} distinct values, {} repeated",
+        execution.steps.len(),
+        execution.steps.len().saturating_sub(distinct)
+    );
+    if repeated.is_empty() {
+        println!("  no value is derived twice");
+        return;
+    }
+    println!("  most repeated values (first occurrence, count, rule):");
+    for (_vn, count, first) in repeated.iter().take(10) {
+        println!(
+            "    x{count:<4} #{:<5} {:<12} {}",
+            first + 1,
+            execution.steps[*first].rule,
+            pretty(kernel, execution.steps[*first].prop)
+        );
+    }
+}
+
+/// Dense value numbers for a trace: two steps get the same id exactly when they
+/// derived the same theorem, i.e. the same `(proposition, hypothesis set)`.  The
+/// kernel interns both, so the pair is a canonical value number.
+fn value_numbering(steps: &[zeta_syntax::ExecutedStep]) -> (usize, Vec<u32>) {
+    use std::collections::HashMap;
+
+    let mut ids: HashMap<(u32, Vec<u32>), u32> = HashMap::new();
+    let mut numbers = Vec::with_capacity(steps.len());
+    for step in steps {
+        let key = (
+            step.prop.index() as u32,
+            step.hypotheses
+                .iter()
+                .map(|hyp| hyp.index() as u32)
+                .collect::<Vec<_>>(),
+        );
+        let next = ids.len() as u32;
+        numbers.push(*ids.entry(key).or_insert(next));
+    }
+    (ids.len(), numbers)
+}
+
 fn emit_json_success(file: &str, kernel: &Kernel, execution: &zeta_syntax::Execution) {
+    let (distinct_values, numbers) = value_numbering(&execution.steps);
     println!("{{");
     println!("  \"ok\": true,");
     println!("  \"file\": \"{}\",", json_escape(file));
@@ -319,8 +505,9 @@ fn emit_json_success(file: &str, kernel: &Kernel, execution: &zeta_syntax::Execu
             .collect::<Vec<_>>()
             .join(", ");
         println!(
-            "    {{\"index\": {}, \"name\": \"{}\", \"rule\": \"{}\", \"line\": {}, \"prop\": \"{}\", \"pretty\": \"{}\", \"hypotheses\": [{}]}}{}",
+            "    {{\"index\": {}, \"vn\": {}, \"name\": \"{}\", \"rule\": \"{}\", \"line\": {}, \"prop\": \"{}\", \"pretty\": \"{}\", \"hypotheses\": [{}]}}{}",
             index + 1,
+            numbers[index],
             json_escape(&step.name),
             json_escape(&step.rule),
             step.line,
@@ -342,6 +529,26 @@ fn emit_json_success(file: &str, kernel: &Kernel, execution: &zeta_syntax::Execu
         json_escape(&pretty(kernel, conclusion))
     );
     println!("  }},");
+    match kernel.gvn_stats() {
+        Some(stats) => println!(
+            "  \"gvn\": {{\"enabled\": true, \"lookups\": {}, \"hits\": {}, \"hit_rate\": {:.6}, \"gate_lookups\": {}, \"gate_hits\": {}, \"gate_hit_rate\": {:.6}, \"distinct_values\": {}, \"steps\": {}, \"redundant_steps\": {}}},",
+            stats.lookups,
+            stats.hits,
+            stats.hit_rate(),
+            stats.gate_lookups,
+            stats.gate_hits,
+            stats.gate_hit_rate(),
+            distinct_values,
+            execution.steps.len(),
+            execution.steps.len().saturating_sub(distinct_values)
+        ),
+        None => println!(
+            "  \"gvn\": {{\"enabled\": false, \"distinct_values\": {}, \"steps\": {}, \"redundant_steps\": {}}},",
+            distinct_values,
+            execution.steps.len(),
+            execution.steps.len().saturating_sub(distinct_values)
+        ),
+    }
     match &execution.proof_dag {
         Some(dag) => {
             println!("  \"proof_dag\": {{\"version\": 1, \"status\": \"complete\", \"root\": {}, \"nodes\": [", dag.root);

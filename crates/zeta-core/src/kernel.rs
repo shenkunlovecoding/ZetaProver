@@ -144,6 +144,29 @@ pub struct Consts {
     pub(crate) imp_head: AtomId,
 }
 
+/// Opaque snapshot of a kernel's parameter state, from [`Kernel::begin_frame`].
+///
+/// It restores what one script pinned about parameters.  Term interning and
+/// hypothesis sets are not touched; the GVN value tables are emptied instead of
+/// being restored (see [`Kernel::begin_frame`]).
+pub struct Frame {
+    parameters: HashMap<AtomId, Ty>,
+    sort: crate::sort::SortMark,
+}
+
+/// One replay world: the canonical namespace binder atoms are minted in.
+///
+/// A world is one *elaboration instance* — a top-level script or one replay of
+/// an imported module.  Binder placeholders (`λx. body`) take their atom from
+/// the current world and a counter that restarts on entry, so replaying the same
+/// module always produces the same atoms and therefore the same terms.
+#[derive(Debug)]
+struct World {
+    key: String,
+    tag: String,
+    next: u32,
+}
+
 /// Index of an interned hypothesis set.  Index `0` is the empty set.
 type HypSetId = u32;
 
@@ -211,10 +234,24 @@ pub struct Kernel {
     /// Number of sort transactions currently open.  The journal is only trimmed
     /// once the outermost transaction commits.
     sort_depth: usize,
+    /// Subterm sort-cache entries created inside the open sort transaction.
+    /// A rollback drops them, because it also undoes the parameter pins they
+    /// may have been derived from.
+    sort_cache_trail: Vec<TermId>,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
     /// stored sorted and deduplicated, so set equality is slice equality.
     hyp_sets: Vec<Box<[TermId]>>,
     hyp_index: HashMap<Vec<TermId>, HypSetId>,
+    /// Opt-in derivation store; `None` means GVN is off.  See [`crate::gvn`].
+    gvn: Option<crate::gvn::Gvn>,
+    /// GVN counters of frames that already ended.
+    gvn_finished: crate::GvnStats,
+    /// Canonical private atoms, keyed by `world/slot`.  Two replays of the same
+    /// module therefore share parameter *and* binder atoms instead of minting
+    /// fresh ones.
+    canonical_atoms: HashMap<String, TermId>,
+    /// Stack of open replay worlds (`begin_world`/`end_world`).
+    worlds: Vec<World>,
 }
 
 impl Default for Kernel {
@@ -309,14 +346,167 @@ impl Kernel {
             param_sorts: HashMap::new(),
             param_trail: Vec::new(),
             sort_depth: 0,
+            sort_cache_trail: Vec::new(),
             hyp_sets: vec![Box::new([])],
             hyp_index: HashMap::new(),
+            gvn: None,
+            gvn_finished: crate::GvnStats::default(),
+            canonical_atoms: HashMap::new(),
+            worlds: Vec::new(),
         }
     }
 
     /// The standard constants.
     pub fn consts(&self) -> Consts {
         self.consts
+    }
+
+    /// Enters a replay world: binder atoms minted from now on are canonical for
+    /// `key`, and are displayed as `name@tag`.
+    ///
+    /// `key` must identify the elaboration deterministically (a module's content
+    /// digest, or `top` for a script); `tag` only affects trace text.
+    pub fn begin_world(&mut self, key: &str, tag: &str) {
+        self.worlds.push(World {
+            key: key.to_owned(),
+            tag: tag.to_owned(),
+            next: 0,
+        });
+    }
+
+    /// Leaves the innermost replay world.
+    pub fn end_world(&mut self) {
+        self.worlds.pop();
+    }
+
+    /// Interns a private atom for an imported parameter, canonically per module.
+    ///
+    /// `key` identifies the module instance (its content digest), `display` is
+    /// the name used in trace output.  Repeated imports of the same module get
+    /// the *same* atom, so their theorems are literally the same propositions —
+    /// which is what makes a cross-script import cache sound to share.
+    pub fn canonical_scoped_atom(&mut self, key: &str, name: &str, display: &str) -> TermId {
+        self.canonical_atom(key, &format!("param:{name}"), &format!("{name}@{display}"))
+    }
+
+    /// Interns `display` as an unregistered atom, once per `(world, slot)`.
+    ///
+    /// This is the primitive that makes replay deterministic: elaborating the
+    /// same module twice must produce the same atoms, otherwise the terms are
+    /// structurally equal but identity-distinct and nothing can be shared.
+    fn canonical_atom(&mut self, world: &str, slot: &str, display: &str) -> TermId {
+        let key = format!("{world}/{slot}");
+        if let Some(term) = self.canonical_atoms.get(&key) {
+            return *term;
+        }
+        let term = self.arena.scoped_atom(display);
+        self.canonical_atoms.insert(key, term);
+        term
+    }
+
+    /// Opens a parameter frame: everything a script may pin or bind about
+    /// *parameters* is forgotten again by [`Kernel::end_frame`].
+    ///
+    /// A long-lived session reuses one kernel across scripts.  Free parameters
+    /// are interned by name, so without a frame one script's `a : Nat` would be
+    /// visible to the next script's `a`.  Interned terms, canonical atoms and
+    /// the import cache do survive; only the parameter state and the value
+    /// tables are per script.
+    pub fn begin_frame(&mut self) -> Frame {
+        // The value tables do not survive a script boundary.  Elaboration
+        // consults the sort state (`term_is_function` decides η-reduction), and
+        // a cached value would otherwise come from a differently elaborated
+        // *source* — same module, different term identity.  Cross-script
+        // amortization is the import cache's job, not the value tables'.
+        self.gvn_close_frame();
+        Frame {
+            parameters: self.param_sorts.clone(),
+            sort: self.sort.mark(),
+        }
+    }
+
+    /// Closes the frame opened by [`Kernel::begin_frame`].
+    pub fn end_frame(&mut self, frame: Frame) {
+        self.sort_cache_trail.clear();
+        self.gvn_close_frame();
+        self.sort.rollback(frame.sort);
+        self.param_sorts = frame.parameters;
+    }
+
+    /// Folds the current frame's GVN counters into the run total and empties
+    /// every table.
+    fn gvn_close_frame(&mut self) {
+        let Some(gvn) = self.gvn.as_mut() else {
+            return;
+        };
+        let stats = gvn.stats();
+        self.gvn_finished.lookups += stats.lookups;
+        self.gvn_finished.hits += stats.hits;
+        self.gvn_finished.inserted += stats.inserted;
+        self.gvn_finished.distinct += stats.distinct;
+        self.gvn_finished.gate_lookups += stats.gate_lookups;
+        self.gvn_finished.gate_hits += stats.gate_hits;
+        self.gvn_finished.sort_hits += stats.sort_hits;
+        self.gvn_finished.sort_misses += stats.sort_misses;
+        gvn.clear();
+    }
+
+    /// Turns on global value numbering for derivations.
+    ///
+    /// With GVN on, every theorem-producing rule first looks up its value
+    /// `(prop, hyps)` and reuses an already-checked derivation when it finds
+    /// one.  The values are identical either way; the difference is that a
+    /// repeated derivation is not re-checked.  See [`crate::gvn`] for the two
+    /// diagnostics this relaxes.
+    pub fn enable_gvn(&mut self) {
+        self.gvn = Some(crate::gvn::Gvn::default());
+    }
+
+    /// GVN counters for the current frame plus every finished frame.
+    ///
+    /// The value tables are scoped to a frame (see [`Kernel::begin_frame`]), so
+    /// a session reports the sum over the scripts it has checked.
+    pub fn gvn_stats(&self) -> Option<crate::GvnStats> {
+        self.gvn.as_ref().map(|gvn| {
+            let mut total = self.gvn_finished;
+            let current = gvn.stats();
+            total.lookups += current.lookups;
+            total.hits += current.hits;
+            total.inserted += current.inserted;
+            total.distinct += current.distinct;
+            total.gate_lookups += current.gate_lookups;
+            total.gate_hits += current.gate_hits;
+            total.sort_hits += current.sort_hits;
+            total.sort_misses += current.sort_misses;
+            total
+        })
+    }
+
+    /// Consults the derivation store.
+    fn gvn_lookup(&mut self, prop: TermId, hyps: HypSetId) -> Option<Thm> {
+        self.gvn.as_mut().and_then(|gvn| gvn.lookup(prop, hyps))
+    }
+
+    /// Records a freshly checked derivation.
+    fn gvn_insert(&mut self, prop: TermId, hyps: HypSetId, thm: Thm) {
+        if let Some(gvn) = self.gvn.as_mut() {
+            gvn.insert(prop, hyps, thm);
+        }
+    }
+
+    /// Whether the sort gate already accepted `prop` (GVN only).
+    fn gvn_gate_passed(&mut self, prop: TermId) -> bool {
+        self.gvn
+            .as_mut()
+            .map(|gvn| gvn.gate_passed(prop))
+            .unwrap_or(false)
+    }
+
+    /// Records a successful sort-gate verdict (GVN only).
+    fn gvn_mark_gate(&mut self, prop: TermId) {
+        if let Some(gvn) = self.gvn.as_mut() {
+            gvn.mark_gate(prop);
+        }
     }
 
     /// Interns an atom name.
@@ -331,7 +521,15 @@ impl Kernel {
     /// use collision-free bound-variable placeholders without reserving a
     /// surface-syntax prefix.
     pub fn fresh_atom(&mut self, hint: &str) -> TermId {
-        self.arena.fresh_atom(hint)
+        let Some(world) = self.worlds.last_mut() else {
+            // Outside a world (a hand-written driver) keep the old behaviour.
+            return self.arena.fresh_atom(hint);
+        };
+        let index = world.next;
+        world.next += 1;
+        let key = world.key.clone();
+        let display = format!("{hint}#{}.{index}", world.tag);
+        self.canonical_atom(&key, &format!("binder:{hint}:{index}"), &display)
     }
 
     /// Creates an unregistered atom with the exact display name given.
@@ -441,15 +639,24 @@ impl Kernel {
     }
 
     /// Makes a derivation with an explicit interned hypothesis set.
+    ///
+    /// With GVN enabled this is the single point where every rule reports its
+    /// value: a value that was checked earlier in the run is returned as-is,
+    /// which skips both this rule's sort gate and the rule's own work.
     fn make_with(&mut self, prop: TermId, hyps: HypSetId) -> Result<Thm, Error> {
+        if let Some(thm) = self.gvn_lookup(prop, hyps) {
+            return Ok(thm);
+        }
         if let Err(err) = self.check_sorted_prop(prop) {
             return Err(self.ill_sorted(prop, err));
         }
-        Ok(Thm {
+        let thm = Thm {
             kernel: self.id,
             prop,
             hyps,
-        })
+        };
+        self.gvn_insert(prop, hyps, thm);
+        Ok(thm)
     }
 
     /// Returns the canonical (sorted, deduplicated) slice for a hypothesis set.
@@ -720,6 +927,41 @@ impl Kernel {
 
     /// Infers the sort of a term.
     fn infer(&mut self, term: TermId) -> Result<Ty, SortError> {
+        if let Some(ty) = self.gvn_cached_sort(term) {
+            return Ok(ty);
+        }
+        let ty = self.infer_uncached(term)?;
+        // Only ground sorts are values: a sort that still mentions a
+        // unification variable can change when that variable is bound later.
+        if self.sort_has_no_var(&ty) {
+            self.gvn_cache_sort(term, &ty);
+        }
+        Ok(ty)
+    }
+
+    /// Whether `ty` mentions no unification variable.
+    fn sort_has_no_var(&self, ty: &Ty) -> bool {
+        match self.sort.resolve(ty) {
+            Ty::Var(_) => false,
+            Ty::Arrow(from, to) => self.sort_has_no_var(&from) && self.sort_has_no_var(&to),
+            Ty::Nat | Ty::Prop => true,
+        }
+    }
+
+    /// A memoized ground sort for `term` (GVN only).
+    fn gvn_cached_sort(&mut self, term: TermId) -> Option<Ty> {
+        self.gvn.as_mut().and_then(|gvn| gvn.cached_sort(term))
+    }
+
+    /// Memoizes a ground sort for `term` (GVN only).
+    fn gvn_cache_sort(&mut self, term: TermId, ty: &Ty) {
+        if let Some(gvn) = self.gvn.as_mut() {
+            gvn.cache_sort(term, ty);
+        }
+        self.sort_cache_trail.push(term);
+    }
+
+    fn infer_uncached(&mut self, term: TermId) -> Result<Ty, SortError> {
         let parts = self
             .arena
             .as_app(term)
@@ -743,6 +985,17 @@ impl Kernel {
     }
 
     fn check_sorted_prop(&mut self, prop: TermId) -> Result<(), SortError> {
+        if self.gvn_gate_passed(prop) {
+            return Ok(());
+        }
+        let result = self.check_sorted_prop_uncached(prop);
+        if result.is_ok() {
+            self.gvn_mark_gate(prop);
+        }
+        result
+    }
+
+    fn check_sorted_prop_uncached(&mut self, prop: TermId) -> Result<(), SortError> {
         // A rejected theorem must not leave partial sort bindings behind.  The
         // checker unifies while it walks, so a failure halfway through could
         // otherwise pin a parameter (or refine an existing variable) and make a
@@ -762,6 +1015,7 @@ impl Kernel {
     ) -> Result<T, SortError> {
         let mark = self.sort.mark();
         let parameters = self.param_trail.len();
+        let cached = self.sort_cache_trail.len();
         self.sort_depth += 1;
         match body(self) {
             Ok(value) => {
@@ -769,12 +1023,13 @@ impl Kernel {
                 if self.sort_depth == 0 {
                     self.sort.commit(mark);
                     self.param_trail.clear();
+                    self.sort_cache_trail.clear();
                 }
                 Ok(value)
             }
             Err(err) => {
                 self.sort_depth -= 1;
-                self.rollback_sorts(mark, parameters);
+                self.rollback_sorts(mark, parameters, cached);
                 Err(err)
             }
         }
@@ -787,15 +1042,25 @@ impl Kernel {
     fn sort_probe<T>(&mut self, body: impl FnOnce(&mut Self) -> T) -> T {
         let mark = self.sort.mark();
         let parameters = self.param_trail.len();
+        let cached = self.sort_cache_trail.len();
         self.sort_depth += 1;
         let value = body(self);
         self.sort_depth -= 1;
-        self.rollback_sorts(mark, parameters);
+        self.rollback_sorts(mark, parameters, cached);
         value
     }
 
     /// Undoes every sort binding and parameter sort created since the mark.
-    fn rollback_sorts(&mut self, mark: crate::sort::SortMark, parameters: usize) {
+    fn rollback_sorts(&mut self, mark: crate::sort::SortMark, parameters: usize, cached: usize) {
+        while self.sort_cache_trail.len() > cached {
+            let term = self
+                .sort_cache_trail
+                .pop()
+                .expect("cache trail length checked");
+            if let Some(gvn) = self.gvn.as_mut() {
+                gvn.forget_sort(term);
+            }
+        }
         self.sort.rollback(mark);
         while self.param_trail.len() > parameters {
             let atom = self
@@ -1149,15 +1414,20 @@ impl Kernel {
     /// cannot be used as a closed theorem until [`Kernel::deduct`] discharges
     /// it and [`Kernel::close`] confirms that no hypotheses remain.
     pub fn assume(&mut self, prop: TermId) -> Result<Thm, Error> {
+        let hyps = self.intern_hyps(vec![prop]);
+        if let Some(thm) = self.gvn_lookup(prop, hyps) {
+            return Ok(thm);
+        }
         if let Err(err) = self.check_sorted_prop(prop) {
             return Err(self.ill_sorted(prop, err));
         }
-        let hyps = self.intern_hyps(vec![prop]);
-        Ok(Thm {
+        let thm = Thm {
             kernel: self.id,
             prop,
             hyps,
-        })
+        };
+        self.gvn_insert(prop, hyps, thm);
+        Ok(thm)
     }
 
     /// Discharges one hypothesis: from `Γ ∪ {H} ⊢ P`, conclude

@@ -14,7 +14,8 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 版本：`v0.16.0`（Cargo workspace version），**PA-Core 1.0 已发布**。
+- 版本：`v0.17.0`（Cargo workspace version）。PA-Core 1.0 的库与语句集不变；
+  v0.17.0 只加不可信层的 GVN 与 session 复用（`docs/gvn.md`）。
 - 当前分支：`main`。
 - `library/` 是 PA 核心算术库：123 个模块、145 个闭导出、118 个独立客户端
   （`examples/library/`）。`library/catalog.json` 由重放生成，
@@ -28,10 +29,15 @@ Lean / Gentzen 风格：
   | 算术 | `+`、`*`、`-`、`≤`、`<` 的 Peano 公理与 `natp` 闭包 |
   | 宏 | `nat_ind`、`inst`、`generalize`、`normalize`、`unfold_pred` / `fold_pred`、`exfalso`、`weaken` 等，全部展开为 primitive step |
   | 库 | import 多定理导出、私有参数、导入时替换、单次运行缓存 |
-  | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py` |
+  | 复用 | opt-in GVN（`--gvn`，值 = `(prop, hyps)`，按脚本隔离）；`zetaprover batch` 用一个 kernel + 一个 import cache 跨脚本复用；replay world 让导入重放逐 term 确定 |
+  | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py`、`tools/verify_session.py` |
 
-- 当前验证状态：`cargo test` 269 passed；`cargo clippy --all-targets` clean；
-  catalog 145 条导出全部重放；library + examples 共 289 个脚本全部通过。
+- 当前验证状态：`cargo test` 280 passed；`cargo clippy --all-targets` clean；
+  catalog 145 条导出全部重放（语句与 PA-Core 1.0 逐字一致，只有 toolchain 指纹变化）；
+  library + examples 共 289 个脚本全部通过；`tools/verify_session.py` 289 脚本
+  × 4 模式（`check`、`check --gvn`、session、session --gvn）结论与步数完全一致。
+- 性能（289 脚本，261 834 trace 步）：逐进程 4497 ms；`check --gvn` 1198 ms；
+  单 session 1845 ms；单 session + GVN **480 ms**（9.4×）。
 
 ## 架构
 
@@ -99,9 +105,13 @@ cargo run -q -- check examples/zero_plus_universal.zp --json
 cargo run -q -- check examples/zero_plus_universal_short.zp
 cargo run -q -- check examples/library/plus_four_rearrange.zp
 cargo run -q -- rules
+cargo run -q -- check examples/library/mul_expand_four.zp --gvn
+cargo run -q -- check examples/library/mul_expand_four.zp --gvn --gvn-report
+cargo run -q -- batch --gvn $(find library examples -name '*.zp')
 python3 tools/build_pa_catalog.py    # 重放并刷新 catalog 与定理索引
 python3 tools/verify_pa_catalog.py   # 发布验证：145 条导出
 python3 tools/replay_all.py          # 全量重放 289 个脚本
+python3 tools/verify_session.py      # session/GVN 与逐进程检查等价性
 ```
 
 当前 M3 的预期输出：
@@ -168,12 +178,16 @@ python3 tools/replay_all.py          # 全量重放 289 个脚本
 - import 是 source replay：只有单进程缓存，没有跨进程证明证书或独立索引；
   被导入文件的最后一步必须 closed（中间 open 步骤可以被调用者 `deduct`）；
 - `rewrite` 只替换第一个 root-first、left-to-right occurrence；
-- 顺序检查，没有并行；没有 proof compression / GVN。
+- 顺序检查，没有并行；GVN 是 opt-in 且值表按脚本隔离（elaboration 的 η 化简
+  依赖 sort 状态），跨脚本只复用整份 import replay，跨进程仍无证书缓存；
+- proof compression（把重复子推导抽成 lemma）尚未实现，`--gvn --gvn-report`
+  只给出候选。
 
 建议下一步（按优先级）：
 
 1. PA-NumberTheory 1.0：整除、奇偶、同余、带余除法、gcd/lcm、素数、有限编码
    （计划见 `docs/pa-library-plan.md`）；
-2. proof compression / GVN；
+2. 跨进程证明证书 / 信任缓存（olean 风格），以及把重复子推导抽成 lemma
+   （GVN 的值编号与候选报告已在 v0.17.0 落地）；
 3. 依赖 DAG 的并行检查；
 4. 稳定 JSON schema（含 `hypotheses` 与 `proof_dag` 字段）。

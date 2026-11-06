@@ -675,7 +675,9 @@ normalizer reduces combinator prefixes with extra spine arguments: from
 This is necessary because the flat spine has no subterm for the prefix.  A
 redex is therefore never silently reported as a normal form.
 
-After the milestones, repeated proof subgraphs may be factored into lemmas or compressed using GVN. Compression must preserve the original dependency DAG and must not enlarge the trusted core.
+Repeated proof subgraphs may be factored into lemmas or compressed using GVN. Compression must preserve the original dependency DAG and must not enlarge the trusted core.
+
+v0.17.0 implements the value-numbering half: a derivation is keyed by its value `(prop, hyps)`, both already interned, and a repeated value reuses the already-checked derivation instead of re-checking it (`--gvn`).  A *session* (`zetaprover batch`) additionally reuses an import cache across scripts in one process; replay is deterministic because private parameter and binder atoms are canonical per module content digest.  Both are untrusted optimizations: they only reuse `Thm` values the kernel produced itself, and `tools/verify_session.py` pins that every script checks to the same theorem and trace size either way.
 
 ## 11. Trust and Limitations
 
