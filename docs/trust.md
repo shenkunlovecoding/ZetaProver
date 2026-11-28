@@ -579,13 +579,17 @@ carry extra spine arguments (`I f x = f x`), and rewrite at explicit paths.
 Every emitted step is a primitive kernel call, so a bug can only produce a
 different (or rejected) proof, not an unsound theorem.
 
-The v0.12.0 helpers are the same kind of elaboration.  `inst` reads the
-predicate out of the theorem's `∀` conclusion; `generalize` runs bracket
-abstraction to build `p`, searches for a shortest reduction chain from `p x` to
-the theorem, and folds the equation back; `normalize` contracts redexes in
-place.  None of them constructs a `Thm` directly, and the `check` comparison at
-a fresh parameter only decides whether to *accept the user's assertion* — the
-kernel has already checked the theorem that is reported.
+The point-free and existential helpers are the same kind of elaboration. `inst`
+reads the predicate out of a theorem's `∀` conclusion; `generalize` runs bracket
+abstraction to build `p`; `generalize_as(p,x,@p_x)` uses an explicit family when
+inference is too large; `exists_intro`, `assume_exists`, `unfold_exists`,
+`deduct_hyp`, and `ex_elim_infer` reuse exact checked predicates and hypotheses.
+They expand only to primitive kernel calls and never construct a `Thm` directly.
+The `check` comparator is also untrusted: after an exact comparison fails it may
+open corresponding nested quantifiers and compare local combinator normal forms,
+but it requires equal free-parameter identities. It only decides whether to
+accept the user's assertion; the kernel has already checked the theorem that is
+reported.
 
 ## What is assumed
 

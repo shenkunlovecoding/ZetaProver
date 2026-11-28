@@ -1,0 +1,26 @@
+# Apply the modulo-zero characterization to the compound term a+b.
+import mod_zero = "../../library/nat/number_theory/congruence/congruence_mod_zero.zp"
+term sum = (a b +)
+term Source = ((λu. ((u natp) ((λv. ((v natp) (($sum (0 u *) +) (c (0 v *) +) =) ∧)) ∃) ∧)) ∃)
+term Eq = ($sum c =)
+
+h_a = assume((a natp))
+h_b = assume((b natp))
+h_c = assume((c natp))
+sum_nat_ax = ax_natp_plus(a, b)
+sum_nat_a = mp(@h_a, @sum_nat_ax)
+sum_nat = mp(@h_b, @sum_nat_a)
+
+iff_sum = inst(@mod_zero, $sum)
+iff_sum_guard = mp(@sum_nat, @iff_sum)
+iff_c = inst(@iff_sum_guard, c)
+iff_c_guard = mp(@h_c, @iff_c)
+forward_ax = ax_iff_left($Source, $Eq)
+forward = mp(@iff_c_guard, @forward_ax)
+h_source = assume($Source)
+compound_eq = mp(@h_source, @forward)
+
+from_source = deduct_hyp(@compound_eq, @h_source)
+from_c = deduct_hyp(@from_source, @h_c)
+from_b = deduct_hyp(@from_c, @h_b)
+result = deduct_hyp(@from_b, @h_a)

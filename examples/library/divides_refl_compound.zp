@@ -1,0 +1,14 @@
+# Apply divisibility reflexivity to a compound natural-number expression.
+import refl = "../../library/nat/number_theory/divisibility/divides_refl.zp"
+term sum = (a b +)
+
+ha = assume((a natp))
+hb = assume((b natp))
+sum_nat_ax = ax_natp_plus(a, b)
+sum_nat_a = mp(@ha, @sum_nat_ax)
+sum_nat = mp(@hb, @sum_nat_a)
+refl_sum = inst(@refl, $sum)
+div_sum = mp(@sum_nat, @refl_sum)
+closed_b = deduct(@div_sum, (b natp))
+closed_a = deduct(@closed_b, (a natp))
+check ((a natp) ((b natp) ((λk. ((k natp) ($sum ($sum k *) =) ∧)) ∃) →) →)

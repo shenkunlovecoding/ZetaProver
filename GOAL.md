@@ -28,6 +28,30 @@ catalog.
   `python3 tools/verify_pa_catalog.py` (145 entries) and
   `python3 tools/replay_all.py` (289 scripts) all pass on the release commit.
 
+## PA-NumberTheory B1 worktree milestone
+
+B1 theorem families are checked in the working tree on top of PA-Core 1.0:
+
+- **Divisibility:** reflexivity, transitivity, addition and multiplication closure,
+  zero/unit boundaries, antisymmetry, and subtraction closure under `b ≤ a`.
+- **Parity:** constructive classification, disjointness, successor toggle, all
+  four addition cases, and all four multiplication cases. The multiplication
+  table is covered by even-factor, odd-even and odd-odd components.
+- **Congruence:** reflexivity, symmetry, transitivity, addition/multiplication
+  compatibility, and modulus-zero equivalence with equality.
+- **Clients:** independent compound-term clients exercise each newly delivered
+  family. Every Nat witness retains its explicit `natp` guard.
+- **Trust boundary:** no kernel rule or axiom changed. The new existential and
+  explicit-generalization helpers expand to checked primitive calls.
+- **Verification:** the NumberTheory scoped catalog has 31 exports from 27
+  sources; its verifier passes. `cargo test`, `cargo clippy --all-targets`, and
+  all 340 scripts in `tools/replay_all.py` pass; `tools/verify_session.py`
+  reports no mismatches across its four modes. PA-Core remains 145/145 verified.
+
+PA-NumberTheory 1.0 is still in progress. B2 existence and joint uniqueness
+are present, but B2 remainder properties and B3-B5 remain open; the scoped
+catalog header must stay `in-progress` until those targets are complete.
+
 ## Checked classical opt-in milestone
 
 v0.15.0 adds an opt-in classical layer.  The kernel gains exactly one classical

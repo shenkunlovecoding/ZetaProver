@@ -1,0 +1,63 @@
+# Divisibility is transitive: a|b and b|c imply a|c.
+# Each divisibility witness is a natural multiplier, and multiplication
+# associativity composes the two witnesses.
+import mul_assoc = "../../mul/mul_assoc.zp"
+
+term divides = λa. λb. ((λk. ((k natp) (b (a k *) =) ∧)) ∃)
+term ab_pred = λk. ((k natp) (b (a k *) =) ∧)
+term bc_pred = λl. ((l natp) (c (b l *) =) ∧)
+term ac_pred = λm. ((m natp) (c (a m *) =) ∧)
+term ab = ($ab_pred ∃)
+term bc = ($bc_pred ∃)
+term ac = ($ac_pred ∃)
+term P = λa. ((a natp) ((λb. ((a b $divides) ((λc. ((b c $divides) (a c $divides) →)) ∀) →)) ∀) →)
+
+ha = assume((a natp))
+h_ab = assume($ab)
+h_bc = assume($bc)
+
+# Open the first divisibility witness b = a*k.
+h_k = assume_exists(@h_ab, k)
+k_pair = unfold_exists(@h_k, @h_ab, k)
+k_nat_ax = ax_and_left((k natp), (b (a k *) =))
+k_nat = mp(@k_pair, @k_nat_ax)
+k_eq_ax = ax_and_right((k natp), (b (a k *) =))
+k_eq = mp(@k_pair, @k_eq_ax)
+
+# Open the second witness c = b*l, then rewrite b and reassociate.
+h_l = assume_exists(@h_bc, l)
+l_pair = unfold_exists(@h_l, @h_bc, l)
+l_nat_ax = ax_and_left((l natp), (c (b l *) =))
+l_nat = mp(@l_pair, @l_nat_ax)
+l_eq_ax = ax_and_right((l natp), (c (b l *) =))
+l_eq = mp(@l_pair, @l_eq_ax)
+c_eq_left = rewrite(@k_eq, @l_eq)
+
+assoc_a = inst(@mul_assoc, a)
+assoc_ha = mp(@ha, @assoc_a)
+assoc_k = inst(@assoc_ha, k)
+assoc_hk = mp(@k_nat, @assoc_k)
+assoc_l = inst(@assoc_hk, l)
+assoc_eq = mp(@l_nat, @assoc_l)
+c_eq_right = rewrite(@assoc_eq, @c_eq_left)
+
+# The product k*l is a natural witness for a|c.
+kl_nat_ax = ax_natp_mul(k, l)
+kl_nat_mid = mp(@k_nat, @kl_nat_ax)
+kl_nat = mp(@l_nat, @kl_nat_mid)
+pair_ax = ax_and_intro(((k l *) natp), (c (a (k l *) *) =))
+pair_nat = mp(@kl_nat, @pair_ax)
+pair = mp(@c_eq_right, @pair_nat)
+exists = exists_intro($ac_pred, (k l *), @pair)
+
+bc_branch = deduct_hyp(@exists, @h_l)
+bc_out = ex_elim_infer(l, $ac, @h_bc, @bc_branch)
+ab_branch = deduct_hyp(@bc_out, @h_k)
+ab_out = ex_elim_infer(k, $ac, @h_ab, @ab_branch)
+closed_bc = deduct(@ab_out, $bc)
+all_c = generalize(c, @closed_bc)
+closed_ab = deduct(@all_c, $ab)
+all_b = generalize(b, @closed_ab)
+closed_a = deduct(@all_b, (a natp))
+all = generalize(a, @closed_a)
+check ($P ∀)

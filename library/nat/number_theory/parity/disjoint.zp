@@ -1,0 +1,74 @@
+# Even and odd are constructively disjoint.
+# Induction transports even(succ n) to odd(n), and odd(succ n) to even(n).
+import even_succ_iff_odd = "even_succ_iff_odd.zp"
+import even_iff_odd_succ = "successor_toggle.zp"
+
+term even = λn. ((λk. ((k natp) (n (k k +) =) ∧)) ∃)
+term odd = λn. ((λk. ((k natp) (n ((k k +) succ) =) ∧)) ∃)
+term even_pred_n = λk. ((k natp) (n (k k +) =) ∧)
+term odd_pred_n = λk. ((k natp) (n ((k k +) succ) =) ∧)
+term even_succ_pred_n = λk. ((k natp) ((n succ) (k k +) =) ∧)
+term odd_succ_pred_n = λk. ((k natp) ((n succ) ((k k +) succ) =) ∧)
+term even_n = ($even_pred_n ∃)
+term odd_n = ($odd_pred_n ∃)
+term even_succ_n = ($even_succ_pred_n ∃)
+term odd_succ_n = ($odd_succ_pred_n ∃)
+term odd_zero_pred = λk. ((k natp) (0 ((k k +) succ) =) ∧)
+term odd_zero = ($odd_zero_pred ∃)
+term P = λn. ((n $even) ((n $odd) False →) →)
+term step_pred = λn. ((n natp) ((n $P) ((n succ) $P) →) →)
+
+# Base: no successor-shaped number equals zero.
+h_odd_zero = assume($odd_zero)
+odd_zero_witness = assume_exists(@h_odd_zero, k)
+odd_zero_pair = unfold_exists(@odd_zero_witness, @h_odd_zero, k)
+odd_zero_eq_ax = ax_and_right((k natp), (0 ((k k +) succ) =))
+odd_zero_eq = mp(@odd_zero_pair, @odd_zero_eq_ax)
+nonnegative = ax_le_zero((k k +))
+succ_zero_congr = ax_le_succ_congr(0, (k k +))
+succ_zero_le_succ_sum = mp(@nonnegative, @succ_zero_congr)
+zero_lt_succ_ax = ax_le_succ_lt(0, ((k k +) succ))
+zero_lt_succ = mp(@succ_zero_le_succ_sum, @zero_lt_succ_ax)
+odd_zero_sym_ax = ax_eq_sym(0, ((k k +) succ))
+odd_zero_sym = mp(@odd_zero_eq, @odd_zero_sym_ax)
+zero_lt_zero = rewrite(@odd_zero_sym, @zero_lt_succ)
+not_lt_zero = ax_not_lt_zero(0)
+false_from_witness = mp(@zero_lt_zero, @not_lt_zero)
+witness_branch = deduct_hyp(@false_from_witness, @odd_zero_witness)
+false_from_odd = ex_elim_infer(k, False, @h_odd_zero, @witness_branch)
+odd_zero_to_false = deduct_hyp(@false_from_odd, @h_odd_zero)
+base_raw = weaken(@odd_zero_to_false, (0 $even))
+base = fold_pred(@base_raw, $P, 0)
+
+# Step: if both parities held at succ n, their transports contradict P(n).
+h_nat = assume((n natp))
+h_ih = assume((n $P))
+h_even_succ = assume($even_succ_n)
+h_odd_succ = assume($odd_succ_n)
+
+# even(succ n) -> odd(n).
+even_succ_at_n = inst(@even_succ_iff_odd, n)
+even_succ_at_n_guard = mp(@h_nat, @even_succ_at_n)
+even_succ_forward_ax = ax_iff_left($even_succ_n, $odd_n)
+odd_n_imp = mp(@even_succ_at_n_guard, @even_succ_forward_ax)
+odd_n = mp(@h_even_succ, @odd_n_imp)
+
+# odd(succ n) -> even(n).
+even_odd_at_n = inst(@even_iff_odd_succ, n)
+even_odd_at_n_guard = mp(@h_nat, @even_odd_at_n)
+odd_succ_backward_ax = ax_iff_right($even_n, $odd_succ_n)
+even_n_imp = mp(@even_odd_at_n_guard, @odd_succ_backward_ax)
+even_n = mp(@h_odd_succ, @even_n_imp)
+
+ih_unfold = unfold_pred(@h_ih, $P, n)
+ih_odd_imp = mp(@even_n, @ih_unfold)
+false_at_succ = mp(@odd_n, @ih_odd_imp)
+odd_succ_branch = deduct_hyp(@false_at_succ, @h_odd_succ)
+even_succ_branch = deduct_hyp(@odd_succ_branch, @h_even_succ)
+step_ih = deduct_hyp(@even_succ_branch, @h_ih)
+step_nat = deduct_hyp(@step_ih, @h_nat)
+step_fold = fold_pred(@step_nat, $step_pred, n)
+step_all = forall_intro($step_pred, n, @step_fold)
+
+result = nat_ind($P, @base, @step_all)
+check (λn. ((n natp) ((n $even) ((n $odd) False →) →) →) ∀)

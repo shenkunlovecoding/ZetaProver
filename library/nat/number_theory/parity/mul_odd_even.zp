@@ -1,0 +1,37 @@
+# Odd(even) multiplication case: odd(a) and even(b) make a*b even.
+# Reuse the even-factor theorem on b*a, then commute the product.
+import even_factor = "mul_even_factor.zp"
+import comm = "../../mul/mul_comm.zp"
+
+term even = λn. ((λk. ((k natp) (n (k k +) =) ∧)) ∃)
+term odd = λn. ((λk. ((k natp) (n ((k k +) succ) =) ∧)) ∃)
+term odd_a = ((λk. ((k natp) (a ((k k +) succ) =) ∧)) ∃)
+term even_b = ((λk. ((k natp) (b (k k +) =) ∧)) ∃)
+term even_ab = ((λk. ((k natp) ((a b *) (k k +) =) ∧)) ∃)
+term even_ba = ((λk. ((k natp) ((b a *) (k k +) =) ∧)) ∃)
+term P = λa. ((a natp) ((λb. ((b natp) ((a $odd) ((b $even) ((a b *) $even) →) →) →)) ∀) →)
+
+h_nat_a = assume((a natp))
+h_nat_b = assume((b natp))
+
+factor_b = inst(@even_factor, b)
+factor_b_nat = mp(@h_nat_b, @factor_b)
+factor_a = inst(@factor_b_nat, a)
+factor_a_nat = mp(@h_nat_a, @factor_a)
+h_even_b = assume($even_b)
+product_ba_even = mp(@h_even_b, @factor_a_nat)
+
+comm_a = inst(@comm, a)
+comm_a_nat = mp(@h_nat_a, @comm_a)
+comm_b = inst(@comm_a_nat, b)
+comm_eq = mp(@h_nat_b, @comm_b)
+comm_sym_ax = ax_eq_sym((a b *), (b a *))
+comm_sym = mp(@comm_eq, @comm_sym_ax)
+product_ab_even = rewrite(@comm_sym, @product_ba_even)
+product_even_imp = deduct_hyp(@product_ab_even, @h_even_b)
+case_imp = weaken(@product_even_imp, $odd_a)
+b_nat_closed = deduct_hyp(@case_imp, @h_nat_b)
+b_all = generalize(b, @b_nat_closed)
+a_closed = deduct_hyp(@b_all, @h_nat_a)
+result = generalize(a, @a_closed)
+check ($P ∀)

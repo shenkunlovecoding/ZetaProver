@@ -1,0 +1,57 @@
+# Closure of divisibility under right multiplication.
+# If b=a*u, then b*c=(a*u)*c=a*(u*c); the new Nat witness is u*c.
+import mul_assoc = "../../mul/mul_assoc.zp"
+
+term divides = λa. λb. ((λu. ((u natp) (b (a u *) =) ∧)) ∃)
+term divides_a = λn. (a n $divides)
+term divides_ab = (a b $divides)
+term result = (a (b c *) $divides)
+term witness = λu. ((u natp) (b (a u *) =) ∧)
+term result_witness = λv. ((v natp) ((b c *) (a v *) =) ∧)
+term P = λa. ((a natp) ((λb. ((a b $divides) ((λc. ((c natp) (a (b c *) $divides) →)) ∀) →)) ∀) →)
+
+ha = assume((a natp))
+h_input = assume($divides_ab)
+h_c = assume((c natp))
+div_ex = unfold_pred(@h_input, $divides_a, b)
+
+# Open b=a*u and transport the equality through multiplication by c.
+h_u = assume_exists(@div_ex, u)
+u_pair = unfold_exists(@h_u, @div_ex, u)
+u_nat_ax = ax_and_left((u natp), (b (a u *) =))
+u_nat = mp(@u_pair, @u_nat_ax)
+u_eq_ax = ax_and_right((u natp), (b (a u *) =))
+u_eq = mp(@u_pair, @u_eq_ax)
+lift_raw = congr_fun(@u_eq, (λx. (x c *)))
+lift = normalize(@lift_raw)
+
+assoc_a = inst(@mul_assoc, a)
+assoc_ha = mp(@ha, @assoc_a)
+assoc_u = inst(@assoc_ha, u)
+assoc_hu = mp(@u_nat, @assoc_u)
+assoc_c = inst(@assoc_hu, c)
+assoc_eq = mp(@h_c, @assoc_c)
+
+trans_ax = ax_eq_trans((b c *), ((a u *) c *), (a (u c *) *))
+trans_mid = mp(@lift, @trans_ax)
+product_eq = mp(@assoc_eq, @trans_mid)
+
+# u*c is a guarded Nat witness for a|(b*c).
+u_mul_c_nat_ax = ax_natp_mul(u, c)
+u_mul_c_nat_mid = mp(@u_nat, @u_mul_c_nat_ax)
+u_mul_c_nat = mp(@h_c, @u_mul_c_nat_mid)
+pair_ax = ax_and_intro(((u c *) natp), ((b c *) (a (u c *) *) =))
+pair_nat = mp(@u_mul_c_nat, @pair_ax)
+pair = mp(@product_eq, @pair_nat)
+exists = exists_intro($result_witness, (u c *), @pair)
+result_fold = fold_pred(@exists, $divides_a, (b c *))
+branch = deduct_hyp(@result_fold, @h_u)
+from_div = ex_elim_infer(u, $result, @div_ex, @branch)
+
+close_c = deduct(@from_div, (c natp))
+all_c = generalize(c, @close_c)
+close_input = deduct(@all_c, $divides_ab)
+all_b = generalize(b, @close_input)
+close_a = deduct(@all_b, (a natp))
+all_a = generalize(a, @close_a)
+check ($P ∀)

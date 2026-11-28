@@ -1,0 +1,28 @@
+# Divisibility is reflexive using the natural witness 1.
+import mul_one = "../../mul/mul_one.zp"
+
+term one = (0 succ)
+term divides = λa. λb. ((λk. ((k natp) (b (a k *) =) ∧)) ∃)
+term divides_a = λb. (a b $divides)
+term witness = λk. ((k natp) (a (a k *) =) ∧)
+term P = λa. ((a natp) (a a $divides) →)
+
+ha = assume((a natp))
+zero_nat = ax_natp_0()
+succ_nat = ax_natp_succ()
+succ_zero_nat = inst(@succ_nat, 0)
+one_nat = mp(@zero_nat, @succ_zero_nat)
+
+mul_one_at_a = inst(@mul_one, a)
+mul_one_a = mp(@ha, @mul_one_at_a)
+sym_ax = ax_eq_sym((a $one *), a)
+one_eq = mp(@mul_one_a, @sym_ax)
+
+pair_ax = ax_and_intro(($one natp), (a (a $one *) =))
+pair_nat = mp(@one_nat, @pair_ax)
+pair = mp(@one_eq, @pair_nat)
+exists = exists_intro($witness, $one, @pair)
+divides_fold = fold_pred(@exists, $divides_a, a)
+closed = deduct(@divides_fold, (a natp))
+all = generalize(a, @closed)
+check ($P ∀)

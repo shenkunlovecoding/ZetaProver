@@ -1,0 +1,31 @@
+# Apply divisibility addition closure to compound divisor and dividend terms.
+import add = "../../library/nat/number_theory/divisibility/divides_add.zp"
+term divisor = (x y +)
+term product = (x y *)
+term shifted = (z succ)
+term divides_product = ((λw. ((w natp) ($product ($divisor w *) =) ∧)) ∃)
+term divides_shifted = ((λw. ((w natp) ($shifted ($divisor w *) =) ∧)) ∃)
+
+hx = assume((x natp))
+hy = assume((y natp))
+sum_nat_ax = ax_natp_plus(x, y)
+sum_nat_mid = mp(@hx, @sum_nat_ax)
+sum_nat = mp(@hy, @sum_nat_mid)
+h_product = assume($divides_product)
+h_shifted = assume($divides_shifted)
+
+add_divisor = inst(@add, $divisor)
+add_divisor_nat = mp(@sum_nat, @add_divisor)
+add_product = inst(@add_divisor_nat, $product)
+add_product_div = mp(@h_product, @add_product)
+add_shifted = inst(@add_product_div, $shifted)
+result = mp(@h_shifted, @add_shifted)
+
+close_shifted = deduct(@result, $divides_shifted)
+close_product = deduct(@close_shifted, $divides_product)
+all_z = generalize(z, @close_product)
+close_y = deduct(@all_z, (y natp))
+all_y = generalize(y, @close_y)
+close_x = deduct(@all_y, (x natp))
+result_all = generalize(x, @close_x)
+check (λx. ((x natp) ((λy. ((y natp) ((λz. (((λu. ((u natp) ((x y *) ((x y +) u *) =) ∧)) ∃) (((λv. ((v natp) ((z succ) ((x y +) v *) =) ∧)) ∃) ((λw. ((w natp) (((x y *) (z succ) +) ((x y +) w *) =) ∧)) ∃) →) →)) ∀) →)) ∀) →) ∀)

@@ -1,6 +1,7 @@
 # ZetaProver project model
 
-Last updated: v0.16.0 (PA-Core 1.0)
+Last updated: 2026-11-28 18:55 Asia/Shanghai
+Basis: main worktree; Cargo.toml, AGENTS.md, SPEC.md, docs/pa-library-plan.md, `crates/zeta-syntax`
 
 ZetaProver is a Rust workspace for machine-generated Hilbert proofs. Proofs are
 flat SSA dependency DAGs; canonical terms are hash-consed postfix application
@@ -11,11 +12,17 @@ state.
   kernel-owned Thm, axioms and inference rules. kernel.rs is the main entry.
 - crates/zeta-syntax: untrusted term/script parsing, bracket abstraction,
   proof-producing macros and display. script.rs dispatches execution;
-  rules.rs is the parser/CLI action vocabulary.
+  rules.rs is the parser/CLI action vocabulary. Source helpers `exists_intro`,
+  `assume_exists`, `unfold_exists`, `deduct_hyp`, `ex_elim_infer` and
+  `generalize_as` expand to primitive calls; `generalize_as` is the explicit-
+  predicate path when bracket-abstraction inference is too large.
+- A `$term` reference inserts its already elaborated term and is never captured
+  by a later lambda. `check` may compare nested quantified targets through
+  matching fresh parameters and local combinator normal forms, but requires the
+  same free-parameter identities on both sides.
 - crates/zeta-cli: executable checker and text/JSON reports.
-- library: PA-Core 1.0 arithmetic modules with a generated catalog;
-  examples/library holds client proofs that import them.
-- examples: checked closed proof scripts from the kernel milestones.
+- `library`: PA-Core 1.0 arithmetic sources (123 modules, 145 closed exports) and `examples/library`: independent clients. PA-Core keeps `library/catalog.json` and `docs/pa-library.md`; PA-NumberTheory sources are being added under `library/nat/number_theory/` with a separate release catalog/index.
+- `examples`: checked closed proof scripts from the kernel milestones.
 
 Every theorem proposition passes a transactional sort gate. Thm carries an
 immutable interned hypothesis set. mp/congr/rewrite union hypotheses; deduct
@@ -49,9 +56,10 @@ library/catalog.json with its exact RPN and primitive dependency footprint.
 Imports are source replay inside the owning kernel with a per-run cache and a
 32-level nested path cap; Thm is never deserialized.
 
-Validation: cargo test (269 tests), cargo clippy --all-targets, and the two
-release scripts tools/verify_pa_catalog.py and tools/replay_all.py. Milestones
-require synchronized README/SPEC/GOAL/design/trust/AGENTS and an automatic
-commit. Remaining main scope: PA-NumberTheory 1.0 (divisibility, division with
-remainder, gcd/lcm, primes, finite encodings), proof compression and parallel
-checking.
+Validation entry points: `cargo test`, `cargo clippy --all-targets`,
+`tools/verify_pa_catalog.py`, `tools/replay_all.py`, and
+`tools/verify_session.py`. PA-Core is released at v0.17.0. PA-NumberTheory remains
+unreleased: B1 is checked in the working tree and catalog; B2 existence and
+uniqueness are checked, while B2 remainder properties and B3-B5 remain open.
+Milestones require synchronized README/SPEC/GOAL/design/trust/AGENTS and an
+automatic commit.

@@ -1,0 +1,26 @@
+# Congruence is reflexive modulo every natural modulus.
+# The two Nat witnesses are both explicitly guarded; both are zero.
+term congruence = λa. λb. λm. ((λu. ((u natp) ((λv. ((v natp) ((a (m u *) +) (b (m v *) +) =) ∧)) ∃) ∧)) ∃)
+term V = λv. ((v natp) ((a (m 0 *) +) (a (m v *) +) =) ∧)
+term W = λu. ((u natp) ((λv. ((v natp) ((a (m u *) +) (a (m v *) +) =) ∧)) ∃) ∧)
+term refl_at_a = λa. (a a m $congruence)
+
+zero_nat = ax_natp_0()
+zero_eq = ax_eq_refl((a (m 0 *) +))
+
+v_pair_ax = ax_and_intro((0 natp), ((a (m 0 *) +) (a (m 0 *) +) =))
+v_pair_mid = mp(@zero_nat, @v_pair_ax)
+v_pair = mp(@zero_eq, @v_pair_mid)
+v_exists = exists_intro($V, 0, @v_pair)
+
+u_pair_ax = ax_and_intro((0 natp), (($V ∃)))
+u_pair_mid = mp(@zero_nat, @u_pair_ax)
+u_pair = mp(@v_exists, @u_pair_mid)
+u_exists = exists_intro($W, 0, @u_pair)
+refl = fold_pred(@u_exists, $refl_at_a, a)
+
+refl_guard_a = weaken(@refl, (a natp))
+all_a = generalize(a, @refl_guard_a)
+refl_guard_m = weaken(@all_a, (m natp))
+all_m = generalize(m, @refl_guard_m)
+check (λm. ((m natp) ((λa. ((a natp) (a a m $congruence) →)) ∀) →) ∀)

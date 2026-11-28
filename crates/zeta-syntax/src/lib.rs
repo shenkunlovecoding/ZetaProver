@@ -22,7 +22,8 @@ pub mod term_text;
 
 pub use display::pretty;
 pub use macros::{
-    fold_pred, instantiate_mp, nat_ind, rewrite_then_mp, unfold_i, unfold_phi, unfold_pred,
+    assume_exists, deduct_hyp, ex_elim_infer, exists_intro, fold_pred, generalize_as,
+    instantiate_mp, nat_ind, rewrite_then_mp, unfold_exists, unfold_i, unfold_phi, unfold_pred,
     Expansion, PrimitiveCall,
 };
 pub use rules::{

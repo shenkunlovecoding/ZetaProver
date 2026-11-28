@@ -1,0 +1,22 @@
+# Independent client: odd(a)+odd(b) is even for compound operands.
+import add_odd_odd = "../../library/nat/number_theory/parity/add_odd_odd.zp"
+
+term odd_a = ((λk. ((k natp) (a ((k k +) succ) =) ∧)) ∃)
+term odd_b = ((λk. ((k natp) (b ((k k +) succ) =) ∧)) ∃)
+term even_sum = ((λk. ((k natp) ((a b +) (k k +) =) ∧)) ∃)
+
+ha = assume((a natp))
+hb = assume((b natp))
+h_odd_a = assume($odd_a)
+h_odd_b = assume($odd_b)
+add_at_a = inst(@add_odd_odd, a)
+add_at_a_nat = mp(@ha, @add_at_a)
+add_at_b = inst(@add_at_a_nat, b)
+add_at_b_nat = mp(@hb, @add_at_b)
+odd_a_to_even_sum = mp(@h_odd_a, @add_at_b_nat)
+result = mp(@h_odd_b, @odd_a_to_even_sum)
+result_odd_b = deduct_hyp(@result, @h_odd_b)
+result_odd_a = deduct_hyp(@result_odd_b, @h_odd_a)
+result_nat_b = deduct_hyp(@result_odd_a, @hb)
+closed = deduct_hyp(@result_nat_b, @ha)
+check ((a natp) ((b natp) ($odd_a ($odd_b $even_sum →) →) →) →)

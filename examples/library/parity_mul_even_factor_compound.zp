@@ -1,0 +1,27 @@
+# Independent client: an even compound factor times succ(z) remains even.
+import even_factor = "../../library/nat/number_theory/parity/mul_even_factor.zp"
+
+term even_sum = ((λk. ((k natp) ((a b +) (k k +) =) ∧)) ∃)
+term even_product = ((λk. ((k natp) (((a b +) (c succ) *) (k k +) =) ∧)) ∃)
+
+ha = assume((a natp))
+hb = assume((b natp))
+hc = assume((c natp))
+sum_nat_ax = ax_natp_plus(a, b)
+sum_nat_mid = mp(@ha, @sum_nat_ax)
+sum_nat = mp(@hb, @sum_nat_mid)
+succ_nat_ax = ax_natp_succ()
+succ_nat_imp = inst(@succ_nat_ax, c)
+succ_c_nat = mp(@hc, @succ_nat_imp)
+h_even_sum = assume($even_sum)
+
+factor_a = inst(@even_factor, (a b +))
+factor_a_nat = mp(@sum_nat, @factor_a)
+factor_b = inst(@factor_a_nat, (c succ))
+factor_b_nat = mp(@succ_c_nat, @factor_b)
+product_even = mp(@h_even_sum, @factor_b_nat)
+product_imp = deduct_hyp(@product_even, @h_even_sum)
+closed_c = deduct_hyp(@product_imp, @hc)
+closed_b = deduct_hyp(@closed_c, @hb)
+closed = deduct_hyp(@closed_b, @ha)
+check ((a natp) ((b natp) ((c natp) ($even_sum $even_product →) →) →) →)

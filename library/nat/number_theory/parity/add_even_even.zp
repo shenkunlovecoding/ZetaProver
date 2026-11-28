@@ -1,0 +1,98 @@
+# The sum of two even naturals is even.
+# The witness for a+b is the sum of the two guarded half-witnesses.
+import assoc = "../../add/plus_assoc_universal.zp"
+import swap = "../../add/plus_swap.zp"
+
+term even_a_pred = λu. ((u natp) (a (u u +) =) ∧)
+term even_b_pred = λv. ((v natp) (b (v v +) =) ∧)
+term even_a = ($even_a_pred ∃)
+term even_b = ($even_b_pred ∃)
+term even_sum_pred = λw. ((w natp) ((a b +) (w w +) =) ∧)
+term even_sum = ($even_sum_pred ∃)
+term even = λn. ((λk. ((k natp) (n (k k +) =) ∧)) ∃)
+term P = λa. ((a natp) ((λb. ((b natp) ((a $even) ((b $even) ((a b +) $even) →) →) →)) ∀) →)
+
+h_even_a = assume($even_a)
+even_a_witness = assume_exists(@h_even_a, u)
+even_a_pair = unfold_exists(@even_a_witness, @h_even_a, u)
+even_a_nat_ax = ax_and_left((u natp), (a (u u +) =))
+even_a_nat = mp(@even_a_pair, @even_a_nat_ax)
+even_a_eq_ax = ax_and_right((u natp), (a (u u +) =))
+even_a_eq = mp(@even_a_pair, @even_a_eq_ax)
+
+h_even_b = assume($even_b)
+even_b_witness = assume_exists(@h_even_b, v)
+even_b_pair = unfold_exists(@even_b_witness, @h_even_b, v)
+even_b_nat_ax = ax_and_left((v natp), (b (v v +) =))
+even_b_nat = mp(@even_b_pair, @even_b_nat_ax)
+even_b_eq_ax = ax_and_right((v natp), (b (v v +) =))
+even_b_eq = mp(@even_b_pair, @even_b_eq_ax)
+
+# Replace a and b in a+b, then reverse the resulting equality.
+sum_refl = ax_eq_refl((a b +))
+sum_rewrite_a = rewrite(@even_a_eq, @sum_refl)
+sum_rewrite_b = rewrite(@even_b_eq, @sum_rewrite_a)
+sum_eq_sym_ax = ax_eq_sym(((u u +) (v v +) +), (a b +))
+sum_eq = mp(@sum_rewrite_b, @sum_eq_sym_ax)
+
+# Reassociate and exchange the middle u/v pair:
+# (u+u)+(v+v) = u+(u+(v+v)) = u+(v+(u+v)) = (u+v)+(u+v).
+term vv = (v v +)
+term uv = (u v +)
+nat_vv_ax = ax_natp_plus(v, v)
+nat_vv_mid = mp(@even_b_nat, @nat_vv_ax)
+nat_vv = mp(@even_b_nat, @nat_vv_mid)
+nat_uv_ax = ax_natp_plus(u, v)
+nat_uv_mid = mp(@even_a_nat, @nat_uv_ax)
+nat_uv = mp(@even_b_nat, @nat_uv_mid)
+
+assoc_u = inst(@assoc, u)
+assoc_u_nat = mp(@even_a_nat, @assoc_u)
+assoc_uu = inst(@assoc_u_nat, u)
+assoc_uu_nat = mp(@even_a_nat, @assoc_uu)
+assoc_vv = inst(@assoc_uu_nat, $vv)
+assoc_left = mp(@nat_vv, @assoc_vv)
+
+swap_u = inst(@swap, u)
+swap_u_nat = mp(@even_a_nat, @swap_u)
+swap_v1 = inst(@swap_u_nat, v)
+swap_v1_nat = mp(@even_b_nat, @swap_v1)
+swap_v2 = inst(@swap_v1_nat, v)
+swap_middle = mp(@even_b_nat, @swap_v2)
+swap_lift = congr_fun(@swap_middle, (u +))
+
+assoc_final_u = inst(@assoc, u)
+assoc_final_u_nat = mp(@even_a_nat, @assoc_final_u)
+assoc_final_v = inst(@assoc_final_u_nat, v)
+assoc_final_v_nat = mp(@even_b_nat, @assoc_final_v)
+assoc_final_uv = inst(@assoc_final_v_nat, $uv)
+assoc_final = mp(@nat_uv, @assoc_final_uv)
+assoc_final_sym_ax = ax_eq_sym(($uv $uv +), (u (v $uv +) +))
+assoc_final_sym = mp(@assoc_final, @assoc_final_sym_ax)
+rearrange_mid_ax = ax_eq_trans((u (u $vv +) +), (u (v $uv +) +), ($uv $uv +))
+rearrange_mid = mp(@swap_lift, @rearrange_mid_ax)
+rearrange = mp(@assoc_final_sym, @rearrange_mid)
+rearrange_start_ax = ax_eq_trans(((u u +) $vv +), (u (u $vv +) +), ($uv $uv +))
+rearrange_start_mid = mp(@assoc_left, @rearrange_start_ax)
+rearrange_all = mp(@rearrange, @rearrange_start_mid)
+
+# The combined half-witness u+v is natural and doubles to a+b.
+value_eq_ax = ax_eq_trans((a b +), (((u u +) (v v +) +)), ($uv $uv +))
+value_eq_mid = mp(@sum_eq, @value_eq_ax)
+value_eq = mp(@rearrange_all, @value_eq_mid)
+nat_uv_pair_ax = ax_and_intro(($uv natp), ((a b +) ($uv $uv +) =))
+nat_uv_pair = mp(@nat_uv, @nat_uv_pair_ax)
+witness_pair = mp(@value_eq, @nat_uv_pair)
+even_sum_exists = exists_intro($even_sum_pred, $uv, @witness_pair)
+
+v_branch = deduct_hyp(@even_sum_exists, @even_b_witness)
+from_even_b = ex_elim_infer(v, $even_sum, @h_even_b, @v_branch)
+u_branch = deduct_hyp(@from_even_b, @even_a_witness)
+from_even_a = ex_elim_infer(u, $even_sum, @h_even_a, @u_branch)
+both_closed = deduct_hyp(@from_even_a, @h_even_b)
+closed = deduct_hyp(@both_closed, @h_even_a)
+with_b_nat = weaken(@closed, (b natp))
+b_all = generalize(b, @with_b_nat)
+with_a_nat = weaken(@b_all, (a natp))
+result = generalize(a, @with_a_nat)
+check ($P ∀)

@@ -53,6 +53,8 @@ const MUL_TWO: &str = include_str!("../../../examples/mul_two.zp");
 const ZERO_MUL: &str = include_str!("../../../examples/zero_mul.zp");
 const CLASSICAL_DNE: &str = include_str!("../../../examples/classical_dne.zp");
 const CLASSICAL_USE: &str = include_str!("../../../examples/classical_use.zp");
+const DIVREM_EXISTS_COMPOUND: &str =
+    include_str!("../../../examples/library/divrem_exists_compound.zp");
 const POINT_FREE_HELPERS: &str = include_str!("../../../examples/point_free_helpers.zp");
 
 fn run(source: &str) -> (Kernel, Execution) {
@@ -177,6 +179,51 @@ fn checks_the_universal_zero_plus() {
     assert!(open.contains(&"step_body_thm"));
     assert!(!open.contains(&"step_at_x"));
     assert!(!open.contains(&"goal"));
+}
+
+#[test]
+fn check_accepts_nested_quantifier_normal_forms() {
+    let script = parse_script(DIVREM_EXISTS_COMPOUND).expect("client parses");
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/library");
+    let execution = execute_with_base(&script, &mut Kernel::new(), &base)
+        .expect("nested quantified client check matches");
+    assert!(execution.conclusion.is_closed());
+}
+
+#[test]
+fn check_does_not_capture_term_aliases_under_nested_lambdas() {
+    let source = "
+        term q = (x natp)
+        h = assume($q)
+        id = deduct(@h, $q)
+        all_x = generalize(x, @id)
+        all_y = generalize(y, @all_x)
+        check (λy. ((λx. ($q $q →)) ∀) ∀)
+    ";
+    let script = parse_script(source).expect("alias target parses");
+    let err = execute(&script, &mut Kernel::new()).expect_err("free aliases are not captured");
+    assert!(err.message.contains("check failed"), "{err}");
+}
+
+#[test]
+fn check_rejects_a_nested_quantifier_body_mismatch() {
+    let source = "
+        eq = ax_eq_refl((a b +))
+        h_b = assume((b natp))
+        weak_b = weaken(@eq, (b natp))
+        body_b = mp(@h_b, @weak_b)
+        close_b = deduct(@body_b, (b natp))
+        all_b = generalize(b, @close_b)
+        h_a = assume((a natp))
+        weak_a = weaken(@all_b, (a natp))
+        body_a = mp(@h_a, @weak_a)
+        close_a = deduct(@body_a, (a natp))
+        all_a = generalize(a, @close_a)
+        check (λa. ((a natp) ((λb. ((b natp) ((a b +) 0 =) →)) ∀) →) ∀)
+    ";
+    let script = parse_script(source).expect("near-miss script parses");
+    let err = execute(&script, &mut Kernel::new()).expect_err("wrong inner body is rejected");
+    assert!(err.message.contains("check failed"), "{err}");
 }
 
 #[test]
@@ -364,6 +411,69 @@ bad = forall_intro(natp, x, @h)
     let mut kernel = Kernel::new();
     let err = execute(&script, &mut kernel).expect_err("hypothesis freshness");
     assert!(err.message.contains("undischarged hypothesis"), "{err}");
+}
+
+#[test]
+fn generalize_as_matches_fold_and_forall_intro_trace() {
+    let macro_source = "
+        term p = λn. ((n natp) ((n 0 +) n =) →)
+        plus0 = ax_plus_0()
+        px = inst(@plus0, x)
+        result = generalize_as($p, x, @px)
+        check ($p ∀)
+    ";
+    let primitive_source = "
+        term p = λn. ((n natp) ((n 0 +) n =) →)
+        plus0 = ax_plus_0()
+        px = inst(@plus0, x)
+        folded = fold_pred(@px, $p, x)
+        result = forall_intro($p, x, @folded)
+        check ($p ∀)
+    ";
+    let (macro_kernel, macro_execution) = run(macro_source);
+    let (primitive_kernel, primitive_execution) = run(primitive_source);
+    assert_eq!(
+        trace(&macro_kernel, &macro_execution),
+        trace(&primitive_kernel, &primitive_execution),
+        "generalize_as must expand exactly to fold_pred + forall_intro"
+    );
+    assert!(macro_execution.proof_dag.is_some());
+}
+
+#[test]
+fn guarded_exists_helpers_match_the_primitive_trace() {
+    let macro_source = "
+        zero = ax_natp_0()
+        ex = exists_intro(natp, 0, @zero)
+        witness = assume_exists(@ex, x)
+        identity = deduct_hyp(@witness, @witness)
+        zero_again = ax_natp_0()
+        body = weaken(@zero_again, (x natp))
+        body_unfold = unfold_exists(@body, @ex, x)
+        result = ex_elim_infer(x, (0 natp), @ex, @body_unfold)
+        check (0 natp)
+    ";
+    let primitive_source = "
+        zero = ax_natp_0()
+        folded = fold_pred(@zero, natp, 0)
+        intro = ax_ex_intro(natp, 0)
+        ex = mp(@folded, @intro)
+        witness = assume((x natp))
+        identity = deduct(@witness, (x natp))
+        zero_again = ax_natp_0()
+        body = weaken(@zero_again, (x natp))
+        body_unfold = unfold_pred(@body, natp, x)
+        result = ex_elim(natp, x, (0 natp), @ex, @body_unfold)
+        check (0 natp)
+    ";
+    let (macro_kernel, macro_execution) = run(macro_source);
+    let (primitive_kernel, primitive_execution) = run(primitive_source);
+    assert_eq!(
+        trace(&macro_kernel, &macro_execution),
+        trace(&primitive_kernel, &primitive_execution),
+        "existential helpers must expand to the explicit primitive sequence"
+    );
+    assert!(macro_execution.proof_dag.is_some());
 }
 
 #[test]

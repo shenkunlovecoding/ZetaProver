@@ -1,0 +1,27 @@
+# Instantiate congruence symmetry with the compound term a+b and c.
+import sym = "../../library/nat/number_theory/congruence/congruence_sym.zp"
+term sum = (a b +)
+term Source = ((λu. ((u natp) ((λv. ((v natp) (($sum (m u *) +) (c (m v *) +) =) ∧)) ∃) ∧)) ∃)
+
+ha = assume((a natp))
+hb = assume((b natp))
+hc = assume((c natp))
+hm = assume((m natp))
+sum_nat_ax = ax_natp_plus(a, b)
+sum_nat_a = mp(@ha, @sum_nat_ax)
+sum_nat = mp(@hb, @sum_nat_a)
+
+sym_mod = inst(@sym, m)
+sym_mod_guard = mp(@hm, @sym_mod)
+sym_sum = inst(@sym_mod_guard, $sum)
+sym_sum_guard = mp(@sum_nat, @sym_sum)
+sym_c = inst(@sym_sum_guard, c)
+sym_c_guard = mp(@hc, @sym_c)
+h_congruence = assume($Source)
+reversed = mp(@h_congruence, @sym_c_guard)
+
+from_relation = deduct(@reversed, $Source)
+from_modulus = deduct(@from_relation, (m natp))
+from_c = deduct(@from_modulus, (c natp))
+from_b = deduct(@from_c, (b natp))
+result = deduct(@from_b, (a natp))

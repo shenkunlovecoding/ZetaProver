@@ -34,26 +34,27 @@ PA 与 ZP 的对应关系见 [pa-translation.md](pa-translation.md)：`Nat` sort
 ```text
 library/
   logic/                    命题逻辑、量词、经典层
-  nat/basic/                后继、分类、前驱
-  nat/add/                  加法
-  nat/order/                线性序与可判定性
-  nat/sub/                  截断减法
-  nat/mul/                  乘法
-  nat/induction/            归纳变式与有界搜索
-  catalog.json              机器可读的公开接口清单
+  nat/{basic,add,order,sub,mul,induction}/
+                            PA-Core 算术库
+  catalog.json              仅 PA-Core 1.0（A0-A8）公开接口
+  nat/number_theory/         PA-NumberTheory 源码与独立 catalog
+    catalog.json            NumberTheory 接口（B5 前标记 in-progress）
 examples/library/           独立客户端：只 import，不复制证明体
+
+docs/pa-library.md          PA-Core 定理索引，由 catalog 生成
+docs/pa-number-theory.md    NumberTheory 定理索引，由 catalog 生成
 ```
 
 - 一个文件是一个模块，模块结论是 `@NAME`，其余具名步骤是 `@NAME::step`；
 - 参数化模块通过 `import NAME = "..." (param := term)` 实例化，替换在调用者作用域
   elaborate，被导入文件的自由参数默认私有化；
-- catalog 记录公开导出的精确命题、RPN、重放步数、输入摘要与 primitive 依赖足迹，
-  由 `tools/build_pa_catalog.py` 生成、`tools/verify_pa_catalog.py` 校验；
+- `library/catalog.json` 只登记 PA-Core A0-A8；`library/nat/number_theory/catalog.json` 只登记 NumberTheory。两份 catalog 分别记录公开导出的精确命题、RPN、重放步数、输入摘要与 primitive 依赖足迹，由 `tools/build_pa_catalog.py` 的 scope 选项生成、`tools/verify_pa_catalog.py <catalog>` 校验；
 - 命名沿用 `plus_*` / `mul_*` / `sub_*` / `le_*` / `lt_*`，双向结论用 `*_iff`，
   定向版本用 `*_left` / `*_right`，模块次要导出用 `.step` 后缀。
 
-每个阶段完成的标准：目标族有闭定理导出并进入 catalog；至少一个独立客户端在复合项
-或 schema 实例上使用它；`cargo test` 与 `tools/verify_pa_catalog.py` 通过。
+每个阶段完成的标准：目标族有闭定理导出并进入所属 catalog；至少一个独立客户端在复合项
+或 schema 实例上使用它；`cargo test` 与对应 catalog verifier 通过。NumberTheory catalog
+在 B0-B5 全部完成前保持 `in-progress`，不得标为 PA-NumberTheory 1.0 released。
 
 ## 3. PA-Core 1.0（已完成）
 
@@ -65,9 +66,15 @@ A5 交换半环、A6 乘法序与消去、A7 归纳变式与有限搜索、A8 �
 
 ### B0 关系定义与见证接口
 
-确定有界量词、`∃!` 与关系定义的表示，见证必须携带 `natp`。优先证明关系的存在与
-唯一，而不是给 div/mod/gcd 增加函数符号和无证据递归公理。catalog 保存展开后的
-权威公式，display 不参与可信判断。
+确定有界量词、`∃!` 与关系定义的表示，见证必须携带 `natp`。采用以下展开约定（均为 surface term，不新增 kernel 符号）：
+
+```text
+∃ᴺx. P(x)       := ∃x. natp(x) ∧ P(x)
+∃ᴺx≤b. P(x)     := ∃x. natp(x) ∧ (x ≤ b ∧ P(x))
+∃!ᴺx. P(x)      := ∃x. natp(x) ∧ (P(x) ∧ ∀y. natp(y) → (P(y) → y=x))
+```
+
+优先证明关系的存在与唯一，而不是把 `div`/`mod`/`gcd` 函数符号和无证据递归公理加入 kernel。数论关系在 `.zp` 模块内以 lambda term 定义，catalog 登记其展开后的权威命题；display 不参与可信判断。
 
 ### B1 整除、奇偶、同余
 
@@ -79,28 +86,31 @@ A5 交换半环、A6 乘法序与消去、A7 归纳变式与有限搜索、A8 �
 同余用不依赖整数的定义，如 `∃ᴺu,v. a + m*u = b + m*v`，证明等价关系与加乘相容；
 `m = 0` 退化为相等。截断差不能无条件用于整除或同余定义。
 
+当前工作树已交付本节列出的 B1 目标：整除自反/传递/加法/乘法/边界/反对称/有条件减法；奇偶分类/互斥/后继切换/加法与乘法表；同余等价关系/加法与乘法相容/模零刻画。对应 modules 与 compound clients 已登记在独立 scoped catalog。NumberTheory catalog 仍保持 `in-progress`，不得在 B0-B5 全部完成前标为 released。
+
 ### B2 带余除法
 
 `DivRem(a,b,q,r) := a = b*q + r ∧ r < b`。
 
-目标：`b > 0` 时 `q, r` 存在且联合唯一；余数界、`a < b`、`b = 1`、被除数加 `b`
+目标：`∀ᴺb. 0 < b → ∀ᴺa. ∃ᴺq. ∃ᴺr. DivRem(a,b,q,r)`，并证明任意两组满足相同
+`a,b` 的 `natp(q), natp(r)` 余数分解联合唯一；余数界、`a < b`、`b = 1`、被除数加 `b`
 的递推、整除与余数为零等价。
 
 对 `a` 归纳维护 `q, r`；分支比较 `succ r < b` 与 `succ r = b`，分别增长余数或
-增长商并清零余数。唯一性用商的三歧、乘法严格单调与余数界。
+增长商并清零余数。唯一性用商的三歧；严格商分支通过后继商与弱乘法单调得到进位边界，
+再结合余数界排除冲突。仅有严格乘法单调不足以覆盖商恰差一的边界。
 
 `b = 0` 不适用该存在定理；以后若引入总函数 div/mod，另行规定零除约定。
 
 ### B3 gcd/lcm 与 Euclid
 
-gcd 关系：`d` 整除 `a, b`，且每个公因子整除 `d`。目标：存在唯一、对称、零边界、
-余数不变性、互素基础。
+gcd 关系：`Gcd(a,b,d) := (d|a ∧ d|b) ∧ ∀ᴺc. ((c|a ∧ c|b) → c|d)`。目标包括存在唯一、对称、零边界、余数不变性和互素基础。
 
-用强归纳与 B2 的余数严格下降证明 Euclid 存在性。lcm 经公共倍数的最小元定义，
-分开零边界，证明 `gcd(a,b)*lcm(a,b) = a*b`。
+先完成 B1 的有条件整除减法闭包与 `divides_antisym`。对 `DivRem(a,b,q,r)`，证明公因数等价：`c|a ∧ c|b ↔ c|b ∧ c|r`；正向从 `a=b*q+r` 得 `b*q≤a`，用乘法/减法闭包推出 `c|r`，反向用乘法与加法闭包重建 `c|a`。随后以强归纳不变量 `G(b) := ∀ᴺa. ∃ᴺd. Gcd(a,b,d)` 构造 gcd：零边界取 `d=a`，正除数分支用 B2 的余数分解并在较小余数上应用强归纳。唯一性由 `divides_antisym` 得到；该不变量需要强归纳，普通的单点归纳不直接覆盖余数 `r<b`。
 
-Bézout 是独立子阶段：Nat 中不能直接使用负系数，用差式见证
-（如 `d + a*x = b*y` 或反向式），或先建整数表示再给标准形式。
+lcm 定义为公共倍数中的最小者：`CM(a,b,m) := a|m ∧ b|m`，`LCM(a,b,l) := CM(a,b,l) ∧ ∀ᴺm. (CM(a,b,m) → l≤m)`。用 A7 `decidable_least` 构造，非空见证取 `a*b`；候选可判定性依赖 `divides_decidable`。正除数情形由 B2 的“整除 iff 余数为零”和 `eq_decidable` 得到，零除数情形由 B1 `zero_divides_iff` 与 `eq_decidable` 得到。零边界单独整理，唯一性由最小性和序反对称推出。
+
+`gcd(a,b)*lcm(a,b)=a*b` 不是 gcd 最大性与 lcm 最小性的直接推论；还需 exact quotient 与 Euclid/Bézout 因子引理（互素且两因子都整除某数时，其乘积整除该数），零输入另行处理。Bézout 是 B3 的独立先导子阶段：Nat 中用差式见证（如 `d+a*x=b*y` 或反向式），不能直接使用负系数；它也为 B4 的素数 Euclid 引理提供所需前提。
 
 ### B4 素数
 
@@ -137,8 +147,10 @@ A0–A8 → PA-Core 1.0
 
 A2,A3,A5,A6 + B0 → B1
 A3,A5,A6 + B0 → B2
-A7,B1,B2 → B3 → B4
-B2,B3,B4 + 有限编码 → B5 → PA-NumberTheory 1.0
+B1(divides_sub, divides_antisym) + B2 → gcd remainder equivalence → gcd existence/uniqueness
+B1(divides_decidable) + B2 + A7 → lcm minimum
+B3 + Bézout/Euclid factor lemma → B4 prime Euclid lemma
+B2,B3,B4 + finite encoding → B5 → PA-NumberTheory 1.0
 B5 → B6
 ```
 

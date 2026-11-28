@@ -307,10 +307,15 @@ NAME = RULE(...)
 check TERM
 ```
 
-`TERM` may contain `λx. body`; it is bracket-abstracted before interning.  The
-derived rules `unfold_pred(@thm, p, x)` and `fold_pred(@thm, p, x)` move between
-`p x` and its combinator normal form; they expand to primitive `ax_*` /
-`rewrite_at` / `rewrite` steps.
+`TERM` may contain `λx. body`; it is bracket-abstracted before interning. A `$name`
+reference inserts its already elaborated term and does not rebind its free
+parameters under a later lambda. The source helpers `exists_intro`,
+`assume_exists`, `unfold_exists`, `deduct_hyp`, and `ex_elim_infer` reuse exact
+predicate/hypothesis terms while expanding to ordinary primitive kernel calls;
+they add no conversion rule and do not relax eigenparameter checks. The derived
+rules `unfold_pred(@thm, p, x)` and `fold_pred(@thm, p, x)` move between `p x`
+and its combinator normal form; they expand to primitive `ax_*` / `rewrite_at` /
+`rewrite` steps.
 
 Deduction is written in the same flat style.  A step introduced by `assume`
 carries an explicit hypothesis set; `deduct` removes one hypothesis and wraps
@@ -327,7 +332,7 @@ source convenience: its trace contains a normal `mp` followed by `deduct`.  A sc
 only if its final derivation is closed (`Γ = ∅`); an open final step is a
 fail-stop error, just like a failed kernel rule.
 
-Term references use `$name`; theorem-step references use `@name`. Execution is sequential and fail-stop. A failed run reports the source line, step name, kernel error and number of completed steps. `check` also verifies that the asserted term is a well-sorted proposition.
+Term references use `$name`; theorem-step references use `@name`. Execution is sequential and fail-stop. A failed run reports the source line, step name, kernel error and number of completed steps. `check` also verifies that the asserted term is a well-sorted proposition. If RPN differs, it may compare structurally matching formulas by opening corresponding nested `∀`/`∃` predicates at the same fresh parameters; the two terms must have exactly the same free-parameter identity set, so a term alias cannot masquerade as a captured lambda variable.
 
 Proof traces must remain explicit and flat. Derived-rule macros may shorten source scripts only if they expand to primitive kernel steps and preserve the same checked theorem. The executor records the expanded primitive steps (`name#1`, `name#2`, …) in the trace and binds `@name` to the last one, so a macro-using proof has exactly the same checked trace as its hand-expanded twin.
 
@@ -664,6 +669,12 @@ rewrite_then_mp(@eq, @premise, @imp)  = rewrite(@eq, @premise); mp(@rewritten, @
 nat_ind(p, @base, @step)              = ax_nat_ind(p); mp(@base, @ind); mp(@step, @ind2)
 unfold_pred(@thm, p, x)               = normalize p x (ax_* + congr + rewrite_at); rewrite(@eq, @thm)
 fold_pred(@thm, p, x)                 = normalize p x; ax_eq_sym; mp; rewrite(@normal_eq, @thm)
+exists_intro(p, x, @p_x)             = fold_pred; ax_ex_intro; mp
+assume_exists(@∃p, x)                = assume(p x) using the exact predicate from @∃p
+unfold_exists(@p_x, @∃p, x)           = unfold_pred using the exact predicate from @∃p
+deduct_hyp(@proof, @hyp_step)        = deduct using proposition(@hyp_step)
+ex_elim_infer(x, q, @∃p, @body)      = ex_elim using the exact predicate from @∃p
+generalize_as(p, x, @p_x)          = fold_pred(@p_x, p, x); forall_intro(p, x)
 ```
 
 The executor records the expanded primitive steps in the trace.  Tests compare

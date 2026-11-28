@@ -1,0 +1,46 @@
+# Independent successor/disjointness client at the compound term a+b.
+import toggle = "../../library/nat/number_theory/parity/successor_toggle.zp"
+import odd_step = "../../library/nat/number_theory/parity/odd_to_even_succ.zp"
+import reverse_toggle = "../../library/nat/number_theory/parity/even_succ_iff_odd.zp"
+import disjoint = "../../library/nat/number_theory/parity/disjoint.zp"
+
+term even_sum = ((λk. ((k natp) ((a b +) (k k +) =) ∧)) ∃)
+term odd_sum = ((λk. ((k natp) ((a b +) ((k k +) succ) =) ∧)) ∃)
+term even_succ_sum = ((λk. ((k natp) (((a b +) succ) (k k +) =) ∧)) ∃)
+term odd_succ_sum = ((λk. ((k natp) (((a b +) succ) ((k k +) succ) =) ∧)) ∃)
+term sum = (a b +)
+term first = ($even_sum $odd_succ_sum ↔)
+term second = ($odd_sum $even_succ_sum →)
+term third = ($even_succ_sum $odd_sum ↔)
+term fourth = ($even_sum ($odd_sum False →) →)
+term pair1 = ($first $second ∧)
+term pair2 = ($third $fourth ∧)
+term result = ($pair1 $pair2 ∧)
+
+ha = assume((a natp))
+hb = assume((b natp))
+plus_nat_ax = ax_natp_plus(a, b)
+plus_nat_a = mp(@ha, @plus_nat_ax)
+sum_nat = mp(@hb, @plus_nat_a)
+
+toggle_at_sum = inst(@toggle, $sum)
+toggle_result = mp(@sum_nat, @toggle_at_sum)
+odd_step_at_sum = inst(@odd_step, $sum)
+odd_step_result = mp(@sum_nat, @odd_step_at_sum)
+reverse_at_sum = inst(@reverse_toggle, $sum)
+reverse_result = mp(@sum_nat, @reverse_at_sum)
+disjoint_at_sum = inst(@disjoint, $sum)
+disjoint_result = mp(@sum_nat, @disjoint_at_sum)
+
+pair1_ax = ax_and_intro($first, $second)
+pair1_left = mp(@toggle_result, @pair1_ax)
+pair1 = mp(@odd_step_result, @pair1_left)
+pair2_ax = ax_and_intro($third, $fourth)
+pair2_left = mp(@reverse_result, @pair2_ax)
+pair2 = mp(@disjoint_result, @pair2_left)
+result_ax = ax_and_intro($pair1, $pair2)
+result_left = mp(@pair1, @result_ax)
+result_all = mp(@pair2, @result_left)
+b_result = deduct_hyp(@result_all, @hb)
+closed = deduct_hyp(@b_result, @ha)
+check ((a natp) ((b natp) $result →) →)

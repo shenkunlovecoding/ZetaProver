@@ -575,6 +575,12 @@ content, so lemmas no longer need one file each:
 | `$NAME::term` | every `term` definition of the file |
 | `$NAME::param` | the private parameter atom described below |
 
+`$NAME::term` references the already elaborated term value; it is not macro
+substitution. In particular, free parameters in that value are not rebound by a
+later surface `λ`. If a helper depends on a lambda-bound parameter, apply it
+inside the lambda body or abstract that parameter in the helper definition.
+This keeps term references hygienic and makes their RPN identity explicit.
+
 Open imported steps keep their hypothesis set, so the caller can discharge them
 with `deduct`; the closure gate applies only to the file's last derivation.
 
@@ -696,10 +702,19 @@ shared `ensure_absent_from_term` / `ensure_absent_from_hyps` helpers.
 derivation of `p x → q`; the flat hypothesis sets make the eigenparameter
 condition checkable on the finished node.
 
-`examples/exists_zero.zp` exercises introduction.  `examples/exists_elim.zp`
-proves `(∃n. n = 0) → (∃n. 0 = n)` by assuming `∃p` and `p x`, normalizing
-`p x` with primitive equations, deriving `∃q`, discharging `p x`, and applying
-`ex_elim`.
+`examples/exists_zero.zp` exercises the explicit primitive introduction path.
+At source level, `exists_intro(p,x,@p_x)` expands to `fold_pred`, `ax_ex_intro`,
+and `mp`; a Nat witness predicate must include the `natp` conjunct.
+`assume_exists(@exists_p,x)` reads the exact predicate from the referenced
+existential theorem and emits `assume(p x)`. `unfold_exists(@p_x,@exists_p,x)`
+unfolds that same instance. `deduct_hyp(@proof,@hyp_step)` discharges the exact
+proposition recorded by an `assume` step. `ex_elim_infer(x,q,@exists_p,@body)`
+reads the same predicate and calls primitive `ex_elim`. These helpers avoid
+repeating a combinator term by hand; they do not identify different RPN
+predicates. The kernel still checks exact premises and enforces `x ∉ p`,
+`x ∉ q`, and `x ∉ Γ`. `examples/exists_elim.zp` remains the explicit primitive
+pattern for auditing the freshness boundary.
+
 
 ### 8.2 Equivalence introduction
 
@@ -833,7 +848,7 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
    `--gvn --gvn-report` lists the candidates.
 5. **Parallel checking** of the explicit dependency DAG.
 
-## 11. Point-free helpers (`inst`, `generalize`, `normalize`)
+## 11. Point-free helpers (`inst`, `generalize`, `generalize_as`, `normalize`)
 
 `forall_intro` requires its premise to be *syntactically* `p x`, and
 `instantiate_mp` requires the predicate term.  Both requirements are what keep
@@ -848,6 +863,10 @@ hand.  v0.12.0 moves that work into the untrusted elaborator:
   multi-predicate body needed.
 * `generalize(x, @thm)` infers `p = [x]thm` with bracket abstraction, proves
   `p x = thm`, folds the theorem to `p x`, and applies `forall_intro`.
+* `generalize_as(p, x, @p_x)` uses an explicit family when inference over a large
+  theorem is costly or the intended predicate should remain visible. It expands
+  to `fold_pred(@p_x, p, x)` and `forall_intro(p, x, @folded)`; the kernel still
+  checks the exact `p x` premise, parameter sort, and freshness.
 
 The subtlety is the equation `p x = thm`.  Taking the *full* normal form of
 `p x` is wrong when `p` is applied to a non-variable argument such as
@@ -862,8 +881,10 @@ inferred predicate exactly the kernel's induction-step formula
 `Φ(→, natp, Φ(→, p, B p succ))`.  The unit test
 `generalize_infers_the_induction_step_predicate` pins that shape down.
 
-`check` compares the asserted target with the final theorem syntactically.  To
-accept a readable `λ` predicate, the executor additionally compares `∀ p` and
-`∀ q` by normalizing `p a` and `q a` at a fresh parameter `a`.  This is an
-untrusted convenience: the kernel still holds the theorem it checked, and a
-disagreeing target is rejected.
+`check` compares the asserted target with the final theorem syntactically first. If
+RPN differs, the untrusted executor recursively compares structurally matching
+applications, opens corresponding `∀`/`∃` predicates at the same fresh parameter,
+and uses a local combinator normal-form comparison where a subtree shape differs.
+Both terms must have the same free-parameter identity set, so an already
+elaborated `$term` cannot be captured by a later check lambda. The kernel still
+holds only the theorem it checked; a disagreeing target is rejected.

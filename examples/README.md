@@ -2,10 +2,40 @@
 
 These scripts are checked proof sources, not trusted shortcuts. `import` replays
 all source steps in the caller's kernel and preserves `NAME::` / `import/` trace
-labels.  A file is a library module: `@lib` is its conclusion, `@lib::step`
+labels. A file is a library module: `@lib` is its conclusion, `@lib::step`
 every named step, `$lib::term` every term definition, and `$lib::param` a
-private parameter atom.  `(param := term)` instantiates a schema at import time,
+private parameter atom. `(param := term)` instantiates a schema at import time,
 and a repeated import within one run is reused with `import/cached/` labels.
+
+## Term references and existential witnesses
+
+A `$name` reference inserts the term that was already elaborated by its
+`term name = ...` definition. It is not textual substitution and does not
+rebind that term's free parameters under a later `λ`. Put applications that
+depend on a lambda-bound parameter inside the lambda body, or define the helper
+with that parameter explicitly abstracted.
+
+For repeated guarded witnesses, these source macros keep the exact existential
+predicate in one place while expanding to the same checked kernel calls:
+
+```text
+term nat_witness = λx. ((x natp) (x P) ∧)
+packed = exists_intro($nat_witness, witness, @pair_proof)
+h_witness = assume_exists(@packed, x)
+branch = ...                         # derive q from the exact hypothesis P(x)
+result = ex_elim_infer(x, q, @packed, @branch)
+```
+
+`exists_intro` expands to `fold_pred`, `ax_ex_intro`, and `mp`. For Nat witnesses,
+include the explicit `natp` guard in the predicate. `assume_exists` reads the
+exact predicate from an existential theorem and introduces `p x`; `unfold_exists`
+unfolds that same witness instance; `ex_elim_infer` uses that predicate with the
+primitive kernel rule. `deduct_hyp` discharges the exact proposition from an
+`assume` step. These helpers remove duplicate RPN spellings. They do not identify
+equivalent predicates or relax the kernel's eigenparameter freshness checks. For a
+large theorem, `generalize_as(p, x, @p_x)` uses the named family directly and
+expands to the same `fold_pred` plus primitive `forall_intro` path as the explicit
+version above; the kernel still validates `p x` and eigenparameter freshness.
 
 ## Addition associativity components
 

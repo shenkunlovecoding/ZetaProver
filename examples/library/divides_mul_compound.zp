@@ -1,0 +1,49 @@
+# Apply divisibility multiplication closure to compound divisor and factors.
+# The input witness is 1 for (x+y)|((x+y)*1); the imported theorem supplies
+# divisibility by the further factor succ(z).
+import closure = "../../library/nat/number_theory/divisibility/divides_mul.zp"
+
+term divisor = (x y +)
+term one = (0 succ)
+term base = ($divisor $one *)
+term factor = (z succ)
+term input_pred = λu. ((u natp) ($base ($divisor u *) =) ∧)
+term input = ($input_pred ∃)
+term result_pred = λu. ((u natp) (($base $factor *) ($divisor u *) =) ∧)
+term result = ($result_pred ∃)
+
+hx = assume((x natp))
+hy = assume((y natp))
+hz = assume((z natp))
+
+divisor_nat_ax = ax_natp_plus(x, y)
+divisor_nat_mid = mp(@hx, @divisor_nat_ax)
+divisor_nat = mp(@hy, @divisor_nat_mid)
+
+# Build (x+y)|((x+y)*1) with the explicit natural witness 1.
+zero_nat = ax_natp_0()
+succ_nat = ax_natp_succ()
+one_succ = inst(@succ_nat, 0)
+one_nat = mp(@zero_nat, @one_succ)
+input_pair_ax = ax_and_intro(($one natp), ($base ($divisor $one *) =))
+input_pair_nat = mp(@one_nat, @input_pair_ax)
+input_eq = ax_eq_refl($base)
+input_pair = mp(@input_eq, @input_pair_nat)
+input_fold = fold_pred(@input_pair, $input_pred, $one)
+input_exists_ax = ax_ex_intro($input_pred, $one)
+input_div = mp(@input_fold, @input_exists_ax)
+
+# Instantiate the imported theorem at the compound divisor, base, and factor.
+closure_divisor = inst(@closure, $divisor)
+closure_divisor_nat = mp(@divisor_nat, @closure_divisor)
+closure_base = inst(@closure_divisor_nat, $base)
+closure_input = mp(@input_div, @closure_base)
+closure_factor = inst(@closure_input, $factor)
+factor_nat_imp = inst(@succ_nat, z)
+factor_nat = mp(@hz, @factor_nat_imp)
+result_proved = mp(@factor_nat, @closure_factor)
+
+closed_z = deduct(@result_proved, (z natp))
+closed_y = deduct(@closed_z, (y natp))
+closed_x = deduct(@closed_y, (x natp))
+check ((x natp) ((y natp) ((z natp) ((λu. ((u natp) ((((x y +) (0 succ) *) (z succ) *) ((x y +) u *) =) ∧)) ∃) →) →) →)

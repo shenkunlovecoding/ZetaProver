@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Verify `library/catalog.json` against the checker.
+"""Verify a selected PA proof catalog against the checker.
 
-The Rust checker is the source of truth; this script only replays catalogued
-sources and compares what the checker reports with what the catalog claims:
-exact RPN, step count, recursive import digests, closedness and the exact
-primitive dependency footprint of the exported step.  Constructive entries must
-not reach `ax_lem`, and the catalog's checker fingerprint must match the
-checked-out toolchain.
+The Rust checker is the source of truth; this script replays catalogued sources
+and compares exact RPN, step count, recursive import digests, closedness and the
+primitive dependency footprint of each export.  Constructive entries must not
+reach `ax_lem`, and the catalog's checker fingerprint must match the checked-out
+toolchain.  Release metadata and source paths are checked against the selected
+catalog scope.
 """
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ import sys
 from pathlib import Path
 
 from pa_dag_footprint import footprint as dag_footprint, export_trace_step
+from pa_catalog_scope import HEADER_FIELDS, ROOT, scope_for_catalog_path, scope_for_header
 
-ROOT = Path(__file__).resolve().parents[1]
 IMPORT_RE = re.compile(r'^\s*import\s+\w+\s*=\s*"([^"]+)"', re.MULTILINE)
 
 
@@ -76,17 +76,34 @@ def replay(source: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("catalog", nargs="?", default="library/catalog.json")
+    parser.add_argument("catalog", nargs="?", default="library/catalog.json",
+                        help="catalog path (default: library/catalog.json)")
     args = parser.parse_args()
-    catalog = json.loads((ROOT / args.catalog).read_text())
+    requested_path = Path(args.catalog)
+    catalog_path = (requested_path if requested_path.is_absolute()
+                    else ROOT / requested_path).resolve()
+    try:
+        catalog = json.loads(catalog_path.read_text())
+    except (OSError, json.JSONDecodeError) as err:
+        print(f"cannot read catalog {catalog_path}: {err}", file=sys.stderr)
+        return 2
+
+    scope = (scope_for_catalog_path(catalog_path)
+             or scope_for_header(catalog))
+    if scope is None:
+        print("FAIL: catalog release/status/scope do not identify a supported source root")
+        return 2
+    failures = 0
+    for field in HEADER_FIELDS:
+        if catalog.get(field) != scope.release[field]:
+            print(f"FAIL: catalog {field} is {catalog.get(field)!r}; "
+                  f"expected {scope.release[field]!r} for {scope.name}")
+            failures += 1
+
     entries = catalog.get("entries", [])
     if not entries:
         print("catalog has no entries", file=sys.stderr)
         return 2
-    failures = 0
-    if catalog.get("status") != "released":
-        print("FAIL: catalog status is not `released`")
-        failures += 1
     if catalog.get("toolchain") != checker_fingerprint():
         print("FAIL: checker/toolchain fingerprint mismatch")
         failures += 1
@@ -109,7 +126,12 @@ def main() -> int:
         by_source.setdefault(source, []).append(entry)
 
     for source, group in by_source.items():
-        path = ROOT / source
+        path = (ROOT / source).resolve()
+        if not scope.includes_source(path):
+            root = scope.source_root.relative_to(ROOT).as_posix()
+            print(f"FAIL {source}: source is outside {scope.name} root {root}")
+            failures += len(group)
+            continue
         report = replay(path) if path.is_file() else {"ok": False, "error": "missing source"}
         for entry in group:
             ident = entry["id"]

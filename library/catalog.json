@@ -5,7 +5,7 @@
   "scope": "A0-A8",
   "description": "Kernel-checked statements of the PA-Core library.  Every entry is a closed theorem replayed by the checker, pinned to the source digests and to the exact primitive dependency footprint of its export.",
   "toolchain": {
-    "rules_sha256": "b9aa165debb40e025a0e4f122355ec9d1417ab30a05b48febd169ed45cf109a6",
+    "rules_sha256": "2cf476c3559ca52453f1c3ae68417a5c542f704e67ebb1bc7f968b5c2529abe2",
     "checker_source_sha256": {
       "Cargo.lock": "d1ab3340919feccf91bda61f33897eb1d4b62cef618f7c62f49f369822add965",
       "Cargo.toml": "c380b614fc13bb15f12bc0493ac77d90901ab86fb224932ae9a6164227f9f7cc",
@@ -21,10 +21,10 @@
       "crates/zeta-syntax/Cargo.toml": "90068c2bf500733c15620e4ccc9dd73377c347fbbdf83e6242ff3655437c6c34",
       "crates/zeta-syntax/src/bracket.rs": "480d839ce61a95fd21b4cdb3f80b1a22829b2b8da3ba70fc2ebda8d8672d36a0",
       "crates/zeta-syntax/src/display.rs": "fbf59004e70a853ed09146fb12933e3dab2417e1a148a283e81db80d0b15c8cf",
-      "crates/zeta-syntax/src/lib.rs": "fa2cfacc1fe75a7a03bc6785177721f0a20b283f3c2987fe93703b6aa69f84c8",
-      "crates/zeta-syntax/src/macros.rs": "59e98c9765ecebab8d24f7b075d673a51f9bee87a00c97ab3957860e6866e167",
-      "crates/zeta-syntax/src/rules.rs": "b9a086dd094a5f893df40b96b56f36888dbd6f95461f8f0bf2c4017d63e0ab9e",
-      "crates/zeta-syntax/src/script.rs": "5b323ab7d53392200666c891db40cfcf406d5b84902d4fe17846b2b5f138347a",
+      "crates/zeta-syntax/src/lib.rs": "5614a771727871f62ac9ec550d353aff3b5f824f2df85adf8057b6bbe0e1ef2f",
+      "crates/zeta-syntax/src/macros.rs": "194e93fcd20ab1924a31f369279bd28394683ad70ff9d8ffe48e4b903c566657",
+      "crates/zeta-syntax/src/rules.rs": "81d6ff9247f5cc69c3f4da842ea00f1c0b3ce7741bcbc74b57cd76f6aed83b07",
+      "crates/zeta-syntax/src/script.rs": "1691bd5a16453626ce7832719030676c66b389d479950a1e225b2538f571bee9",
       "crates/zeta-syntax/src/term_text.rs": "b105b94eaf385531a6e846f708617ffa42332f5509765ed9f32442434af86b9f"
     }
   },

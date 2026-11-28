@@ -1,0 +1,60 @@
+# Instantiate divisibility transitivity with compound factors and terms.
+import trans = "../../library/nat/number_theory/divisibility/divides_trans.zp"
+
+term one = (0 succ)
+term a = (x y +)
+term b = ($a $one *)
+term c = ($b (z succ) *)
+term divides = λa. λb. ((λk. ((k natp) (b (a k *) =) ∧)) ∃)
+term ab_pred = λk. ((k natp) ($b ($a k *) =) ∧)
+term bc_pred = λl. ((l natp) ($c ($b l *) =) ∧)
+term ac_pred = λm. ((m natp) ($c ($a m *) =) ∧)
+term ab = ($ab_pred ∃)
+term bc = ($bc_pred ∃)
+term ac = ($ac_pred ∃)
+
+hx = assume((x natp))
+hy = assume((y natp))
+hz = assume((z natp))
+
+# The first compound factor a=x+y is natural.
+a_nat_ax = ax_natp_plus(x, y)
+a_nat_mid = mp(@hx, @a_nat_ax)
+a_nat = mp(@hy, @a_nat_mid)
+
+# b=a*1, so one is a divisibility witness for a|b.
+zero_nat = ax_natp_0()
+succ_nat = ax_natp_succ()
+one_succ = inst(@succ_nat, 0)
+one_nat = mp(@zero_nat, @one_succ)
+ab_pair_ax = ax_and_intro(($one natp), ($b ($a $one *) =))
+ab_pair_nat = mp(@one_nat, @ab_pair_ax)
+ab_eq = ax_eq_refl($b)
+ab_pair = mp(@ab_eq, @ab_pair_nat)
+ab_fold = fold_pred(@ab_pair, $ab_pred, $one)
+ab_ex_ax = ax_ex_intro($ab_pred, $one)
+p_ab = mp(@ab_fold, @ab_ex_ax)
+
+# c=b*(z+1), so z+1 is a divisibility witness for b|c.
+succ_z_ax = inst(@succ_nat, z)
+succ_z_nat = mp(@hz, @succ_z_ax)
+bc_pair_ax = ax_and_intro(((z succ) natp), ($c ($b (z succ) *) =))
+bc_pair_nat = mp(@succ_z_nat, @bc_pair_ax)
+bc_eq = ax_eq_refl($c)
+bc_pair = mp(@bc_eq, @bc_pair_nat)
+bc_fold = fold_pred(@bc_pair, $bc_pred, (z succ))
+bc_ex_ax = ax_ex_intro($bc_pred, (z succ))
+p_bc = mp(@bc_fold, @bc_ex_ax)
+
+# Apply the imported transitivity theorem to the compound terms.
+trans_a = inst(@trans, $a)
+trans_a_nat = mp(@a_nat, @trans_a)
+trans_b = inst(@trans_a_nat, $b)
+trans_ab = mp(@p_ab, @trans_b)
+trans_c = inst(@trans_ab, $c)
+p_ac = mp(@p_bc, @trans_c)
+
+closed_z = deduct(@p_ac, (z natp))
+closed_y = deduct(@closed_z, (y natp))
+closed_x = deduct(@closed_y, (x natp))
+check ((x natp) ((y natp) ((z natp) ((λm. ((m natp) ((((x y +) (0 succ) *) (z succ) *) ((x y +) m *) =) ∧)) ∃) →) →) →)

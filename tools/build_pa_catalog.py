@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Regenerate `library/catalog.json` by replaying the PA-Core library.
+"""Regenerate a proof catalog by replaying its selected library scope.
 
-The catalog is derived, not hand-maintained: every `proposition`, `expected_rpn`,
-step count, digest and axiom footprint comes from an actual checker run.  The
-only curated input is the release header.  Published exports are the module
-conclusion plus every step another proof file imports as `@alias::step`, so the
-catalog lists exactly the de facto public interface of `library/`.
+The default scope is PA-Core (`library/catalog.json` and `docs/pa-library.md`).
+Use `--scope pa-number-theory` for the independently scoped NumberTheory
+catalog.  The catalog is derived: every proposition, RPN, step count, digest
+and axiom footprint comes from an actual checker run.  The release header is
+curated.  Published exports are module conclusions plus steps named by clients
+that import a source in the selected scope.
 
 Ids are stable across regeneration: an id recorded by an earlier catalog for the
 same `(source, step)` pair is reused, and a new theorem falls back to its dotted
@@ -22,25 +23,10 @@ import sys
 from pathlib import Path
 
 from pa_dag_footprint import footprint as dag_footprint, export_trace_step
-
-ROOT = Path(__file__).resolve().parents[1]
-LIBRARY = ROOT / "library"
-CATALOG = LIBRARY / "catalog.json"
+from pa_catalog_scope import CatalogScope, LIBRARY, ROOT, SCOPES
 
 IMPORT_RE = re.compile(r'^\s*import\s+(\w+)\s*=\s*"([^"]+)"', re.MULTILINE)
 STEP_REF_RE = re.compile(r'@(\w+)::(\w[\w#]*)')
-
-RELEASE = {
-    "schema": "zeta-pa-catalog-1",
-    "release": "PA-Core 1.0",
-    "status": "released",
-    "scope": "A0-A8",
-    "description": (
-        "Kernel-checked statements of the PA-Core library.  Every entry is a "
-        "closed theorem replayed by the checker, pinned to the source digests "
-        "and to the exact primitive dependency footprint of its export."
-    ),
-}
 
 
 def sha256(path: Path) -> str:
@@ -75,14 +61,23 @@ def replay(source: Path) -> dict:
     return json.loads(result.stdout)
 
 
-def published_exports() -> dict[str, set[str]]:
-    """Extra exported steps named by other proof files, keyed by source path."""
+def proof_files() -> list[Path]:
+    return sorted([*LIBRARY.rglob("*.zp"), *(ROOT / "examples").rglob("*.zp")])
+
+
+def source_files(scope: CatalogScope) -> list[Path]:
+    return sorted(path for path in scope.source_root.rglob("*.zp")
+                  if scope.includes_source(path))
+
+
+def published_exports(scope: CatalogScope) -> dict[str, set[str]]:
+    """Extra exported steps named by clients, keyed by in-scope source path."""
     wanted: dict[str, set[str]] = {}
-    for file in [*LIBRARY.rglob("*.zp"), *(ROOT / "examples").rglob("*.zp")]:
+    for file in proof_files():
         aliases = imports_of(file)
         for alias, step in STEP_REF_RE.findall(file.read_text()):
             target = aliases.get(alias)
-            if target is None or not target.is_relative_to(LIBRARY):
+            if target is None or not scope.includes_source(target):
                 continue
             if step.startswith("__beta_"):
                 # Import-time normalization evidence, not a step of the module.
@@ -126,15 +121,17 @@ def entry(source: Path, step: str, ident: str, report: dict) -> dict:
     }
 
 
-def write_index(entries: list[dict], path: Path) -> None:
+def write_index(entries: list[dict], path: Path, scope: CatalogScope) -> None:
     """Human-readable theorem index, grouped by library directory."""
     groups: dict[str, list[dict]] = {}
     for entry in entries:
         groups.setdefault(str(Path(entry["source"]).parent), []).append(entry)
+    catalog_label = scope.catalog_path.relative_to(ROOT).as_posix()
+    catalog_target = "../" + catalog_label
     lines = [
-        "# PA-Core 1.0 theorem index",
+        f"# {scope.index_title}",
         "",
-        "Generated from [`library/catalog.json`](../library/catalog.json) by",
+        f"Generated from [`{catalog_label}`]({catalog_target}) by",
         "`tools/build_pa_catalog.py`; do not edit by hand.  Each row is a closed",
         "theorem the kernel replayed, stated in readable display form.  `steps`",
         "is the length of the primitive replay of its source module; `*` marks a",
@@ -142,6 +139,10 @@ def write_index(entries: list[dict], path: Path) -> None:
         "",
         f"({len(entries)} exports over {len(groups)} library directories.)",
     ]
+    if scope.release["status"] != "released":
+        note = (f"{scope.release['release']} is in progress; this index currently "
+                f"lists the checked subset of {scope.release['scope']}.")
+        lines[7:8] = ["", note, ""]
     for name in sorted(groups):
         lines += ["", f"## {name}", "", "| theorem id | statement | steps |",
                   "|---|---|---|"]
@@ -175,16 +176,22 @@ def toolchain() -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scope", choices=SCOPES, default="pa-core",
+                        help="catalog scope to build (default: pa-core)")
     parser.add_argument("--check", action="store_true",
-                        help="verify the current catalog without rewriting it")
+                        help="verify the selected catalog without rewriting it")
     args = parser.parse_args()
+    scope = SCOPES[args.scope]
     if args.check:
-        return subprocess.run([sys.executable, str(ROOT / "tools/verify_pa_catalog.py")],
-                              cwd=ROOT).returncode
+        return subprocess.run(
+            [sys.executable, str(ROOT / "tools/verify_pa_catalog.py"),
+             scope.catalog_path.relative_to(ROOT).as_posix()],
+            cwd=ROOT,
+        ).returncode
 
-    extra_exports = published_exports()
+    extra_exports = published_exports(scope)
     entries: list[dict] = []
-    files = sorted(LIBRARY.rglob("*.zp"))
+    files = source_files(scope)
     for source in files:
         report = replay(source)
         dag = report.get("proof_dag") or {}
@@ -204,10 +211,11 @@ def main() -> int:
     ids = [e["id"] for e in entries]
     if len(ids) != len(set(ids)):
         raise SystemExit(f"duplicate ids: {sorted({i for i in ids if ids.count(i) > 1})}")
-    catalog = {**RELEASE, "toolchain": toolchain(), "entries": entries}
-    CATALOG.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
-    write_index(entries, ROOT / "docs/pa-library.md")
-    print(f"wrote {len(entries)} entries from {len(files)} sources")
+    catalog = {**scope.release, "toolchain": toolchain(), "entries": entries}
+    scope.catalog_path.parent.mkdir(parents=True, exist_ok=True)
+    scope.catalog_path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
+    write_index(entries, scope.index_path, scope)
+    print(f"wrote {len(entries)} entries from {len(files)} sources ({scope.name})")
     return 0
 
 

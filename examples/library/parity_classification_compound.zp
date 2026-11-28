@@ -1,0 +1,12 @@
+# Independent client: classify the composite natural term a+b.
+import parity = "../../library/nat/number_theory/parity/classification.zp"
+ha = assume((a natp))
+hb = assume((b natp))
+plus_nat_ax = ax_natp_plus(a, b)
+plus_nat_a = mp(@ha, @plus_nat_ax)
+plus_nat = mp(@hb, @plus_nat_a)
+parity_at_sum = inst(@parity, (a b +))
+result = mp(@plus_nat, @parity_at_sum)
+b_result = deduct(@result, (b natp))
+closed = deduct(@b_result, (a natp))
+check ((a natp) ((b natp) (((λk. ((k natp) ((a b +) (k k +) =) ∧)) ∃) ((λk. ((k natp) ((a b +) ((k k +) succ) =) ∧)) ∃) ∨) →) →)

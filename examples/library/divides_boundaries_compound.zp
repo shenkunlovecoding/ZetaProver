@@ -1,0 +1,26 @@
+# Apply all divisibility boundary exports to the compound dividend a+b.
+import boundaries = "../../library/nat/number_theory/divisibility/divides_boundaries.zp"
+
+term sum = (a b +)
+term divides_zero_expanded = ((λk. ((k natp) (0 ($sum k *) =) ∧)) ∃)
+term zero_divides_expanded = ((λk. ((k natp) ($sum (0 k *) =) ∧)) ∃)
+term one_divides_expanded = ((λk. ((k natp) ($sum ((0 succ) k *) =) ∧)) ∃)
+term zero_iff = ($zero_divides_expanded ($sum 0 =) ↔)
+term boundary_pair = ($divides_zero_expanded $zero_iff ∧)
+term all_boundaries = ($boundary_pair $one_divides_expanded ∧)
+
+h_sum_nat = assume(($sum natp))
+divides_zero = inst(@boundaries::divides_zero, $sum)
+zero_iff_imp = inst(@boundaries::zero_divides_iff, $sum)
+zero_iff_result = mp(@h_sum_nat, @zero_iff_imp)
+one_divides_imp = inst(@boundaries::one_divides, $sum)
+one_divides_result = mp(@h_sum_nat, @one_divides_imp)
+boundary_pair_ax = ax_and_intro($divides_zero_expanded, $zero_iff)
+boundary_pair_1 = mp(@divides_zero, @boundary_pair_ax)
+boundary_pair_result = mp(@zero_iff_result, @boundary_pair_1)
+all_boundaries_ax = ax_and_intro($boundary_pair, $one_divides_expanded)
+all_boundaries_1 = mp(@boundary_pair_result, @all_boundaries_ax)
+all_boundaries_result = mp(@one_divides_result, @all_boundaries_1)
+closed = deduct(@all_boundaries_result, ($sum natp))
+
+check (($sum natp) $all_boundaries →)

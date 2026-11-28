@@ -102,6 +102,29 @@ pub enum Call {
         exists: String,
         body: String,
     },
+    /// `exists_intro(p, x, @p_x)`
+    ExistsIntro {
+        pred: TermExpr,
+        witness: TermExpr,
+        proof: String,
+    },
+    /// `assume_exists(@exists_p, x)`
+    AssumeExists { exists: String, param: TermExpr },
+    /// `unfold_exists(@p_x, @exists_p, x)`
+    UnfoldExists {
+        target: String,
+        exists: String,
+        param: TermExpr,
+    },
+    /// `deduct_hyp(@proof, @hypothesis)`
+    DeductHyp { thm: String, hypothesis: String },
+    /// `ex_elim_infer(x, q, @exists_p, @p_x_imp_q)`
+    ExElimInfer {
+        param: TermExpr,
+        conclusion: TermExpr,
+        exists: String,
+        body: String,
+    },
     /// `assume(P)`
     Assume { prop: TermExpr },
     /// `deduct(@d, H)`
@@ -169,6 +192,12 @@ pub enum Call {
     },
     /// `generalize(x, @thm)`
     Generalize { param: TermExpr, thm: String },
+    /// `generalize_as(p, x, @thm)`
+    GeneralizeAs {
+        pred: TermExpr,
+        param: TermExpr,
+        thm: String,
+    },
     /// `inst(@forall_p, x)`
     Inst { univ: String, x: TermExpr },
     /// `normalize(@thm)`
@@ -190,6 +219,11 @@ impl Call {
             Call::RewriteAt { .. } => "rewrite_at",
             Call::ForallIntro { .. } => "forall_intro",
             Call::ExElim { .. } => "ex_elim",
+            Call::ExistsIntro { .. } => "exists_intro",
+            Call::AssumeExists { .. } => "assume_exists",
+            Call::UnfoldExists { .. } => "unfold_exists",
+            Call::DeductHyp { .. } => "deduct_hyp",
+            Call::ExElimInfer { .. } => "ex_elim_infer",
             Call::Assume { .. } => "assume",
             Call::Deduct { .. } => "deduct",
             Call::InstantiateMp { .. } => "instantiate_mp",
@@ -205,6 +239,7 @@ impl Call {
             Call::UnfoldPred { .. } => "unfold_pred",
             Call::FoldPred { .. } => "fold_pred",
             Call::Generalize { .. } => "generalize",
+            Call::GeneralizeAs { .. } => "generalize_as",
             Call::Inst { .. } => "inst",
             Call::Normalize { .. } => "normalize",
             Call::NormalizeTermEq { .. } => "normalize_term_eq",
@@ -767,6 +802,37 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 body: step_reference(args[4], line)?,
             })
         }
+        "assume_exists" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::AssumeExists {
+                exists: step_reference(args[0], line)?,
+                param: parse_term_at(args[1], line, "eigenparameter of `assume_exists`")?,
+            })
+        }
+        "unfold_exists" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::UnfoldExists {
+                target: step_reference(args[0], line)?,
+                exists: step_reference(args[1], line)?,
+                param: parse_term_at(args[2], line, "witness of `unfold_exists`")?,
+            })
+        }
+        "deduct_hyp" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::DeductHyp {
+                thm: step_reference(args[0], line)?,
+                hypothesis: step_reference(args[1], line)?,
+            })
+        }
+        "ex_elim_infer" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::ExElimInfer {
+                param: parse_term_at(args[0], line, "eigenparameter of `ex_elim_infer`")?,
+                conclusion: parse_term_at(args[1], line, "conclusion of `ex_elim_infer`")?,
+                exists: step_reference(args[2], line)?,
+                body: step_reference(args[3], line)?,
+            })
+        }
         "assume" => {
             require_arity(rule, args, arity, line)?;
             Ok(Call::Assume {
@@ -874,11 +940,27 @@ fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError
                 arg: parse_term_at(args[2], line, "argument of `fold_pred`")?,
             })
         }
+        "exists_intro" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::ExistsIntro {
+                pred: parse_term_at(args[0], line, "predicate of `exists_intro`")?,
+                witness: parse_term_at(args[1], line, "witness of `exists_intro`")?,
+                proof: step_reference(args[2], line)?,
+            })
+        }
         "generalize" => {
             require_arity(rule, args, arity, line)?;
             Ok(Call::Generalize {
                 param: parse_term_at(args[0], line, "parameter of `generalize`")?,
                 thm: step_reference(args[1], line)?,
+            })
+        }
+        "generalize_as" => {
+            require_arity(rule, args, arity, line)?;
+            Ok(Call::GeneralizeAs {
+                pred: parse_term_at(args[0], line, "predicate of `generalize_as`")?,
+                param: parse_term_at(args[1], line, "parameter of `generalize_as`")?,
+                thm: step_reference(args[2], line)?,
             })
         }
         "inst" => {
@@ -1285,15 +1367,22 @@ fn primitive_proof_dag(
                 | Call::Normalize { .. }
                 | Call::FoldPred { .. }
                 | Call::UnfoldPred { .. }
+                | Call::UnfoldExists { .. }
                 | Call::Inst { .. }
                 | Call::Generalize { .. }
+                | Call::GeneralizeAs { .. }
+                | Call::ExistsIntro { .. }
         ) {
             let external = match &source.call {
                 Call::Normalize { target }
                 | Call::FoldPred { target, .. }
-                | Call::UnfoldPred { target, .. } => Some(*names.get(target)?),
+                | Call::UnfoldPred { target, .. }
+                | Call::UnfoldExists { target, .. } => Some(*names.get(target)?),
                 Call::Inst { univ, .. } => Some(*names.get(univ)?),
-                Call::Generalize { thm, .. } => Some(*names.get(thm)?),
+                Call::Generalize { thm, .. } | Call::GeneralizeAs { thm, .. } => {
+                    Some(*names.get(thm)?)
+                }
+                Call::ExistsIntro { proof, .. } => Some(*names.get(proof)?),
                 _ => None,
             };
             let parents = local_parents.as_ref()?;
@@ -1370,6 +1459,16 @@ fn primitive_proof_dag(
                 let base = nodes.len();
                 Some(vec![("ax_false_elim", vec![]), ("mp", vec![input, base])])
             }
+            Call::AssumeExists { .. } => Some(vec![("assume", vec![])]),
+            Call::DeductHyp { thm, .. } => {
+                let input = *names.get(thm)?;
+                Some(vec![("deduct", vec![input])])
+            }
+            Call::ExElimInfer { exists, body, .. } => {
+                let e = *names.get(exists)?;
+                let b = *names.get(body)?;
+                Some(vec![("ex_elim", vec![e, b])])
+            }
             Call::Deduct2 { thm, .. } => {
                 let input = *names.get(thm)?;
                 let base = nodes.len();
@@ -1409,10 +1508,15 @@ fn primitive_proof_dag(
             _ => None,
         };
         if let Some(parts) = macro_parts {
+            let part_count = parts.len();
             for (index, (rule, parents)) in parts.into_iter().enumerate() {
                 let checked = steps.get(offset)?;
-                if checked.name != format!("{}#{}", source.name, index + 1) || checked.rule != rule
-                {
+                let expected = if part_count == 1 {
+                    source.name.clone()
+                } else {
+                    format!("{}#{}", source.name, index + 1)
+                };
+                if checked.name != expected || checked.rule != rule {
                     return None;
                 }
                 nodes.push(ProofDagNode {
@@ -1438,7 +1542,11 @@ fn primitive_proof_dag(
             Call::Congr { eq, .. } | Call::CongrFun { eq, .. } => vec![eq],
             Call::Rewrite { eq, target } | Call::RewriteAt { eq, target, .. } => vec![eq, target],
             Call::ForallIntro { thm, .. } | Call::Deduct { thm, .. } => vec![thm],
-            Call::ExElim { exists, body, .. } => vec![exists, body],
+            Call::ExElimInfer { exists, body, .. } | Call::ExElim { exists, body, .. } => {
+                vec![exists, body]
+            }
+            Call::AssumeExists { exists, .. } => vec![exists],
+            Call::ExistsIntro { proof, .. } => vec![proof],
             _ => return None,
         };
         let parents = refs
@@ -1829,6 +1937,36 @@ fn run_script_inner(
                 dynamic_parents.push(Some(parents));
                 Ok(expansion_steps(expansion))
             })()
+        } else if let Call::ExistsIntro {
+            pred,
+            witness,
+            proof,
+        } = &step.call
+        {
+            (|| {
+                let proof = lookup_thm(&thm_env, proof)?;
+                let pred = intern_term(kernel, &term_env, scope, pred)?;
+                let witness = intern_term(kernel, &term_env, scope, witness)?;
+                let (expansion, parents) =
+                    macros::exists_intro_traced(kernel, pred, witness, proof)?;
+                dynamic_parents.push(Some(parents));
+                Ok(expansion_steps(expansion))
+            })()
+        } else if let Call::UnfoldExists {
+            target,
+            exists,
+            param,
+        } = &step.call
+        {
+            (|| {
+                let target = lookup_thm(&thm_env, target)?;
+                let exists = lookup_thm(&thm_env, exists)?;
+                let param = intern_term(kernel, &term_env, scope, param)?;
+                let (expansion, parents) =
+                    macros::unfold_exists_traced(kernel, target, exists, param)?;
+                dynamic_parents.push(Some(parents));
+                Ok(expansion_steps(expansion))
+            })()
         } else if let Call::FoldPred { target, pred, arg }
         | Call::UnfoldPred { target, pred, arg } = &step.call
         {
@@ -1849,6 +1987,16 @@ fn run_script_inner(
                 let input = lookup_thm(&thm_env, univ)?;
                 let x = intern_term(kernel, &term_env, scope, x)?;
                 let (expansion, parents) = macros::inst_traced(kernel, input, x)?;
+                dynamic_parents.push(Some(parents));
+                Ok(expansion_steps(expansion))
+            })()
+        } else if let Call::GeneralizeAs { pred, param, thm } = &step.call {
+            (|| {
+                let input = lookup_thm(&thm_env, thm)?;
+                let pred = intern_term(kernel, &term_env, scope, pred)?;
+                let param = intern_term(kernel, &term_env, scope, param)?;
+                let (expansion, parents) =
+                    macros::generalize_as_traced(kernel, pred, param, input)?;
                 dynamic_parents.push(Some(parents));
                 Ok(expansion_steps(expansion))
             })()
@@ -1954,16 +2102,23 @@ fn run_script_inner(
             completed: executed.len(),
         })?;
         if expected != conclusion.prop()
-            && !equivalent_universals(kernel, expected, conclusion.prop())
+            && !equivalent_check_targets(kernel, expected, conclusion.prop())
         {
+            let expected_pretty = display::pretty(kernel, expected);
+            let proved_pretty = display::pretty(kernel, conclusion.prop());
+            let message = if expected_pretty == proved_pretty {
+                format!(
+                    "check failed\n  expected: {expected_pretty}\n  proved:   {proved_pretty}\n  expected rpn: {}\n  proved rpn:   {}",
+                    kernel.rpn(expected),
+                    kernel.rpn(conclusion.prop()),
+                )
+            } else {
+                format!("check failed\n  expected: {expected_pretty}\n  proved:   {proved_pretty}")
+            };
             return Err(ExecError {
                 line: check.line,
                 step: None,
-                message: format!(
-                    "check failed\n  expected: {}\n  proved:   {}",
-                    display::pretty(kernel, expected),
-                    display::pretty(kernel, conclusion.prop())
-                ),
+                message,
                 completed: executed.len(),
             });
         }
@@ -1981,38 +2136,111 @@ fn run_script_inner(
     })
 }
 
-/// Whether two universal propositions `∀ p` and `∀ q` agree on a fresh
-/// parameter.
-///
-/// The kernel compares propositions syntactically, so a `check` target written
-/// with a readable `λ` predicate would not match the folded point-free
-/// predicate that `generalize` produces.  Both sides are normalized at a fresh
-/// parameter before comparing; this is an untrusted convenience for the check
-/// directive, not a new proof rule.
-fn equivalent_universals(kernel: &mut Kernel, expected: TermId, proved: TermId) -> bool {
-    let Some(expected_pred) = universal_predicate(kernel, expected) else {
+/// Compare check targets after opening corresponding quantifiers at the same
+/// fresh parameter. Structurally matching applications are compared recursively;
+/// a local combinator normal-form comparison is used only when a subtree shape
+/// differs. Free-parameter identity must match before any conversion fallback.
+fn equivalent_check_targets(kernel: &mut Kernel, expected: TermId, proved: TermId) -> bool {
+    if free_parameter_atoms(kernel, expected) != free_parameter_atoms(kernel, proved) {
         return false;
-    };
-    let Some(proved_pred) = universal_predicate(kernel, proved) else {
-        return false;
-    };
-    let probe = kernel.atom("__check_probe");
-    let Ok(expected_normal) = macros::normal_form(kernel, expected_pred, probe) else {
-        return false;
-    };
-    let Ok(proved_normal) = macros::normal_form(kernel, proved_pred, probe) else {
-        return false;
-    };
-    expected_normal == proved_normal
+    }
+    let mut pending = vec![(expected, proved)];
+    let mut normal_forms = HashMap::new();
+    while let Some((left, right)) = pending.pop() {
+        if left == right {
+            continue;
+        }
+        let left_app = kernel
+            .as_app(left)
+            .map(|(head, args)| (head, args.to_vec()));
+        let right_app = kernel
+            .as_app(right)
+            .map(|(head, args)| (head, args.to_vec()));
+        match (left_app, right_app) {
+            (Some((left_head, left_args)), Some((right_head, right_args)))
+                if left_head == right_head && left_args.len() == right_args.len() =>
+            {
+                if left_args.len() == 1 && matches!(kernel.atom_name(left_head), "∀" | "∃") {
+                    let probe = kernel.fresh_atom("__check_probe");
+                    let Ok(left_body) = macros::normal_form(kernel, left_args[0], probe) else {
+                        return false;
+                    };
+                    let Ok(right_body) = macros::normal_form(kernel, right_args[0], probe) else {
+                        return false;
+                    };
+                    pending.push((left_body, right_body));
+                } else {
+                    pending.extend(left_args.into_iter().zip(right_args));
+                }
+            }
+            _ => {
+                let left_normal = if let Some(normal) = normal_forms.get(&left) {
+                    *normal
+                } else {
+                    let normal = normal_form_term(kernel, left);
+                    normal_forms.insert(left, normal);
+                    normal
+                };
+                let right_normal = if let Some(normal) = normal_forms.get(&right) {
+                    *normal
+                } else {
+                    let normal = normal_form_term(kernel, right);
+                    normal_forms.insert(right, normal);
+                    normal
+                };
+                match (left_normal, right_normal) {
+                    (Some(left), Some(right)) if left == right => {}
+                    _ => return false,
+                }
+            }
+        }
+    }
+    true
 }
 
-fn universal_predicate(kernel: &Kernel, prop: TermId) -> Option<TermId> {
-    let (head, args) = kernel.as_app(prop)?;
-    if kernel.atom_name(head) == "∀" && args.len() == 1 {
-        Some(args[0])
+/// Normalize one flat application spine at a time. `macros::normal_form` also
+/// contracts redexes nested in its function and argument terms.
+fn normal_form_term(kernel: &mut Kernel, term: TermId) -> Option<TermId> {
+    let (head, args) = kernel.as_app(term)?;
+    let args = args.to_vec();
+    let (last, prefix) = args.split_last()?;
+    let head = kernel.atom_term(head);
+    let function = if prefix.is_empty() {
+        head
     } else {
-        None
+        kernel.app(head, prefix)
+    };
+    macros::normal_form(kernel, function, *last).ok()
+}
+
+fn free_parameter_atoms(kernel: &mut Kernel, term: TermId) -> HashSet<TermId> {
+    let c = kernel.consts();
+    let constants = [
+        c.falsity, c.zero, c.succ, c.plus, c.mul, c.eq, c.imp, c.forall, c.exists, c.le, c.lt,
+        c.sub, c.or, c.and, c.natp, c.comb_i, c.comb_k, c.comb_b, c.comb_c, c.comb_s, c.comb_phi,
+    ]
+    .into_iter()
+    .collect::<HashSet<_>>();
+    let mut parameters = HashSet::new();
+    let mut pending = vec![term];
+    while let Some(current) = pending.pop() {
+        if let Some(atom) = kernel.as_atom(current) {
+            let atom_term = kernel.atom_term(atom);
+            if !constants.contains(&atom_term) {
+                parameters.insert(atom_term);
+            }
+            continue;
+        }
+        if let Some((head, args)) = kernel.as_app(current) {
+            let args = args.to_vec();
+            let head = kernel.atom_term(head);
+            if !constants.contains(&head) {
+                parameters.insert(head);
+            }
+            pending.extend(args);
+        }
     }
+    parameters
 }
 
 fn run_step(
@@ -2089,6 +2317,58 @@ fn run_step(
                 .map_err(|err| format!("ex_elim: {err}"))?;
             Ok(vec![("ex_elim".to_owned(), result)])
         }
+        Call::AssumeExists { exists, param } => {
+            let exists = lookup_thm(thm_env, exists)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
+            let expansion = macros::assume_exists(kernel, exists, param)
+                .map_err(|err| format!("assume_exists: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::ExElimInfer {
+            param,
+            conclusion,
+            exists,
+            body,
+        } => {
+            let param = intern_term(kernel, term_env, scope, param)?;
+            let conclusion = intern_term(kernel, term_env, scope, conclusion)?;
+            let exists = lookup_thm(thm_env, exists)?;
+            let body = lookup_thm(thm_env, body)?;
+            let expansion = macros::ex_elim_infer(kernel, param, conclusion, exists, body)
+                .map_err(|err| format!("ex_elim_infer: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::ExistsIntro {
+            pred,
+            witness,
+            proof,
+        } => {
+            let pred = intern_term(kernel, term_env, scope, pred)?;
+            let witness = intern_term(kernel, term_env, scope, witness)?;
+            let proof = lookup_thm(thm_env, proof)?;
+            let expansion = macros::exists_intro(kernel, pred, witness, proof)
+                .map_err(|err| format!("exists_intro: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::UnfoldExists {
+            target,
+            exists,
+            param,
+        } => {
+            let target = lookup_thm(thm_env, target)?;
+            let exists = lookup_thm(thm_env, exists)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
+            let expansion = macros::unfold_exists(kernel, target, exists, param)
+                .map_err(|err| format!("unfold_exists: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::DeductHyp { thm, hypothesis } => {
+            let proof = lookup_thm(thm_env, thm)?;
+            let hypothesis = lookup_thm(thm_env, hypothesis)?;
+            let expansion = macros::deduct_hyp(kernel, proof, hypothesis)
+                .map_err(|err| format!("deduct_hyp: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
         Call::Assume { prop } => {
             let prop = intern_term(kernel, term_env, scope, prop)?;
             let thm = kernel
@@ -2140,6 +2420,14 @@ fn run_step(
             let arg = intern_term(kernel, term_env, scope, arg)?;
             let expansion = macros::fold_pred(kernel, target, pred, arg)
                 .map_err(|err| format!("fold_pred: {err}"))?;
+            Ok(expansion_steps(expansion))
+        }
+        Call::GeneralizeAs { pred, param, thm } => {
+            let input = lookup_thm(thm_env, thm)?;
+            let pred = intern_term(kernel, term_env, scope, pred)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
+            let expansion = macros::generalize_as(kernel, pred, param, input)
+                .map_err(|err| format!("generalize_as: {err}"))?;
             Ok(expansion_steps(expansion))
         }
         Call::Generalize { param, thm } => {

@@ -1,0 +1,22 @@
+# Independent client: use even+even closure on compound operands.
+import add_even_even = "../../library/nat/number_theory/parity/add_even_even.zp"
+
+term even_a = ((λk. ((k natp) (a (k k +) =) ∧)) ∃)
+term even_b = ((λk. ((k natp) (b (k k +) =) ∧)) ∃)
+term even_sum = ((λk. ((k natp) ((a b +) (k k +) =) ∧)) ∃)
+
+ha = assume((a natp))
+hb = assume((b natp))
+h_even_a = assume($even_a)
+h_even_b = assume($even_b)
+add_at_a = inst(@add_even_even, a)
+add_at_a_nat = mp(@ha, @add_at_a)
+add_at_b = inst(@add_at_a_nat, b)
+add_at_b_nat = mp(@hb, @add_at_b)
+a_result = mp(@h_even_a, @add_at_b_nat)
+result = mp(@h_even_b, @a_result)
+result_h_even_b = deduct_hyp(@result, @h_even_b)
+result_h_even_a = deduct_hyp(@result_h_even_b, @h_even_a)
+result_nat_b = deduct_hyp(@result_h_even_a, @hb)
+closed = deduct_hyp(@result_nat_b, @ha)
+check ((a natp) ((b natp) ($even_a ($even_b $even_sum →) →) →) →)

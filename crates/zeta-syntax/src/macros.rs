@@ -525,6 +525,122 @@ pub(crate) fn fold_pred_traced(
     Ok((expansion, parents))
 }
 
+/// `exists_intro(p, x, @p_x)` expands to the checked fold of `p x`,
+/// `ax_ex_intro(p, x)` and `mp`.  For a Nat witness, `p` should include its
+/// `natp` guard, e.g. `λx. natp(x) ∧ P(x)`.
+pub fn exists_intro(
+    kernel: &mut Kernel,
+    pred: TermId,
+    witness: TermId,
+    proof: &Thm,
+) -> Result<Expansion, String> {
+    Ok(exists_intro_traced(kernel, pred, witness, proof)?.0)
+}
+
+pub(crate) fn exists_intro_traced(
+    kernel: &mut Kernel,
+    pred: TermId,
+    witness: TermId,
+    proof: &Thm,
+) -> Result<(Expansion, ExpansionParents), String> {
+    let (mut expansion, mut parents) = fold_pred_traced(kernel, proof, pred, witness)?;
+    let folded_index = expansion.calls.len() - 1;
+    let folded = expansion.result();
+    let intro = kernel
+        .ax_ex_intro(pred, witness)
+        .map_err(|err| format!("ax_ex_intro: {err}"))?;
+    let intro_index = expansion.calls.len();
+    parents.push(vec![]);
+    expansion.push("ax_ex_intro", intro);
+    let result = kernel
+        .mp(&folded, &intro)
+        .map_err(|err| format!("mp: {err}"))?;
+    parents.push(vec![Some(folded_index), Some(intro_index)]);
+    expansion.push("mp", result);
+    Ok((expansion, parents))
+}
+
+fn existential_predicate(kernel: &Kernel, exists: &Thm) -> Result<TermId, String> {
+    let prop = exists.prop();
+    if let Some((head, args)) = kernel.as_app(prop) {
+        if kernel.atom_name(head) == "∃" && args.len() == 1 {
+            return Ok(args[0]);
+        }
+    }
+    Err(format!(
+        "expected an existential theorem `∃p`, got {}",
+        display::pretty(kernel, prop)
+    ))
+}
+
+/// `assume_exists(@exists_p, x)` assumes the exact predicate instance carried
+/// by `exists_p`, avoiding a second handwritten spelling of that term.
+pub fn assume_exists(
+    kernel: &mut Kernel,
+    exists: &Thm,
+    param: TermId,
+) -> Result<Expansion, String> {
+    let pred = existential_predicate(kernel, exists)?;
+    let instance = kernel.app(pred, &[param]);
+    let assumption = kernel
+        .assume(instance)
+        .map_err(|err| format!("assume: {err}"))?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("assume", assumption);
+    Ok(expansion)
+}
+
+/// `unfold_exists(@p_x, @exists_p, x)` unfolds the exact predicate instance
+/// carried by `exists_p`, so callers do not need to recreate its RPN shape.
+pub fn unfold_exists(
+    kernel: &mut Kernel,
+    target: &Thm,
+    exists: &Thm,
+    param: TermId,
+) -> Result<Expansion, String> {
+    let pred = existential_predicate(kernel, exists)?;
+    unfold_pred(kernel, target, pred, param)
+}
+
+pub(crate) fn unfold_exists_traced(
+    kernel: &mut Kernel,
+    target: &Thm,
+    exists: &Thm,
+    param: TermId,
+) -> Result<(Expansion, ExpansionParents), String> {
+    let pred = existential_predicate(kernel, exists)?;
+    unfold_pred_traced(kernel, target, pred, param)
+}
+
+/// `deduct_hyp(@proof, @hypothesis)` discharges the exact proposition carried
+/// by a theorem produced with `assume`, without a second RPN spelling.
+pub fn deduct_hyp(kernel: &mut Kernel, proof: &Thm, hypothesis: &Thm) -> Result<Expansion, String> {
+    let result = kernel
+        .deduct(proof, hypothesis.prop())
+        .map_err(|err| format!("deduct: {err}"))?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("deduct", result);
+    Ok(expansion)
+}
+
+/// `ex_elim_infer(x, q, @exists_p, @p_x_imp_q)` reads the exact predicate from
+/// `exists_p` and delegates all freshness checks to the primitive kernel rule.
+pub fn ex_elim_infer(
+    kernel: &mut Kernel,
+    param: TermId,
+    conclusion: TermId,
+    exists: &Thm,
+    body: &Thm,
+) -> Result<Expansion, String> {
+    let pred = existential_predicate(kernel, exists)?;
+    let result = kernel
+        .ex_elim(pred, param, conclusion, exists, body)
+        .map_err(|err| format!("ex_elim: {err}"))?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("ex_elim", result);
+    Ok(expansion)
+}
+
 /// Returns the predicate of a universal theorem `⊢ ∀p`.
 fn forall_predicate(kernel: &Kernel, prop: TermId) -> Result<TermId, String> {
     if let Some((head, args)) = kernel.as_app(prop) {
@@ -714,6 +830,35 @@ pub(crate) fn generalize_traced(
         .forall_intro(pred, param, &folded)
         .map_err(|err| format!("forall_intro: {err}"))?;
     parents.push(vec![Some(folded_node)]);
+    expansion.push("forall_intro", result);
+    Ok((expansion, parents))
+}
+
+/// `generalize_as(p, x, @p_x)` closes an explicit predicate without asking the
+/// reducer to infer it from a large theorem. It expands to `fold_pred` followed
+/// by the primitive `forall_intro`; all kernel freshness/sort checks remain.
+pub fn generalize_as(
+    kernel: &mut Kernel,
+    pred: TermId,
+    param: TermId,
+    thm: &Thm,
+) -> Result<Expansion, String> {
+    Ok(generalize_as_traced(kernel, pred, param, thm)?.0)
+}
+
+pub(crate) fn generalize_as_traced(
+    kernel: &mut Kernel,
+    pred: TermId,
+    param: TermId,
+    thm: &Thm,
+) -> Result<(Expansion, ExpansionParents), String> {
+    let (mut expansion, mut parents) = fold_pred_traced(kernel, thm, pred, param)?;
+    let folded_index = expansion.calls.len() - 1;
+    let folded = expansion.result();
+    let result = kernel
+        .forall_intro(pred, param, &folded)
+        .map_err(|err| format!("forall_intro: {err}"))?;
+    parents.push(vec![Some(folded_index)]);
     expansion.push("forall_intro", result);
     Ok((expansion, parents))
 }
