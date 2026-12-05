@@ -15,12 +15,24 @@
 
 mod bracket;
 pub mod display;
+mod execution;
+mod import_bindings;
+mod import_exports;
+mod import_replay;
 pub mod macros;
+mod proof_dag;
+mod replay_state;
 pub mod rules;
 pub mod script;
+mod script_ast;
+mod script_call;
+mod script_executor;
+mod script_parser;
+mod target_check;
 pub mod term_text;
 
 pub use display::pretty;
+pub use execution::{ExecutedStep, Execution, ProofDag, ProofDagNode};
 pub use macros::{
     assume_exists, deduct_hyp, ex_elim_infer, exists_intro, fold_pred, generalize_as,
     instantiate_mp, nat_ind, rewrite_then_mp, unfold_exists, unfold_i, unfold_phi, unfold_pred,
@@ -31,7 +43,7 @@ pub use rules::{
     rule_kind, AxiomInfo, InferenceInfo, MacroInfo, RuleKind, AXIOMS, INFERENCE_RULES, MACROS,
 };
 pub use script::{
-    execute, execute_with_base, parse_script, Call, Check, ExecError, ExecutedStep, Execution,
-    ImportBinding, ImportDef, ParseError, Script, Session, Step, TermDef,
+    execute, execute_with_base, parse_script, Call, Check, ExecError, ImportBinding, ImportDef,
+    ParseError, Script, Session, Step, TermDef,
 };
 pub use term_text::{intern, intern_scoped, parse_term, AtomScope, TermExpr, TermParseError};
