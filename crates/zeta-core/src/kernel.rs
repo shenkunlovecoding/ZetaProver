@@ -74,8 +74,10 @@
 //!   `(p ∨ q) → (p → r) → (q → r) → r`
 //! * weakening / Hilbert A1: `p → (q → p)`
 //! * set theory (ZF/ZFC only): extensionality `ax_ext(a,b)`,
-//!   empty set existence `ax_empty()`, and pairing `ax_pair(a,b)`, each
-//!   instantiated from a fixed I/K/B/C/S combinator template
+//!   empty set existence `ax_empty()`, pairing `ax_pair(a,b)`, union
+//!   `ax_union(a)`, power set `ax_power(a)`, infinity `ax_infinity()`, and
+//!   foundation `ax_foundation(a)`, each instantiated from a fixed
+//!   I/K/B/C/S combinator template
 //! * classical: excluded middle `p ∨ ¬p` — the only classical axiom; the script
 //!   executor only admits it in files that declare `classical`
 //!
@@ -973,6 +975,122 @@ impl Kernel {
         let b_c_prev = self.app2(c.comb_b, c.comb_c, b_b_imp_c_mem);
         let c_prev_false = self.app2(c.comb_c, b_c_prev, c.falsity);
         self.app2(c.comb_b, c.forall, c_prev_false)
+    }
+
+    /// The fixed `Succ` predicate
+    /// `λx. λs. ∀t. (t ∈ s = (t ∈ x ∨ t = x))`.
+    fn set_succ_template(&mut self) -> TermId {
+        let c = self.consts();
+        let t0 = self.app(c.comb_b, &[c.forall]);
+        let t1 = self.app(c.comb_b, &[c.eq]);
+        let t2 = self.app(c.comb_c, &[c.mem]);
+        let t3 = self.app(c.comb_b, &[t1, t2]);
+        let t4 = self.app(c.comb_b, &[c.comb_s, t3]);
+        let t5 = self.app(c.comb_c, &[t4]);
+        let t6 = self.app(c.comb_b, &[c.or]);
+        let t7 = self.app(c.comb_b, &[t6, t2]);
+        let t8 = self.app(c.comb_b, &[c.comb_s, t7]);
+        let t9 = self.app(c.comb_c, &[c.eq]);
+        let t10 = self.app(c.comb_s, &[t8, t9]);
+        let t11 = self.app(c.comb_b, &[t5, t10]);
+        self.app(c.comb_b, &[t0, t11])
+    }
+
+    /// The fixed `UnionPred` predicate
+    /// `λa. λu. ∀x. (x ∈ u = ∃y. (y ∈ a ∧ x ∈ y))`.
+    fn set_union_pred_template(&mut self) -> TermId {
+        let c = self.consts();
+        let t0 = self.app(c.comb_b, &[c.forall]);
+        let t1 = self.app(c.comb_b, &[c.eq]);
+        let t2 = self.app(c.comb_c, &[c.mem]);
+        let t3 = self.app(c.comb_b, &[t1, t2]);
+        let t4 = self.app(c.comb_b, &[c.comb_s, t3]);
+        let t5 = self.app(c.comb_c, &[t4]);
+        let t6 = self.app(c.comb_b, &[c.exists]);
+        let t7 = self.app(c.comb_b, &[c.and]);
+        let t8 = self.app(c.comb_b, &[t7, t2]);
+        let t9 = self.app(c.comb_b, &[c.comb_s, t8]);
+        let t10 = self.app(c.comb_b, &[c.comb_b, t9]);
+        let t11 = self.app(c.comb_c, &[t10, c.mem]);
+        let t12 = self.app(c.comb_b, &[t6, t11]);
+        let t13 = self.app(c.comb_b, &[t5, t12]);
+        self.app(c.comb_b, &[t0, t13])
+    }
+
+    /// The fixed `PowerPred` predicate
+    /// `λa. λp. ∀x. (x ∈ p = ∀t. (t ∈ x → t ∈ a))`.
+    fn set_power_pred_template(&mut self) -> TermId {
+        let c = self.consts();
+        let t0 = self.app(c.comb_b, &[c.forall]);
+        let t1 = self.app(c.comb_b, &[c.eq]);
+        let t2 = self.app(c.comb_c, &[c.mem]);
+        let t3 = self.app(c.comb_b, &[t1, t2]);
+        let t4 = self.app(c.comb_b, &[c.comb_s, t3]);
+        let t5 = self.app(c.comb_c, &[t4]);
+        let t6 = self.app(c.comb_b, &[c.imp]);
+        let t7 = self.app(c.comb_b, &[t6, t2]);
+        let t8 = self.app(c.comb_b, &[c.comb_s, t7]);
+        let t9 = self.app(c.comb_c, &[t8]);
+        let t10 = self.app(c.comb_b, &[t9, t2]);
+        let t11 = self.app(c.comb_b, &[t0, t10]);
+        let t12 = self.app(c.comb_b, &[t5, t11]);
+        self.app(c.comb_b, &[t0, t12])
+    }
+
+    /// The fixed `Ind` predicate
+    /// `λi. (∃e. (e ∈ i ∧ Empty(e)) ∧
+    ///       ∀x. (x ∈ i → ∃s. (s ∈ i ∧ Succ(x,s))))`,
+    /// where `Empty` and `Succ` are the closed templates above.
+    fn set_ind_template(&mut self) -> TermId {
+        let c = self.consts();
+        let empty = self.set_empty_template();
+        let succ = self.set_succ_template();
+        let t0 = self.app(c.comb_b, &[c.and, empty]);
+        let t1 = self.app(c.comb_s, &[t0]);
+        let t2 = self.app(c.comb_c, &[c.mem]);
+        let t3 = self.app(c.comb_b, &[t1, t2]);
+        let t4 = self.app(c.comb_b, &[c.exists, t3]);
+        let t5 = self.app(c.comb_b, &[c.and, t4]);
+        let t6 = self.app(c.comb_b, &[c.imp]);
+        let t7 = self.app(c.comb_b, &[t6, t2]);
+        let t8 = self.app(c.comb_b, &[c.comb_s, t7]);
+        let t9 = self.app(c.comb_b, &[c.exists]);
+        let t10 = self.app(c.comb_b, &[c.and]);
+        let t11 = self.app(c.comb_b, &[t10, t2]);
+        let t12 = self.app(c.comb_b, &[c.comb_s, t11]);
+        let t13 = self.app(c.comb_b, &[c.comb_b, t12]);
+        let t14 = self.app(c.comb_c, &[t13, succ]);
+        let t15 = self.app(c.comb_b, &[t9, t14]);
+        let t16 = self.app(c.comb_s, &[t8, t15]);
+        let t17 = self.app(c.comb_b, &[c.forall, t16]);
+        self.app(c.comb_s, &[t5, t17])
+    }
+
+    /// The fixed `NonEmpty` predicate `λa. ∃x. x ∈ a`.
+    fn set_nonempty_template(&mut self) -> TermId {
+        let c = self.consts();
+        let t0 = self.app(c.comb_c, &[c.mem]);
+        self.app(c.comb_b, &[c.exists, t0])
+    }
+
+    /// The fixed `Regular` predicate
+    /// `λa. ∃x. (x ∈ a ∧ ¬∃y. (y ∈ x ∧ y ∈ a))`.
+    fn set_regular_template(&mut self) -> TermId {
+        let c = self.consts();
+        let t0 = self.app(c.comb_b, &[c.and]);
+        let t1 = self.app(c.comb_c, &[c.mem]);
+        let t2 = self.app(c.comb_b, &[t0, t1]);
+        let t3 = self.app(c.comb_b, &[c.comb_s, t2]);
+        let t4 = self.app(c.comb_b, &[c.imp]);
+        let t5 = self.app(c.comb_b, &[c.exists]);
+        let t6 = self.app(c.comb_c, &[t3]);
+        let t7 = self.app(c.comb_b, &[t6, t1]);
+        let t8 = self.app(c.comb_b, &[t5, t7]);
+        let t9 = self.app(c.comb_b, &[t4, t8]);
+        let t10 = self.app(c.comb_b, &[c.comb_c, t9]);
+        let t11 = self.app(c.comb_c, &[t10, c.falsity]);
+        let t12 = self.app(c.comb_s, &[t3, t11]);
+        self.app(c.comb_b, &[c.exists, t12])
     }
 
     /// The fixed `Ext` predicate `λa. λb. ∀x. (x ∈ a = x ∈ b)`.
@@ -2458,6 +2576,80 @@ impl Kernel {
             let mut checker = ModeChecker::new(&mut kernel.arena, consts, external_sets, budget);
             checker.check_predicate_application(r, 2)
         })
+    }
+
+    /// Union, instantiated at a set `a`:
+    ///
+    /// ```text
+    /// ⊢ ∃u ∀x. (x ∈ u = ∃y. (y ∈ a ∧ x ∈ y))
+    /// ```
+    ///
+    /// The predicate is the fixed point-free template applied to the original
+    /// `a`; callers supply only the parameter.  Rejected in PA before any sort
+    /// inference, and rejected for non-`Set` arguments by the sort gate (with
+    /// all sort bindings rolled back on failure).
+    pub fn ax_union(&mut self, a: TermId) -> Result<Thm, Error> {
+        self.require_set_theory("ax_union")?;
+        let template = self.set_union_pred_template();
+        let pred = self.app(template, &[a]);
+        let prop = self.exists(pred);
+        self.make(prop)
+    }
+
+    /// Power set, instantiated at a set `a`:
+    ///
+    /// ```text
+    /// ⊢ ∃p ∀x. (x ∈ p = ∀t. (t ∈ x → t ∈ a))
+    /// ```
+    ///
+    /// The predicate is the fixed point-free template applied to the original
+    /// `a`.  Rejected in PA before any sort inference, and rejected for
+    /// non-`Set` arguments by the sort gate (with rollback on failure).
+    pub fn ax_power(&mut self, a: TermId) -> Result<Thm, Error> {
+        self.require_set_theory("ax_power")?;
+        let template = self.set_power_pred_template();
+        let pred = self.app(template, &[a]);
+        let prop = self.exists(pred);
+        self.make(prop)
+    }
+
+    /// Infinity:
+    ///
+    /// ```text
+    /// ⊢ ∃i Ind(i),
+    ///   Ind(i) := (∃e. (e ∈ i ∧ Empty(e))) ∧
+    ///             ∀x. (x ∈ i → ∃s. (s ∈ i ∧ Succ(x,s)))
+    /// ```
+    ///
+    /// The predicate is the closed fixed point-free template built from the
+    /// closed `Empty` and `Succ` templates.  Rejected in PA before any sort
+    /// inference; available in both ZF and ZFC.
+    pub fn ax_infinity(&mut self) -> Result<Thm, Error> {
+        self.require_set_theory("ax_infinity")?;
+        let pred = self.set_ind_template();
+        let prop = self.exists(pred);
+        self.make(prop)
+    }
+
+    /// Foundation (regularity), instantiated at a set `a`:
+    ///
+    /// ```text
+    /// ⊢ NonEmpty(a) → Regular(a),
+    ///   NonEmpty(a) := ∃x. x ∈ a,
+    ///   Regular(a)  := ∃x. (x ∈ a ∧ ¬∃y. (y ∈ x ∧ y ∈ a))
+    /// ```
+    ///
+    /// Both sides are fixed point-free templates applied to the original `a`.
+    /// Rejected in PA before any sort inference, and rejected for non-`Set`
+    /// arguments by the sort gate (with rollback on failure).
+    pub fn ax_foundation(&mut self, a: TermId) -> Result<Thm, Error> {
+        self.require_set_theory("ax_foundation")?;
+        let nonempty_template = self.set_nonempty_template();
+        let regular_template = self.set_regular_template();
+        let nonempty = self.app(nonempty_template, &[a]);
+        let regular = self.app(regular_template, &[a]);
+        let prop = self.imp(nonempty, regular);
+        self.make(prop)
     }
 
     // ------------------------------------------------------------------

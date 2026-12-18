@@ -1,0 +1,14 @@
+# ZFC Z3 client — imports the separation-based omega induction theorem
+# and instantiates it at schematic i, w.
+theory zf
+import omi = "../../library/set/omega_induction.zp"
+
+term Empty = λe. ((λz. ((z e ∈) False →)) ∀)
+term Succ = λx. λs. ((λt. ((t s ∈) ((t x ∈) (t x =) ∨) =)) ∀)
+term Ind = λi. (((λe. ((e $Empty) (e i ∈) ∧)) ∃) ((λx. ((x i ∈) ((λs. ((s i ∈) (x s $Succ) ∧)) ∃) →)) ∀) ∧)
+term AllInd = λx. ((λj. ((j $Ind) (x j ∈) →)) ∀)
+term Omega = λi. λw. ((λx. ((x w ∈) ((x i ∈) (x $AllInd) ∧) =)) ∀)
+
+u1 = inst(@omi::omega_induction, i)
+u2 = inst(@u1, w)
+check ((i $Ind) ((i w $Omega) ((λa. (((λe. ((e $Empty) (e a ∈) ∧)) ∃) (((λx. ((x w ∈) ((x a ∈) ((λs. ((s w ∈) ((x s $Succ) (s a ∈) ∧) ∧)) ∃) →) →)) ∀) ((λx. ((x w ∈) (x a ∈) →)) ∀) →) →)) ∀) →) →)

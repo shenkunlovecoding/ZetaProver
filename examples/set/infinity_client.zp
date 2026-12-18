@@ -1,0 +1,14 @@
+# ZFC Z3 client — imports the closed infinity library and instantiates
+# the successor uniqueness and inductive-set extraction theorems.
+theory zf
+import inf = "../../library/set/infinity.zp"
+
+term Empty = λe. ((λz. ((z e ∈) False →)) ∀)
+term Succ = λx. λs. ((λt. ((t s ∈) ((t x ∈) (t x =) ∨) =)) ∀)
+term Ind = λi. (((λe. ((e $Empty) (e i ∈) ∧)) ∃) ((λx. ((x i ∈) ((λs. ((s i ∈) (x s $Succ) ∧)) ∃) →)) ∀) ∧)
+
+u1 = inst(@inf::succ_unique, x)
+u2 = inst(@u1, s)
+u3 = inst(@u2, s1)
+su = inst(@inf::inductive_has_empty, i)
+check (((i $Ind) ((λe. ((e $Empty) (e i ∈) ∧)) ∃) →))

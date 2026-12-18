@@ -1,0 +1,6 @@
+# ZFC Z3 client — imports no-self-membership and instantiates it.
+theory zf
+import ns = "../../library/set/foundation.zp"
+
+i1 = inst(@ns, x)
+check (((x x ∈) False →))

@@ -416,6 +416,30 @@ pub const AXIOMS: &[AxiomInfo] = &[
         signature: "ax_repl(a, R)",
         summary: "(∀x∈a ∃!y R(x,y)) → ∃b ∀y (y∈b ↔ ∃x∈a R(x,y)) (replacement; R must be first-order definable)",
     },
+    AxiomInfo {
+        name: "ax_union",
+        arity: 1,
+        signature: "ax_union(a)",
+        summary: "∃u ∀x (x∈u ↔ ∃y∈a (x∈y)) (union)",
+    },
+    AxiomInfo {
+        name: "ax_power",
+        arity: 1,
+        signature: "ax_power(a)",
+        summary: "∃p ∀x (x∈p ↔ x⊆a) (power set)",
+    },
+    AxiomInfo {
+        name: "ax_infinity",
+        arity: 0,
+        signature: "ax_infinity()",
+        summary: "∃i Ind(i) (infinity: inductive set exists)",
+    },
+    AxiomInfo {
+        name: "ax_foundation",
+        arity: 1,
+        signature: "ax_foundation(a)",
+        summary: "(∃x (x∈a)) → ∃x∈a ¬∃y (y∈x ∧ y∈a) (foundation/regularity)",
+    },
 ];
 
 /// The primitive inference rules.
@@ -681,7 +705,7 @@ fn is_pa_only_rule(name: &str) -> bool {
         || matches!(name, "nat_ind" | "unfold_phi")
 }
 
-/// Future set-only axioms reserved for the theory table (Z1-Z3).
+/// Set-only axioms (Z1-Z3) restricted to ZF/ZFC.
 fn is_set_only_rule(name: &str) -> bool {
     matches!(
         name,

@@ -1,10 +1,11 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.20.0 (implemented ZFC Z0/Z1/Z2; PA-Core 1.0 released)**.
+**Status:** Rust prototype specification, **v0.21.0 (implemented ZFC Z0–Z3; ZF complete, ZFC choice pending; PA-Core 1.0 released)**.
 ZFC Z0 adds theory-scoped individual domains (`Nat` in PA, `Set` in ZF/ZFC) and
 membership `∈`; ZFC Z1 adds extensionality, empty set and pairing; ZFC Z2 adds
-separation and replacement with a trusted first-order mode checker and the
-first set-theory proofs.  It does not claim complete ZF/ZFC.
+separation and replacement with a trusted first-order mode checker; ZFC Z3 adds
+union, power set, infinity and foundation plus the omega/induction library.  ZF
+is complete at the axiom-list level; ZFC still lacks choice.
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -33,14 +34,15 @@ first set-theory proofs.  It does not claim complete ZF/ZFC.
 | ZFC Z0 theory switch | implemented: `Theory::{Pa,Zf,Zfc}`, `Ty::Set`, `∈`, `theory pa\|zf\|zfc`, Set-domain quantifiers, import permissions | `examples/set/*.zp`, `crates/zeta-core/tests/set_theory.rs` |
 | ZFC Z1 set axioms and library | implemented: `ax_ext`, `ax_empty`, `ax_pair`; empty/pair/singleton/subset theorems; importing clients | `library/set/`, `examples/set/`, `crates/zeta-core/tests/set_axioms.rs` |
 | ZFC Z2 separation/replacement mode checker | implemented: `ax_sep`, `ax_repl`; trusted whitelist/head-reduction checker; intersection, Russell and singleton-image proofs | `crates/zeta-core/src/mode.rs`, `crates/zeta-core/tests/separation_replacement.rs`, `library/set/` |
+| ZFC Z3 remaining ZF axioms | implemented: `ax_union`, `ax_power`, `ax_infinity`, `ax_foundation`; union/power/foundation/infinity/omega/induction proofs | `crates/zeta-core/tests/zf_axioms.rs`, `crates/zeta-syntax/tests/z3_axioms.rs`, `library/set/` |
 
-The v0.20.0 implementation covers the v0.16.0 core plus ZFC Z0 (theory
+The v0.21.0 implementation covers the v0.16.0 core plus ZFC Z0 (theory
 declarations, theory-scoped quantifier domains, membership `∈`, set-mode
 restriction of PA vocabulary/`Φ`, import theory permissions and cache keys, and
-set-script JSON `theory`/`used_axioms`), ZFC Z1 (fixed-template set axioms
-`ax_ext`, `ax_empty`, `ax_pair` and the first `library/set/` consequences) and
-ZFC Z2 (mode-checked `ax_sep`/`ax_repl` and the intersection/Russell/replacement
-proofs).  It covers the trusted core, the sort gate, universal
+set-script JSON `theory`/`used_axioms`), ZFC Z1 (fixed-template `ax_ext`,
+`ax_empty`, `ax_pair`), ZFC Z2 (mode-checked `ax_sep`/`ax_repl`) and ZFC Z3
+(fixed-template `ax_union`, `ax_power`, `ax_infinity`, `ax_foundation` with the
+omega/induction proof library).  It covers the trusted core, the sort gate, universal
 generalization and existential elimination, Hilbert deduction, all three M
 milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
 macros, primitive falsity and defined negation, Peano successor separation,
@@ -764,7 +766,13 @@ The current kernel does claim:
   fresh internal Set atoms, raw free-parameter pre-scan, explicit work stack/budgets
   (`ErrorKind::NotFirstOrder`, `ErrorKind::ModeBudgetExceeded`), and a single
   sort transaction; proofs of intersection existence, no universal set and
-  replacement singleton images.
+  replacement singleton images;
+- ZFC Z3: fixed-template `ax_union(a) : ∃u∀x (x∈u = ∃y (y∈a ∧ x∈y))`,
+  `ax_power(a) : ∃p∀x (x∈p = ∀t (t∈x → t∈a))`, `ax_infinity() : ∃i Ind(i)`
+  (Ind contains an empty set and is closed under `Succ(x,s) : ∀t (t∈s = (t∈x ∨ t=x))`),
+  and `ax_foundation(a) : (∃x (x∈a)) → ∃x (x∈a ∧ ¬∃y (y∈x ∧ y∈a))`;
+  proofs of binary union, power self-membership, foundation `x∉x`, omega
+  existence/inductivity/minimality/uniqueness and separation-based induction.
 
 It does not claim:
 
@@ -789,10 +797,10 @@ argument is in `docs/trust.md`.
 All three milestones are complete and PA-Core 1.0 is released on top of them.
 Non-goals for this phase:
 
-- full ZF/ZFC set axioms (Z0/Z1/Z2 implement the theory switch, `Set` domain,
-  `∈`, script/import policy/JSON fields and the axioms extensionality, empty set,
-  pairing, separation and replacement; union, power set, infinity, foundation
-  and choice are not implemented yet);
+- full ZF/ZFC set axioms (Z0–Z3 implement the theory switch, `Set` domain,
+  `∈`, script/import policy/JSON fields and all ZF axioms: extensionality, empty
+  set, pairing, separation, replacement, union, power set, infinity and
+  foundation; ZFC choice is not implemented yet);
 - number theory and higher-order logic;
 - Lean/Metamath import/export;
 - RL training, beam search or model serving;
@@ -809,8 +817,8 @@ malformed deductions are rejected, and the trusted kernel and flat proof format
 are intact. General S abstraction and deep structural display are implemented.
 PA-Core 1.0 supplies the checked arithmetic library.  ZFC Z0 supplies the
 theory-scoped `Set` domain and membership constant; ZFC Z1 supplies
-extensionality, empty set, pairing and the first set-theory library; ZFC Z2
-supplies mode-checked separation and replacement.  The next ZFC work is Z3
-(remaining ZF axioms such as union, power set, infinity and foundation),
-followed by the ZF/ZFC choice split; PA-NumberTheory 1.0, proof compression and
-parallel checking are tracked separately.
+extensionality, empty set and pairing; ZFC Z2 supplies mode-checked separation
+and replacement; ZFC Z3 completes the ZF axioms and the omega/induction library.
+The next ZFC work is Z4 (only-ZFC choice, tagged fibers/transversals and the ZF
+Cantor client), followed by Z5 set-library publication; PA-NumberTheory 1.0,
+proof compression and parallel checking are tracked separately.

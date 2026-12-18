@@ -1,0 +1,8 @@
+# ZFC Z3 client — imports power-set self-membership and instantiates it.
+theory zf
+import ps = "../../library/set/power.zp"
+
+term Power = λa. λp. ((λx. ((x p ∈) ((λt. ((t x ∈) (t a ∈) →)) ∀) =)) ∀)
+i1 = inst(@ps, a)
+i2 = inst(@i1, p)
+check (((a p $Power) (a p ∈) →))

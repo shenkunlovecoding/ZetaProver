@@ -1,0 +1,35 @@
+# ZFC Z3 — power set existence and self-membership of the power set.
+# Power(a,p) := ∀x (x ∈ p ↔ ∀t (t ∈ x → t ∈ a)).
+# power_exists is ax_power generalized over a.  power_self_mem shows that a
+# itself satisfies the defining subset predicate and hence a ∈ p whenever
+# Power(a,p), using reflexivity of the pointwise subset relation.
+theory zf
+
+term Power = λa. λp. ((λx. ((x p ∈) ((λt. ((t x ∈) (t a ∈) →)) ∀) =)) ∀)
+term Power_a = (a $Power)
+term Power_ap = (p $Power_a)
+term ReflP = λt. ((t a ∈) (t a ∈) →)
+term Refl = ($ReflP ∀)
+term SelfP = λp. ((a p $Power) (a p ∈) →)
+term SelfAll = λa. ((λp. ((a p $Power) (a p ∈) →)) ∀)
+
+power_ax = ax_power(a)
+power_norm = normalize(@power_ax)
+power_exists = generalize(a, @power_norm)
+
+h_pow = assume($Power_ap)
+h_pow_u = unfold_pred(@h_pow, $Power_a, p)
+spec_a = inst(@h_pow_u, a)
+
+h_t = assume((t a ∈))
+refl_imp = deduct(@h_t, (t a ∈))
+forall_refl = generalize_as($ReflP, t, @refl_imp)
+
+iff_r = ax_iff_right((a p ∈), $Refl)
+rhs_to_ap = mp(@spec_a, @iff_r)
+ap = mp(@forall_refl, @rhs_to_ap)
+body = deduct(@ap, $Power_ap)
+gp = generalize_as($SelfP, p, @body)
+power_self_mem = generalize_as($SelfAll, a, @gp)
+
+check ((λa. ((λp. ((a p $Power) (a p ∈) →)) ∀)) ∀)

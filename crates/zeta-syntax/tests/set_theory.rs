@@ -188,7 +188,15 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
     for info in AXIOMS {
         if matches!(
             info.name,
-            "ax_ext" | "ax_empty" | "ax_pair" | "ax_sep" | "ax_repl"
+            "ax_ext"
+                | "ax_empty"
+                | "ax_pair"
+                | "ax_sep"
+                | "ax_repl"
+                | "ax_union"
+                | "ax_power"
+                | "ax_infinity"
+                | "ax_foundation"
         ) {
             continue;
         }
@@ -202,9 +210,19 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
     for info in MACROS {
         assert!(rule_allowed_in(info.name, Theory::Pa), "{}", info.name);
     }
-    // Set axioms (Z1/Z2) are advertised and restricted to ZF/ZFC.  Reserved future
-    // entries still know which theory owns them.
-    for rule in ["ax_ext", "ax_empty", "ax_pair", "ax_sep", "ax_repl"] {
+    // Set axioms (Z1-Z3) are advertised and restricted to ZF/ZFC.  Reserved
+    // future entries still know which theory owns them.
+    for rule in [
+        "ax_ext",
+        "ax_empty",
+        "ax_pair",
+        "ax_sep",
+        "ax_repl",
+        "ax_union",
+        "ax_power",
+        "ax_infinity",
+        "ax_foundation",
+    ] {
         assert!(!rule_allowed_in(rule, Theory::Pa), "{rule}");
         assert!(rule_allowed_in(rule, Theory::Zf), "{rule}");
         assert!(rule_allowed_in(rule, Theory::Zfc), "{rule}");

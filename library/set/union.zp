@@ -1,0 +1,125 @@
+# ZFC Z3 — union existence and binary union existence.
+# Union(a,u) := ∀x (x ∈ u ↔ ∃y (y ∈ a ∧ x ∈ y)).
+# Binary(a,b,u) := ∀x (x ∈ u ↔ (x ∈ a ∨ x ∈ b)).
+# union_exists is ax_union generalized over a.  binary_union_exists pairs a and
+# b via ax_pair and applies ax_union to the pair; membership in the pair's
+# union is equivalent to membership in a or b.
+theory zf
+
+term Union = λa. λu. ((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) ∧)) ∃) =)) ∀)
+term Binary = λa. λb. λu. ((λx. ((x u ∈) ((x a ∈) (x b ∈) ∨) =)) ∀)
+term Pair = λa. λb. λp. ((λx. ((x p ∈) ((x a =) (x b =) ∨) =)) ∀)
+term Pair_ab = (a b $Pair)
+term PairBody = λy. ((y p ∈) (x y ∈) ∧)
+term PairUnion_px = ($PairBody ∃)
+term BinaryP = λa. λb. λu. λx. ((x u ∈) ((x a ∈) (x b ∈) ∨) =)
+term BinaryP_abu = (a b u $BinaryP)
+
+union_ax = ax_union(a)
+union_norm = normalize(@union_ax)
+union_exists = generalize(a, @union_norm)
+
+# Binary union proof.
+pair_ax = ax_pair(a, b)
+h_pair = assume((p $Pair_ab))
+h_pair_u = unfold_pred(@h_pair, $Pair_ab, p)
+
+h_un_ax = ax_union(p)
+h_un = assume((u (p $Union)))
+h_un_u = unfold_pred(@h_un, (p $Union), u)
+
+# Forward direction at fixed x.
+h_ex = assume($PairUnion_px)
+h_ex_body_raw = assume((y $PairBody))
+h_ex_body = unfold_pred(@h_ex_body_raw, $PairBody, y)
+and_l_yp = ax_and_left((y p ∈), (x y ∈))
+and_r_xy = ax_and_right((y p ∈), (x y ∈))
+h_yp = mp(@h_ex_body, @and_l_yp)
+h_xy = mp(@h_ex_body, @and_r_xy)
+h_pair_y = inst(@h_pair_u, y)
+pair_iff_l = ax_iff_left((y p ∈), ((y a =) (y b =) ∨))
+pair_to_or = mp(@h_pair_y, @pair_iff_l)
+h_yab = mp(@h_yp, @pair_to_or)
+
+# case y = a
+h_ya = assume((y a =))
+xa_from_xy = rewrite(@h_ya, @h_xy)
+or_l_ax = ax_or_intro_left((x a ∈), (x b ∈))
+xa_or = mp(@xa_from_xy, @or_l_ax)
+case_a = deduct(@xa_or, (y a =))
+
+# case y = b
+h_yb = assume((y b =))
+xb_from_xy = rewrite(@h_yb, @h_xy)
+or_r_ax = ax_or_intro_right((x a ∈), (x b ∈))
+xb_or = mp(@xb_from_xy, @or_r_ax)
+case_b = deduct(@xb_or, (y b =))
+
+or_elim_ax = ax_or_elim((y a =), (y b =), ((x a ∈) (x b ∈) ∨))
+oe1 = mp(@h_yab, @or_elim_ax)
+oe2 = mp(@case_a, @oe1)
+oe3 = mp(@case_b, @oe2)
+fwd_body = deduct(@oe3, (y $PairBody))
+fwd = ex_elim($PairBody, y, ((x a ∈) (x b ∈) ∨), @h_ex, @fwd_body)
+fwd_imp = deduct(@fwd, $PairUnion_px)
+
+# Backward direction at fixed x.
+h_or = assume(((x a ∈) (x b ∈) ∨))
+
+# case x ∈ a, witness y = a
+h_xa = assume((x a ∈))
+refl_a = ax_eq_refl(a)
+or_l_a = ax_or_intro_left((a a =), (a b =))
+rhs_a = mp(@refl_a, @or_l_a)
+h_pair_a = inst(@h_pair_u, a)
+pair_a_iff_r = ax_iff_right((a p ∈), ((a a =) (a b =) ∨))
+a_to_or = mp(@h_pair_a, @pair_a_iff_r)
+ap = mp(@rhs_a, @a_to_or)
+and_intro_a = ax_and_intro((a p ∈), (x a ∈))
+q_imp_and_a = mp(@ap, @and_intro_a)
+conj_a = mp(@h_xa, @q_imp_and_a)
+ex_a = exists_intro($PairBody, a, @conj_a)
+case_xa = deduct(@ex_a, (x a ∈))
+
+# case x ∈ b, witness y = b
+h_xb = assume((x b ∈))
+refl_b = ax_eq_refl(b)
+or_r_b = ax_or_intro_right((b a =), (b b =))
+rhs_b = mp(@refl_b, @or_r_b)
+h_pair_b = inst(@h_pair_u, b)
+pair_b_iff_r = ax_iff_right((b p ∈), ((b a =) (b b =) ∨))
+b_to_or = mp(@h_pair_b, @pair_b_iff_r)
+bp = mp(@rhs_b, @b_to_or)
+and_intro_b = ax_and_intro((b p ∈), (x b ∈))
+q_imp_and_b = mp(@bp, @and_intro_b)
+conj_b = mp(@h_xb, @q_imp_and_b)
+ex_b = exists_intro($PairBody, b, @conj_b)
+case_xb = deduct(@ex_b, (x b ∈))
+
+or_elim_b = ax_or_elim((x a ∈), (x b ∈), $PairUnion_px)
+ob1 = mp(@h_or, @or_elim_b)
+ob2 = mp(@case_xa, @ob1)
+bwd = mp(@case_xb, @ob2)
+bwd_imp = deduct(@bwd, ((x a ∈) (x b ∈) ∨))
+
+iff_x = iff_intro(@fwd_imp, @bwd_imp)
+
+# Combine with x ∈ u ↔ ∃y(y∈p ∧ x∈y).
+spec_u = inst(@h_un_u, x)
+tr_ax = ax_eq_trans((x u ∈), $PairUnion_px, ((x a ∈) (x b ∈) ∨))
+tr1 = mp(@spec_u, @tr_ax)
+eq_x = mp(@iff_x, @tr1)
+
+gen_x = generalize_as($BinaryP_abu, x, @eq_x)
+ex_u = exists_intro((a b $Binary), u, @gen_x)
+body_u = deduct(@ex_u, (u (p $Union)))
+un_res = ex_elim((p $Union), u, ((a b $Binary) ∃), @h_un_ax, @body_u)
+body_p = deduct(@un_res, (p $Pair_ab))
+pair_res = ex_elim($Pair_ab, p, ((a b $Binary) ∃), @pair_ax, @body_p)
+
+term BinaryEx_b = λb. ((a b $Binary) ∃)
+gb = generalize_as($BinaryEx_b, b, @pair_res)
+term BinaryEx_a = λa. ((λb. ((a b $Binary) ∃)) ∀)
+binary_union_exists = generalize_as($BinaryEx_a, a, @gb)
+
+check ((λa. ((λb. ((a b $Binary) ∃)) ∀)) ∀)

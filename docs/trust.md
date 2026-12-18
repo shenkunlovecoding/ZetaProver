@@ -284,6 +284,40 @@ terms and quantifier introduction/elimination); this changes no kernel rule.
 The fixed template's normalized predicate terms are intentionally enumerated in
 that proof module and are candidates for a future untrusted author helper.
 
+
+### Remaining ZF axioms (v0.21.0, ZFC Z3)
+
+Z3 adds the four remaining standard ZF axioms as fixed I/K/B/C/S-only templates
+(no `Φ`, no lambda/binder AST, no caller-supplied formula):
+
+```text
+ax_union(a)       ⊢ ∃u ∀x (x∈u ↔ ∃y (y∈a ∧ x∈y))
+ax_power(a)       ⊢ ∃p ∀x (x∈p ↔ ∀t (t∈x → t∈a))
+ax_infinity()     ⊢ ∃i Ind(i)
+ax_foundation(a)  ⊢ (∃x (x∈a)) → ∃x (x∈a ∧ ¬∃y (y∈x ∧ y∈a))
+```
+
+where `Ind(i)` is the conjunction of (`∃e (Empty(e) ∧ e∈i)` with `Empty` exactly
+the Z1 predicate `∀z (z∈e → False)`) and closure under successor:
+`∀x (x∈i → ∃s (s∈i ∧ Succ(x,s)))` with
+`Succ(x,s) := ∀t (t∈s ↔ (t∈x ∨ t=x))`.  Subset in the power-set axiom is the
+expanded pointwise formula `∀t (t∈x → t∈a)`; membership in the union is
+`∃y (y∈a ∧ x∈y)`.  All four constructors call `require_set_theory` before
+sort inference (PA rejects them), accept only the displayed Set parameters,
+and let the existing sort gate check Set arguments with rollback on failure;
+the original `a` is retained in the conclusion.
+
+These are the standard ZF union, power-set, infinity and foundation/regularity
+axioms.  Foundation is stated relationally only for nonempty sets and yields an
+`∈`-minimal element; applied to the singleton `{x}` it gives `x∉x`.  Infinity
+introduces only a relation-style inductive set (no PA `0`/`succ`/`nat_ind` and
+no choice/global functions).  The `library/set/` proofs construct the usual ω
+as the separation subset of an inductive set consisting of elements belonging
+to every inductive set, prove it inductive, minimal and unique, and use
+separation again to derive the induction principle for definable membership
+properties.  Z3 therefore completes the ZF axiom list; ZFC remains incomplete
+until Z4 adds `ax_choice`.
+
 ### Value numbering (v0.17.0)
 
 `Kernel::enable_gvn()` adds an opt-in derivation store keyed by value number.
@@ -794,10 +828,11 @@ reported.
 * **Quantifier domain is fixed by the theory.**  `∀` and `∃` have signature
   `(D → Prop) → Prop` with `D = Nat` in PA and `D = Set` in ZF/ZFC.  There is no
   quantification over `Prop`, over function spaces or over multiple sorts in one
-  kernel.  ZF/ZFC currently implement Z0, Z1 and Z2: domain switching,
-  membership, extensionality, empty set, pairing, and mode-checked separation
-  and replacement.  Union, power set, infinity, foundation and choice are not
-  yet implemented and full ZF/ZFC is not claimed.
+  kernel.  ZF currently implements Z0–Z3: domain switching, membership,
+  extensionality, empty set, pairing, mode-checked separation/replacement and
+  the union, power set, infinity and foundation axioms (ZF is complete at the
+  axiom-list level).  ZFC additionally needs the choice axiom (Z4); full ZFC is
+  not claimed yet.
 * **The order theory covers `Nat` only.**  `≤` is a linear order with
   totality, trichotomy, decidability and the `x ≤ y ↔ ∃k. x + k = y`
   characterization (`library/nat/order/`), all derived from the fixed order

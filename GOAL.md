@@ -148,6 +148,34 @@ predicates; no kernel eta rule or new macro was added.  Z2 stops before the
 remaining ZF axioms (union, power set, infinity, foundation) and the ZF/ZFC
 choice split.
 
+## ZFC Z3 worktree milestone
+
+v0.21.0 implements Z3 of the ZFC route: the remaining ZF axioms and omega.
+
+- **Kernel axioms.** `ax_union(a)`, `ax_power(a)`, `ax_infinity()`, and
+  `ax_foundation(a)` use fixed I/K/B/C/S-only templates and original parameters;
+  all call `require_set_theory` before sort inference and reject PA.  Infinity
+  states `∃i Ind(i)` with empty-set containment and successor closure
+  (`Succ(x,s) := ∀t (t∈s ↔ (t∈x ∨ t=x))`); foundation is the relational
+  nonempty-set regularity schema.  ZF's axiom list is complete; ZFC still lacks
+  choice.
+- **Proof library.** `union.zp` (479 steps) exports `binary_union_exists` and
+  intermediate `union_exists`; `power.zp` (154) exports `power_self_mem` and
+  `power_exists`; `foundation.zp` (315) exports `no_self_membership` and
+  `foundation_regular`; `infinity.zp` (358) exports `infinity_exists`,
+  `succ_unique`, `inductive_has_empty`, `inductive_closed`; `omega.zp` (3763)
+  exports `omega_exists`, `omega_minimal`, `omega_inductive`, `omega_unique`,
+  `omega_independent`; `omega_induction.zp` (5357) proves separation-based
+  induction for definable membership properties.  `examples/set/` adds clients
+  for union, power, foundation, infinity, omega, and omega induction.
+- **Verification.** `cargo test` passes (382 tests), clippy/fmt clean; PA-Core
+  145/145 and PA-NumberTheory 31/31 verify after v0.21.0 fingerprint
+  regeneration; `tools/replay_all.py` replays 374 scripts with 0 failures;
+  `tools/verify_session.py` reports 374 scripts × 4 modes with 0 mismatches.
+
+Z3 stops after completing the ZF axiom list and the omega construction; Z4 will
+add only-ZFC choice and the ZF/ZFC split.
+
 ## Checked classical opt-in milestone
 
 v0.15.0 adds an opt-in classical layer.  The kernel gains exactly one classical
@@ -280,12 +308,13 @@ distributivity landed later in [library/nat/add/](library/nat/add/) and
 
 ## Current Objective
 
-**Current version: v0.20.0.**  v0.18.0 added ZFC Z0 (theory-scoped domains,
+**Current version: v0.21.0.**  v0.18.0 added ZFC Z0 (theory-scoped domains,
 `∈`, script declarations/import permissions and set-script JSON metadata);
-v0.19.0 added ZFC Z1 (fixed-template `ax_ext`/`ax_empty`/`ax_pair` and the first
-`library/set/` theorems and clients); v0.20.0 adds ZFC Z2 (mode-checked
-`ax_sep`/`ax_repl`, intersection, Russell and replacement proofs/clients).  The
-PA library, PA syntax and PA RPN/step baseline are unchanged.
+v0.19.0 added ZFC Z1 (fixed-template `ax_ext`/`ax_empty`/`ax_pair`); v0.20.0
+added ZFC Z2 (mode-checked `ax_sep`/`ax_repl`); v0.21.0 adds ZFC Z3 (remaining
+fixed-template ZF axioms `ax_union`/`ax_power`/`ax_infinity`/`ax_foundation`,
+omega and induction proofs/clients).  The PA library, PA syntax and PA RPN/step
+baseline are unchanged.
 
 The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
@@ -768,3 +797,27 @@ v0.20.0 adds ZFC Z2 on top of Z0/Z1, with PA unchanged as the default theory.
 
 Z2 stops before the remaining ZF axioms (union, power set, infinity, foundation)
 and the ZF/ZFC choice split.
+## Status (v0.21.0)
+
+v0.21.0 adds ZFC Z3 on top of Z0–Z2, completing the ZF axiom list while keeping
+PA unchanged as the default theory.
+
+1. **Remaining ZF axioms.**  `ax_union(a)`, `ax_power(a)`, `ax_infinity()` and
+   `ax_foundation(a)` are fixed I/K/B/C/S templates, ZF/ZFC-only with PA
+   rejection before sort inference and sort-gate rollback on failure.  Union,
+   power-set subset, empty/successor inductive-set closure and foundation
+   regularity are expressed relationally without PA natural numbers or choice.
+2. **Proof library.**  `union.zp` (binary union via pairing then union),
+   `power.zp` (power set and self-membership), `foundation.zp` (regularity and
+   `∀x x∉x` from singletons), `infinity.zp` (inductive existence and successor
+   uniqueness), `omega.zp` (separation-derived omega: existence, inductivity,
+   minimality, uniqueness, independence), and `omega_induction.zp` (separation
+   again for definable membership induction), with `examples/set/` clients.
+3. **Verification.**  `cargo test` passes (382 tests), clippy/fmt clean;
+   PA-Core 145/145 and PA-NumberTheory 31/31 catalogs verify after v0.21.0
+   fingerprint regeneration; `tools/replay_all.py` replays 374 scripts with 0
+   failures; `tools/verify_session.py` reports 374 scripts × 4 modes with 0
+   mismatches.
+
+Z3 stops after completing the ZF axiom list; only ZFC choice and the ZF/ZFC
+split (Z4), then Z5 publication, remain.

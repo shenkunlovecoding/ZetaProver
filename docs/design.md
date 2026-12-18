@@ -25,6 +25,7 @@ Status (later milestones marked in the table):
 | theory-scoped domains (v0.18.0, ZFC Z0) | implemented (`Theory`, `Ty::Set`, `∈`, `theory pa\|zf\|zfc`) | `crates/zeta-core/src/{kernel,sort}.rs`, `crates/zeta-syntax/src/script_parser.rs` |
 | set-theory axioms and first library (v0.19.0, ZFC Z1) | implemented (`ax_ext`, `ax_empty`, `ax_pair`; `library/set/`) | `crates/zeta-core/src/kernel.rs`, `library/set/` |
 | separation/replacement mode checker (v0.20.0, ZFC Z2) | implemented (`ax_sep`, `ax_repl`; trusted first-order checker) | `crates/zeta-core/src/mode.rs`, `crates/zeta-core/src/kernel.rs`, `library/set/` |
+| remaining ZF axioms and omega (v0.21.0, ZFC Z3) | implemented (`ax_union`, `ax_power`, `ax_infinity`, `ax_foundation`; omega library) | `crates/zeta-core/src/kernel.rs`, `library/set/` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
@@ -1011,45 +1012,51 @@ first-order definable and never rewrites the conclusion.
 
 The trusted checker in `crates/zeta-core/src/mode.rs` is iterative (explicit
 `Vec` work stack) and budgeted (`MODE_NODE_BUDGET = 10_000`,
-`MODE_REDUCTION_BUDGET = 10_000`).  Before checking it performs a raw-atom
-pre-scan over the original terms: every non-built-in atom everywhere (including
-inside `K`-erased arguments) must resolve exactly to `Set`.  It then applies the
-predicate to a fresh internal Set atom (one for separation, two for replacement)
-and checks the resulting formula.  Root head reduction unfolds only saturated
-`I/K/B/C/S` redexes with extra arguments preserved; the whitelist admits `False`,
-membership, set equality, proposition equality when both sides are formulas,
-`→`/`∧`/`∨`, and `∀`/`∃` (whose predicates are applied to fresh Set atoms).  Set
-terms must reduce to a verified external set parameter or a current internal
-variable; all other heads, residual functions, opaque predicates/free
-propositions, mixed/undecided equalities and wrong arities are rejected with
-`ErrorKind::NotFirstOrder`.  Budget exhaustion returns
-`ErrorKind::ModeBudgetExceeded`.  Validation, mode check, and the final sort
-gate share one sort transaction; any failure rolls back all sort pins and
-produces no theorem.  Internal fresh atoms are minted directly from the arena
-so identity differs from every external atom regardless of display name.
+## 15. ZFC Z3: remaining ZF axioms and omega (v0.21.0)
 
-The first Z2 proof library modules:
+Four fixed-template axioms complete the ZF axiom list (all ZF/ZFC only; PA
+rejected before sort inference; no mode checker needed because no caller-supplied
+predicate/relation is involved):
 
 ```text
-intersection.zp         separation -> binary intersection          67 steps
-russell.zp              separation on x∉x -> no universal set     107 steps
-pair_exists_unique.zp   ∀x ∃!y Pair(x,x,y) from ax_pair + pair_unique  722 total
-                        (includes the 244-step pair_unique import)
-replacement_singleton.zp  ax_repl with Pair(x,x,y) -> singleton image  1290 total
-                        (includes the pair_exists_unique import chain)
+ax_union(a)       ⊢ ∃u ∀x (x∈u ↔ ∃y (y∈a ∧ x∈y))
+ax_power(a)       ⊢ ∃p ∀x (x∈p ↔ ∀t (t∈x → t∈a))
+ax_infinity()     ⊢ ∃i Ind(i)
+ax_foundation(a)  ⊢ (∃x (x∈a)) → ∃x (x∈a ∧ ¬∃y (y∈x ∧ y∈a))
 ```
 
-The hardest Z2 proof step was bridging the *generalized* premise formula
-`∀x (x∈a → ∃!y Pair(x,x,y))` to the fixed template's beta-normal predicate
-form.  Script `generalize` eta-reduces some predicates, while the template's
-abstraction over the relation variable leaves eta-expanded variants at two
-quantifier sites.  The kernel intentionally has no eta rule.  The proof in
-`replacement_singleton.zp` therefore uses the exact normalized template
-predicate terms (`PredE`, `PF`, `PE`, `PairY`, `QE`, `AllE`, `AllF`) together
-with proof-producing quantifier intro/elimination and `fold_pred` to convert
-between the representations; this is all untrusted proof construction.  A
-future author helper could automate this eta/fold bridge, but none was added in
-Z2 (and no kernel eta rule was introduced).  The other notable implementation
-points were: keeping the checker's work stack non-recursive, making the budget
-account for both raw-scan nodes and formula nodes, and ensuring the raw-atom
-pre-scan runs before `K` can erase a disallowed free parameter.
+`Ind(i)` is `(∃e (Empty(e) ∧ e∈i)) ∧ ∀x (x∈i → ∃s (s∈i ∧ Succ(x,s)))`
+with the Z1 `Empty` predicate and `Succ(x,s) := ∀t (t∈s ↔ (t∈x ∨ t=x))`.
+All templates use only I/K/B/C/S (no `Φ`), are built from fixed combinator
+trees, retain the original parameter `a`, and rely on the existing sort gate
+plus rollback.  The infinity axiom introduces only a relation-style inductive
+set; no PA `0`/`succ`/`nat_ind`, global functions or choice are brought in.
+
+The Z3 proof library and CLI total step counts (including import replay):
+
+```text
+union.zp           binary union from pairing+union         479
+power.zp           power set and a∈P(a)                    154
+foundation.zp      foundation regularity and x∉x           315
+infinity.zp        Ind existence, succ uniqueness, projections 358
+omega.zp           omega existence/inductive/minimal/unique/independent 3763
+omega_induction.zp separation-based induction for definable membership 5357
+```
+
+`union.zp` exports `binary_union_exists` (and the closed intermediate
+`union_exists`), `power.zp` exports `power_self_mem` (with `power_exists`),
+`foundation.zp` exports `no_self_membership` (with `foundation_regular`), and
+`omega.zp` exports `omega_exists`, `omega_minimal`, `omega_inductive`,
+`omega_unique`, `omega_independent`.  `omega_induction.zp` again applies
+separation (to form `{x∈w : x∈a}`) and derives the induction principle for a
+definable membership property; its comments document the schema pattern for an
+arbitrary first-order formula φ(x) (substitute the φ term in the same
+separation proof).  `examples/set/` contains clients for each Z3 module.
+
+The main proof-authoring difficulties were normalization-shape bridges for the
+separation template (`omega_exists` uses `generalize_as` over the normalized
+body then `normalize`/`exists_intro`), repeated `inst` expansion of imported
+inductive definitions (hence the large step counts for omega and induction),
+and proving inductive successor closure using empty-set uniqueness and successor
+uniqueness.  No new kernel rule, mode-checker change or macro was added in Z3.
+ZF's axiom list is now complete; only ZFC choice (Z4) remains.

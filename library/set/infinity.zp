@@ -1,0 +1,83 @@
+# ZFC Z3 — the infinity axiom and the inductive-set vocabulary.
+# Empty(e) := ∀z ¬(z ∈ e)
+# Succ(x,s) := ∀t (t ∈ s ↔ (t ∈ x ∨ t = x))
+# Ind(i) := (∃e (Empty(e) ∧ e ∈ i)) ∧
+#           (∀x (x ∈ i → ∃s (s ∈ i ∧ Succ(x,s))))
+# All exported theorems are closed.  The definitions are the exact fixed
+# templates expected by ax_infinity.
+theory zf
+
+term Empty = λe. ((λz. ((z e ∈) False →)) ∀)
+term Succ = λx. λs. ((λt. ((t s ∈) ((t x ∈) (t x =) ∨) =)) ∀)
+term Ind = λi. (((λe. ((e $Empty) (e i ∈) ∧)) ∃) ((λx. ((x i ∈) ((λs. ((s i ∈) (x s $Succ) ∧)) ∃) →)) ∀) ∧)
+term Ext = λa. λb. ((λx. ((x a ∈) (x b ∈) =)) ∀)
+term ExtP = λt. ((t s ∈) (t s1 ∈) =)
+term Ext_ss1 = (s s1 $Ext)
+term Ext_nf = ($ExtP ∀)
+term SuccR = ((t x ∈) (t x =) ∨)
+
+# 1. Existence of an inductive set, directly from the fixed kernel template.
+infinity_exists = ax_infinity()
+
+# 2. Successors are unique: both candidate sets have the same t-members.
+hs = assume((x s $Succ))
+hs1 = assume((x s1 $Succ))
+us = normalize(@hs)
+us1 = normalize(@hs1)
+ps = inst(@us, t)
+ps1 = inst(@us1, t)
+ps1_sym_ax = ax_eq_sym((t s1 ∈), $SuccR)
+ps1_sym = mp(@ps1, @ps1_sym_ax)
+tr_ax = ax_eq_trans((t s ∈), $SuccR, (t s1 ∈))
+tr1 = mp(@ps, @tr_ax)
+eq_t = mp(@ps1_sym, @tr1)
+forall_ext = generalize_as($ExtP, t, @eq_t)
+norm = normalize_term_eq($Ext_ss1)
+sym_ax = ax_eq_sym($Ext_ss1, $Ext_nf)
+sym = mp(@norm, @sym_ax)
+ext_proof = rewrite(@sym, @forall_ext)
+ext_ax = ax_ext(s, s1)
+eq_ss1 = mp(@ext_proof, @ext_ax)
+ds1 = deduct(@eq_ss1, (x s1 $Succ))
+ds = deduct(@ds1, (x s $Succ))
+gs1 = generalize(s1, @ds)
+gs = generalize(s, @gs1)
+succ_unique = generalize(x, @gs)
+
+# 3. The first conjunct of Ind: every inductive set contains an empty set.
+term IndEi = ((λe. (((λz. ((z e ∈) False →)) ∀) (e i ∈) ∧)) ∃)
+term IndCi = ((λx. ((x i ∈) ((λs. ((s i ∈) ((λt. ((t s ∈) ((t x ∈) (t x =) ∨) =)) ∀) ∧)) ∃) →)) ∀)
+term HasEmpty_i = ((λe. ((e $Empty) (e i ∈) ∧)) ∃)
+
+h_ind = assume((i $Ind))
+u_ind = unfold_pred(@h_ind, $Ind, i)
+left_ax = ax_and_left($IndEi, $IndCi)
+part_e = mp(@u_ind, @left_ax)
+impl_e = deduct(@part_e, (i $Ind))
+bridge_e = normalize_term_eq($HasEmpty_i)
+bridge_e_sym_ax = ax_eq_sym($HasEmpty_i, $IndEi)
+bridge_e_sym = mp(@bridge_e, @bridge_e_sym_ax)
+impl_e_src = rewrite(@bridge_e_sym, @impl_e)
+inductive_has_empty = generalize(i, @impl_e_src)
+
+# 4. The second conjunct of Ind: membership is closed under successors.
+term ClosedDesired = ((λs. ((s i ∈) (x s $Succ) ∧)) ∃)
+term ClosedPred = λs. ((s i ∈) ((λt. ((t s ∈) ((t x ∈) (t x =) ∨) =)) ∀) ∧)
+term ClosedNorm = ($ClosedPred ∃)
+
+h_ind2 = assume((i $Ind))
+hx = assume((x i ∈))
+u_ind2 = unfold_pred(@h_ind2, $Ind, i)
+right_ax = ax_and_right($IndEi, $IndCi)
+part_c = mp(@u_ind2, @right_ax)
+c_inst = inst(@part_c, x)
+ex_norm = mp(@hx, @c_inst)
+bridge_c = normalize_term_eq($ClosedDesired)
+bridge_c_sym_ax = ax_eq_sym($ClosedDesired, $ClosedNorm)
+bridge_c_sym = mp(@bridge_c, @bridge_c_sym_ax)
+ex_src = rewrite(@bridge_c_sym, @ex_norm)
+dx = deduct(@ex_src, (x i ∈))
+di = deduct(@dx, (i $Ind))
+gx = generalize(x, @di)
+inductive_closed = generalize(i, @gx)
+check ((λi. ((λx. ((i $Ind) ((x i ∈) ((λs. ((s i ∈) (x s $Succ) ∧)) ∃) →) →)) ∀)) ∀)

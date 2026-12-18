@@ -1,0 +1,76 @@
+# ZFC Z3 — foundation (regularity) and irreflexivity of membership.
+# NonEmpty(a) := ∃x (x ∈ a).
+# Regular(a) := ∃x (x ∈ a ∧ ¬∃y (y ∈ x ∧ y ∈ a)).
+# foundation_regular is ax_foundation generalized over a.  no_self_membership
+# applies it to a singleton {x} imported from singleton_exists.zp.
+theory zf
+import se = "singleton_exists.zp"
+
+term NonEmpty = λa. ((λx. (x a ∈)) ∃)
+term Regular = λa. ((λx. ((x a ∈) (((λy. ((y x ∈) (y a ∈) ∧)) ∃) False →) ∧)) ∃)
+term FoundP = λa. ((a $NonEmpty) (a $Regular) →)
+
+found_ax = ax_foundation(a)
+found_norm = normalize(@found_ax)
+foundation_regular = generalize_as($FoundP, a, @found_norm)
+
+# Singleton(x,s) := ∀z (z∈s ↔ z=x).
+term Single = λa. λs. ((λz. ((z s ∈) (z a =) =)) ∀)
+term Single_x = (x $Single)
+term Single_xs = (s $Single_x)
+term EmptyP_s = λy. ((y s ∈))
+term NotSelf = λx. ((x x ∈) False →)
+term PairBad = λz. ((z y ∈) (z s ∈) ∧)
+term BadExists = ($PairBad ∃)
+term NotBad = ($BadExists False →)
+
+se_x = inst(@se, x)
+h_sing = assume_exists(@se_x, s)
+h_sing_spec = normalize(@h_sing)
+
+# x ∈ s from x = x and the singleton equation at x.
+spec_x = inst(@h_sing_spec, x)
+iff_r_x = ax_iff_right((x s ∈), (x x =))
+mem_from_refl = mp(@spec_x, @iff_r_x)
+refl_x = ax_eq_refl(x)
+x_in_s = mp(@refl_x, @mem_from_refl)
+
+# NonEmpty(s) and foundation at s.
+ne_s = exists_intro($EmptyP_s, x, @x_in_s)
+found_s = inst(@foundation_regular, s)
+reg_s = mp(@ne_s, @found_s)
+
+# Eliminate the regular witness y.
+h_reg = assume_exists(@reg_s, y)
+h_reg_conj = normalize(@h_reg)
+and_l_y = ax_and_left((y s ∈), $NotBad)
+and_r_y = ax_and_right((y s ∈), $NotBad)
+y_in_s = mp(@h_reg_conj, @and_l_y)
+h_not_bad = mp(@h_reg_conj, @and_r_y)
+
+# y = x from y ∈ s and the singleton equation at y.
+spec_y = inst(@h_sing_spec, y)
+iff_l_y = ax_iff_left((y s ∈), (y x =))
+y_to_eq = mp(@spec_y, @iff_l_y)
+y_eq_x = mp(@y_in_s, @y_to_eq)
+
+# Assume x ∈ x; build y ∈ y from x ∈ x and y = x, then a bad witness z = y.
+h_xx = assume((x x ∈))
+sym_yx = ax_eq_sym(y, x)
+x_eq_y = mp(@y_eq_x, @sym_yx)
+step_yx = rewrite(@x_eq_y, @h_xx)
+y_in_y = rewrite(@x_eq_y, @step_yx)
+and_intro_bad = ax_and_intro((y y ∈), (y s ∈))
+q_imp_bad = mp(@y_in_y, @and_intro_bad)
+bad_pair = mp(@y_in_s, @q_imp_bad)
+bad_ex = exists_intro($PairBad, y, @bad_pair)
+false = mp(@bad_ex, @h_not_bad)
+
+not_self_under_reg = deduct(@false, (x x ∈))
+reg_body_to_ns = deduct_hyp(@not_self_under_reg, @h_reg)
+not_self_under_sing = ex_elim_infer(y, ((x x ∈) False →), @reg_s, @reg_body_to_ns)
+sing_body_to_ns = deduct_hyp(@not_self_under_sing, @h_sing)
+not_self_open = ex_elim_infer(s, ((x x ∈) False →), @se_x, @sing_body_to_ns)
+no_self_membership = generalize(x, @not_self_open)
+
+check ((λx. ((x x ∈) False →)) ∀)

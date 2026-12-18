@@ -841,6 +841,8 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_ext" | "ax_pair" => "a, b",
             "ax_sep" => "a, (λx. (x a ∈))",
             "ax_repl" => "a, (λx. λy. (x y =))",
+            "ax_union" | "ax_power" | "ax_foundation" => "a",
+            "ax_infinity" => "",
             other => panic!("no sample arguments for {other}"),
         }
     }
@@ -848,7 +850,15 @@ fn every_advertised_axiom_is_dispatchable() {
     for axiom in AXIOMS {
         let set_axiom = matches!(
             axiom.name,
-            "ax_ext" | "ax_empty" | "ax_pair" | "ax_sep" | "ax_repl"
+            "ax_ext"
+                | "ax_empty"
+                | "ax_pair"
+                | "ax_sep"
+                | "ax_repl"
+                | "ax_union"
+                | "ax_power"
+                | "ax_infinity"
+                | "ax_foundation"
         );
         // Classical axioms are gated behind a top-of-file declaration.
         let prefix = if set_axiom {

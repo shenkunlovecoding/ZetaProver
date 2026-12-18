@@ -1,0 +1,8 @@
+# ZFC Z3 client — imports binary union existence and instantiates it.
+theory zf
+import bu = "../../library/set/union.zp"
+
+term Binary = λa. λb. λu. ((λx. ((x u ∈) ((x a ∈) (x b ∈) ∨) =)) ∀)
+i1 = inst(@bu, a)
+i2 = inst(@i1, b)
+check ((a b $Binary) ∃)
