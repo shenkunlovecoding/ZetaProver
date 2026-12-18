@@ -1,0 +1,3293 @@
+{
+  "schema": "zeta-set-catalog-1",
+  "release": "ZFC Set Library 1.0",
+  "status": "released",
+  "scope": "ZF/ZFC Z0-Z4",
+  "extension_status": "in-progress",
+  "description": "Kernel-checked ZF/ZFC set-theory library.  Each entry names its module, public export, theory, canonical RPN, conservative primitive axiom footprint, exact dependency verification and independent clients.  Z0-Z4 axioms and the ordered-pair/function/Cantor/choice library are released; later omega arithmetic extensions remain in progress.",
+  "toolchain": {
+    "rules_sha256": "043fde9c0d6bfa6dde87c5710b1915663a0d5e3033e988e88ec6855a5456e31a",
+    "checker_source_sha256": {
+      "Cargo.lock": "d69cabc510544b93472e22cd0687b9f2ccb20d8d03957042ca95d5a2de025073",
+      "Cargo.toml": "160b8dd5e60c1d6eb70c9c0e69791c1da30a6d5ec1b9513b9ec2e91eb2201a12",
+      "crates/zeta-cli/Cargo.toml": "4e6a426a4f66d194e9a430eae3477b00f0fd0ce40b9a3eb6ab7ab600ef5ec6b8",
+      "crates/zeta-cli/src/main.rs": "f1e535e384bf18e22be913937646d48debb6278fff8b29809439060c022a6cb0",
+      "crates/zeta-core/Cargo.toml": "fc2b30d22028cbd2a366b8f5c7d4459234343871adf944cc4a5438edaa451277",
+      "crates/zeta-core/src/error.rs": "68c88722e8522d41afc8dd41b99ec7f9a4d2df60fb6aebc1f7f9cd2595879951",
+      "crates/zeta-core/src/gvn.rs": "38632da1ed16794a5ba57a1cb91b170d9d3172e957542bc374e6f973fbd57963",
+      "crates/zeta-core/src/kernel.rs": "34a07d537d5c8f79b4d69e33bb8459404df3026d3295abb5ff514465628c3547",
+      "crates/zeta-core/src/lib.rs": "edb91db3eb7d8afaae7539982ee5734aecac70e02d4cbdb158905ba76c7d8b15",
+      "crates/zeta-core/src/mode.rs": "a7135fa525450df52da34e631bac71d7e51e547f67da9902f845ea440077dd34",
+      "crates/zeta-core/src/sort.rs": "60b862b7820c4d4482e24222b4aab83c7d1172ff37140bbc2728e9e2b9e295ec",
+      "crates/zeta-core/src/term.rs": "0d3cc7059a0651cd14b2c02859a626887c2f0c2f556ae9c8653f17f16e2a5540",
+      "crates/zeta-syntax/Cargo.toml": "90068c2bf500733c15620e4ccc9dd73377c347fbbdf83e6242ff3655437c6c34",
+      "crates/zeta-syntax/src/bracket.rs": "f438a74e0e93d303789a7e0432ffb4505269b7215b09b0cade89a3a85c5ff588",
+      "crates/zeta-syntax/src/display.rs": "56f322c6585ba8adb1512d06588b6a10e1238b60d66079ca0867b2c4fbb8dd18",
+      "crates/zeta-syntax/src/execution.rs": "bdb1b75fb8591c4927aade6ea69652dac467bfcc22b8d8c8da483eba2ebcc1e2",
+      "crates/zeta-syntax/src/import_bindings.rs": "e782532e2d50496a0f8a599bf7315796c3d4806cf07152e9f3148bf0293d7a76",
+      "crates/zeta-syntax/src/import_exports.rs": "a2384f087fd34e8b88749e8e082bd427ac61f77d1f9b58884ee01db9a6e0f9d0",
+      "crates/zeta-syntax/src/import_replay.rs": "7c8c9aa6adadd0c9d3de077f667b70439e25a13b9cf9f0bfd428cb664d5fe239",
+      "crates/zeta-syntax/src/lib.rs": "2c6e3540ecab78ef5b17f6767358b2cd2b7cb44219ebaaee9bec4c8c880664b3",
+      "crates/zeta-syntax/src/macros.rs": "5da18f7687627d826c0a79b96c4259093e0b558fe600f3b9c5d6c1cad003d8c6",
+      "crates/zeta-syntax/src/proof_dag.rs": "8a2ec3b79f2c65b71fb1c94aad3b0b495c56740e5794620e1ce2dbb95c49fa2b",
+      "crates/zeta-syntax/src/replay_state.rs": "43a0a02e7c87f75391ffee282800b0ccae7b1d8a8c4c93b120232e46dab6fc2b",
+      "crates/zeta-syntax/src/rules.rs": "fc802f95efee7e16bdfcdf98b611d8058fcd05456c7f3f924049d9c8a8a36497",
+      "crates/zeta-syntax/src/script.rs": "523dcd405c0dbeae152219b09bf2e7615da842d0f8759848374e343feb305f7d",
+      "crates/zeta-syntax/src/script_ast.rs": "d9e999c4ee58be3fb34c13047e5f6b0c3d47c658fe6184c0fbb7ca7ad68414e8",
+      "crates/zeta-syntax/src/script_call.rs": "44ea39713aef8d45b6d392039829e8501314813a68ea43374f93b475dc47afcb",
+      "crates/zeta-syntax/src/script_executor.rs": "5f456e7a96c6862bee171be04a73e12cb5cc7c3594f5d69efe1c002d15d5ea2a",
+      "crates/zeta-syntax/src/script_parser.rs": "3427a91d67c9c34f189b0f2c866118074c5235fe275c819fa48c2308e9ce1304",
+      "crates/zeta-syntax/src/target_check.rs": "fc51df3cd92e6e3ea47bde27c6dc646c8c66e663d9aec6cdf36f1e7576588e40",
+      "crates/zeta-syntax/src/term_text.rs": "00b969ae79e9605bd10b136c45b278270ff5f78f83b373653176e348391127b8"
+    }
+  },
+  "summary": {
+    "modules": 23,
+    "exports": 39,
+    "zf_exports": 34,
+    "zfc_exports": 5
+  },
+  "fixed_axioms": [
+    {
+      "name": "ax_ext",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z1",
+      "positive": [
+        "library/set/empty_unique.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/set_axioms.rs",
+          "test": "set_axioms_are_rejected_in_pa_without_pollution"
+        },
+        {
+          "file": "crates/zeta-core/tests/set_axioms.rs",
+          "test": "set_axioms_reject_prop_and_function_arguments_and_roll_back"
+        }
+      ]
+    },
+    {
+      "name": "ax_empty",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z1",
+      "positive": [
+        "library/set/empty_exists_unique.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/set_axioms.rs",
+          "test": "set_axioms_are_rejected_in_pa_without_pollution"
+        },
+        {
+          "file": "crates/zeta-core/tests/set_axioms.rs",
+          "test": "set_axioms_reject_prop_and_function_arguments_and_roll_back"
+        }
+      ]
+    },
+    {
+      "name": "ax_pair",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z1",
+      "positive": [
+        "library/set/pair_unique.zp",
+        "library/set/singleton_exists.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/set_axioms.rs",
+          "test": "set_axioms_are_rejected_in_pa_without_pollution"
+        },
+        {
+          "file": "crates/zeta-core/tests/set_axioms.rs",
+          "test": "set_axioms_reject_prop_and_function_arguments_and_roll_back"
+        }
+      ]
+    },
+    {
+      "name": "ax_sep",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z2",
+      "positive": [
+        "library/set/intersection.zp",
+        "library/set/russell.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/separation_replacement.rs",
+          "test": "non_first_order_predicates_and_relations_are_rejected"
+        },
+        {
+          "file": "crates/zeta-core/tests/separation_replacement.rs",
+          "test": "k_erased_hidden_parameters_are_scanned_before_erasure"
+        },
+        {
+          "file": "crates/zeta-core/tests/separation_replacement.rs",
+          "test": "mode_budget_exhaustion_is_reported_and_rolled_back"
+        }
+      ]
+    },
+    {
+      "name": "ax_repl",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z2",
+      "positive": [
+        "library/set/replacement_singleton.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/separation_replacement.rs",
+          "test": "non_first_order_predicates_and_relations_are_rejected"
+        },
+        {
+          "file": "crates/zeta-core/tests/separation_replacement.rs",
+          "test": "k_erased_hidden_parameters_are_scanned_before_erasure"
+        },
+        {
+          "file": "crates/zeta-core/tests/separation_replacement.rs",
+          "test": "mode_budget_exhaustion_is_reported_and_rolled_back"
+        }
+      ]
+    },
+    {
+      "name": "ax_union",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z3",
+      "positive": [
+        "library/set/union.zp",
+        "library/set/cartesian.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "set_axioms_are_rejected_in_pa_before_sort_inference"
+        },
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "invalid_sort_arguments_reject_with_rollback"
+        }
+      ]
+    },
+    {
+      "name": "ax_power",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z3",
+      "positive": [
+        "library/set/power.zp",
+        "library/set/cartesian.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "set_axioms_are_rejected_in_pa_before_sort_inference"
+        },
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "invalid_sort_arguments_reject_with_rollback"
+        }
+      ]
+    },
+    {
+      "name": "ax_infinity",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z3",
+      "positive": [
+        "library/set/infinity.zp",
+        "library/set/omega.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "set_axioms_are_rejected_in_pa_before_sort_inference"
+        },
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "invalid_sort_arguments_reject_with_rollback"
+        }
+      ]
+    },
+    {
+      "name": "ax_foundation",
+      "theories": [
+        "zf",
+        "zfc"
+      ],
+      "stage": "Z3",
+      "positive": [
+        "library/set/foundation.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "set_axioms_are_rejected_in_pa_before_sort_inference"
+        },
+        {
+          "file": "crates/zeta-core/tests/zf_axioms.rs",
+          "test": "invalid_sort_arguments_reject_with_rollback"
+        }
+      ]
+    },
+    {
+      "name": "ax_choice",
+      "theories": [
+        "zfc"
+      ],
+      "stage": "Z4",
+      "positive": [
+        "library/set/choice.zp",
+        "examples/set/choice_client.zp"
+      ],
+      "negative": [
+        {
+          "file": "crates/zeta-core/tests/choice.rs",
+          "test": "choice_is_rejected_in_pa_and_zf_before_sort_inference"
+        },
+        {
+          "file": "crates/zeta-syntax/tests/z4_choice.rs",
+          "test": "pa_and_zf_script_calls_reject_choice_with_theory_diagnostics"
+        },
+        {
+          "file": "crates/zeta-syntax/tests/z4_choice.rs",
+          "test": "zf_cannot_import_a_zfc_choice_script_but_zfc_can_use_a_zf_import"
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "module": "library/set/cantor.zp",
+      "source": "library/set/cantor.zp",
+      "theory": "zf",
+      "terms": [
+        "CN_D_x",
+        "CN_DiagCond_x",
+        "CN_ExistsY",
+        "CN_ExyPred",
+        "CN_Function",
+        "CN_PI_xd",
+        "CN_PI_xy",
+        "CN_Phi_y",
+        "CN_Pred_a",
+        "CN_Pred_q",
+        "CN_Pred_r",
+        "CN_Rel",
+        "CN_SurjPart",
+        "CN_Uniq",
+        "DP_Cond_t",
+        "DP_D_t",
+        "DP_DiagAll",
+        "DP_DiagAllRaw",
+        "DP_DiagIntroPred",
+        "DP_Goal",
+        "DP_SepTemplate",
+        "DP_SubsetDa",
+        "DP_SubsetDa_nf",
+        "Diag",
+        "DiagR",
+        "Function",
+        "PairIn",
+        "Pow",
+        "Rel",
+        "Surjection"
+      ],
+      "exports": [
+        "diagonal_in_power",
+        "cantor_no_surjection"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/cartesian.zp",
+      "source": "library/set/cartesian.zp",
+      "theory": "zf",
+      "terms": [
+        "Binary",
+        "BinaryP",
+        "Binary_ab",
+        "CartBody",
+        "CartBodyExp",
+        "CartExists",
+        "CartIffPred",
+        "CartKP",
+        "CartPred",
+        "Cartesian",
+        "KInner",
+        "KInner_xyw",
+        "KPair",
+        "KpPredA",
+        "KpPredB",
+        "KpPredP",
+        "KpPredP1",
+        "KpPredP2",
+        "KpPredU",
+        "KpPredX",
+        "KpPredY",
+        "Pair",
+        "Pair_xyw",
+        "Power",
+        "Power_p1",
+        "SepBody",
+        "Single",
+        "Single_xw",
+        "SubP1",
+        "SubP1_nf",
+        "SubWU",
+        "SubWU_nf"
+      ],
+      "exports": [
+        "cartesian_exists"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/choice.zp",
+      "source": "library/set/choice.zp",
+      "theory": "zfc",
+      "terms": [
+        "BodyUUF",
+        "ChoiceSelUnion",
+        "DisjPair",
+        "Disjoint",
+        "NonEmpty",
+        "NonEmptyP",
+        "Prem",
+        "Qnf",
+        "RestrictP",
+        "RestrictPnf",
+        "Sel",
+        "SelF_d",
+        "SelInner",
+        "SelPred_d",
+        "SelSubOf",
+        "Sel_d_nf",
+        "SubF_d",
+        "Subset",
+        "SubsetPred_d",
+        "Subset_d_nf",
+        "UProp",
+        "UniPred",
+        "UniQ",
+        "Union",
+        "UnionPred_u",
+        "Union_nf"
+      ],
+      "exports": [
+        "choice_selector_exists",
+        "selector_restrict_union",
+        "choice_selector_in_given_union",
+        "choice_selector_in_union"
+      ],
+      "clients": [
+        "examples/set/choice_selector_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/choice_function.zp",
+      "source": "library/set/choice_function.zp",
+      "theory": "zfc",
+      "terms": [
+        "C1Ex",
+        "C1NF",
+        "C2NF",
+        "CartBody",
+        "Cartesian",
+        "Concl",
+        "Concl1",
+        "Concl2",
+        "Concl2At",
+        "D1Pred",
+        "D2Pred",
+        "DisjPair",
+        "Disjoint",
+        "ExConclPred",
+        "ExFamMem",
+        "ExGx",
+        "Ext",
+        "ExtAB",
+        "FamilyRel",
+        "FiberPred",
+        "FiberRel",
+        "FinPred",
+        "FinPredFam",
+        "FinPredIdx",
+        "GBody",
+        "GSel",
+        "GValid",
+        "HasElem",
+        "KInner",
+        "KPair",
+        "KPairInline",
+        "NePred",
+        "NewCPred",
+        "NewEx",
+        "NewSPred",
+        "NonEmpty",
+        "Pair",
+        "PairIn",
+        "Power",
+        "Prem",
+        "Sel",
+        "SelPair",
+        "Single",
+        "Subset",
+        "TBody",
+        "TPred",
+        "Tag",
+        "TagInner",
+        "TagInnerI2",
+        "TagInnerJ",
+        "UEx",
+        "UY",
+        "Union",
+        "UniqAtI",
+        "UniqAtJ",
+        "UniqPred"
+      ],
+      "exports": [
+        "choice_function_exists"
+      ],
+      "clients": [
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/empty_exists_unique.zp",
+      "source": "library/set/empty_exists_unique.zp",
+      "theory": "zf",
+      "terms": [
+        "Empty",
+        "EmptyE_nf",
+        "ExUnique",
+        "ForallB",
+        "NotInE",
+        "P_uniq",
+        "PredB"
+      ],
+      "exports": [
+        "empty_exists_unique"
+      ],
+      "clients": [
+        "examples/set/empty_chain_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/empty_unique.zp",
+      "source": "library/set/empty_unique.zp",
+      "theory": "zf",
+      "terms": [
+        "Empty",
+        "Ext",
+        "ExtP",
+        "Ext_ab",
+        "Ext_nf"
+      ],
+      "exports": [
+        "empty_unique"
+      ],
+      "clients": [
+        "examples/set/empty_chain_client.zp",
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/foundation.zp",
+      "source": "library/set/foundation.zp",
+      "theory": "zf",
+      "terms": [
+        "BadExists",
+        "EmptyP_s",
+        "FoundP",
+        "NonEmpty",
+        "NotBad",
+        "NotSelf",
+        "PairBad",
+        "Regular",
+        "Single",
+        "Single_x",
+        "Single_xs"
+      ],
+      "exports": [
+        "foundation_regular",
+        "no_self_membership"
+      ],
+      "clients": [
+        "examples/set/foundation_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/infinity.zp",
+      "source": "library/set/infinity.zp",
+      "theory": "zf",
+      "terms": [
+        "ClosedDesired",
+        "ClosedNorm",
+        "ClosedPred",
+        "Empty",
+        "Ext",
+        "ExtP",
+        "Ext_nf",
+        "Ext_ss1",
+        "HasEmpty_i",
+        "Ind",
+        "IndCi",
+        "IndEi",
+        "Succ",
+        "SuccR"
+      ],
+      "exports": [
+        "infinity_exists",
+        "succ_unique",
+        "inductive_has_empty",
+        "inductive_closed"
+      ],
+      "clients": [
+        "examples/set/infinity_client.zp",
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/intersection.zp",
+      "source": "library/set/intersection.zp",
+      "theory": "zf",
+      "terms": [
+        "Inter",
+        "Pb",
+        "Sep"
+      ],
+      "exports": [
+        "intersection_exists"
+      ],
+      "clients": [
+        "examples/set/intersection_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/logic/or_idem.zp",
+      "source": "library/set/logic/or_idem.zp",
+      "theory": "zf",
+      "terms": [
+        "op"
+      ],
+      "exports": [
+        "or_idem"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/foundation_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/singleton_exists_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/omega.zp",
+      "source": "library/set/omega.zp",
+      "theory": "zf",
+      "terms": [
+        "AllInd",
+        "AllPred_e",
+        "AllPred_s",
+        "ClosedWPred",
+        "ClosedWX",
+        "Empty",
+        "EmptyE",
+        "Ew",
+        "ExOmega_i",
+        "Ind",
+        "IndCW",
+        "IndCiW",
+        "IndEW",
+        "IndEiW",
+        "Omega",
+        "OmegaBody",
+        "OmegaPred_i",
+        "OmegaPres",
+        "Rhs",
+        "Subset",
+        "SubsetPred",
+        "Subset_wj",
+        "Succ",
+        "SuccXS",
+        "SuccXS1"
+      ],
+      "exports": [
+        "omega_exists",
+        "omega_minimal",
+        "omega_inductive",
+        "omega_unique",
+        "omega_independent"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/omega_induction.zp",
+      "source": "library/set/omega_induction.zp",
+      "theory": "zf",
+      "terms": [
+        "AllInd",
+        "BaseA",
+        "Ce",
+        "ClosedCPred",
+        "ClosedCX",
+        "Cs",
+        "Cx",
+        "Empty",
+        "EmptyE",
+        "EmptyE0",
+        "Ind",
+        "IndCPred_c",
+        "IndCi_c",
+        "IndEPred_c",
+        "IndEi_c",
+        "IndPredAll",
+        "IndWPred",
+        "Omega",
+        "Pa",
+        "StepA",
+        "StepConj_s",
+        "StepPred",
+        "Subset",
+        "SubsetPred_wa",
+        "Subset_wa",
+        "Succ",
+        "SuccXs"
+      ],
+      "exports": [
+        "omega_induction"
+      ],
+      "clients": [
+        "examples/set/omega_induction_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/ordered_pair.zp",
+      "source": "library/set/ordered_pair.zp",
+      "theory": "zf",
+      "terms": [
+        "KBody",
+        "KInner",
+        "KInner_abq",
+        "KInner_abr",
+        "KInner_abs",
+        "KInner_cdq",
+        "KInner_cdr",
+        "KInner_cds",
+        "KInner_w",
+        "KPair",
+        "KPair_ab",
+        "KPair_cd",
+        "Pair",
+        "Pair_aa",
+        "Pair_ab",
+        "Pair_abq",
+        "Pair_abr",
+        "Pair_abs",
+        "Pair_abw",
+        "Pair_cd",
+        "Pair_cdq",
+        "Pair_cdr",
+        "Pair_cds",
+        "Pair_sq",
+        "Single",
+        "SingleP",
+        "Single_ap",
+        "Single_aq",
+        "Single_ar",
+        "Single_as",
+        "Single_c",
+        "Single_cq",
+        "Single_cr",
+        "Single_cs",
+        "Single_nf",
+        "Single_w"
+      ],
+      "exports": [
+        "kpair_exists",
+        "kpair_injective"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/pair_exists_unique.zp",
+      "source": "library/set/pair_exists_unique.zp",
+      "theory": "zf",
+      "terms": [
+        "AllZ",
+        "AllZP",
+        "ExU",
+        "Pair",
+        "Pair_xx",
+        "UPair",
+        "UPair_x"
+      ],
+      "exports": [
+        "pair_exists_unique"
+      ],
+      "clients": [
+        "examples/set/replacement_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/pair_unique.zp",
+      "source": "library/set/pair_unique.zp",
+      "theory": "zf",
+      "terms": [
+        "Ext",
+        "ExtP",
+        "Ext_cd",
+        "Ext_nf",
+        "Pair",
+        "PairC",
+        "PairD",
+        "Pair_ab"
+      ],
+      "exports": [
+        "pair_unique"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/pair_unique_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/replacement_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/power.zp",
+      "source": "library/set/power.zp",
+      "theory": "zf",
+      "terms": [
+        "Power",
+        "Power_a",
+        "Power_ap",
+        "Refl",
+        "ReflP",
+        "SelfAll",
+        "SelfP"
+      ],
+      "exports": [
+        "power_exists",
+        "power_self_mem"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/power_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/relation.zp",
+      "source": "library/set/relation.zp",
+      "theory": "zf",
+      "terms": [
+        "Dom",
+        "FV_All_w",
+        "FV_ExU_x",
+        "FV_PI_x_y1",
+        "FV_PI_x_y2",
+        "FV_Phi_w",
+        "FV_Phi_y1",
+        "FV_Phi_y2",
+        "FV_Pred_a",
+        "FV_Pred_b",
+        "FV_Pred_r",
+        "FV_Pred_x",
+        "FV_Pred_y1",
+        "FV_Pred_y2",
+        "FV_Rel",
+        "FV_Uniq",
+        "Function",
+        "KInner",
+        "KPair",
+        "PE_ExV_u",
+        "PE_KP_uv_p",
+        "PE_KP_xy_p",
+        "PE_RelBody_p",
+        "Pair",
+        "PairIn",
+        "Range",
+        "Rel",
+        "Single",
+        "Surjection"
+      ],
+      "exports": [
+        "pairin_endpoints",
+        "function_value_unique"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/relation_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/replacement_singleton.zp",
+      "source": "library/set/replacement_singleton.zp",
+      "theory": "zf",
+      "terms": [
+        "AllE",
+        "AllF",
+        "ImgTarget",
+        "PE",
+        "PF",
+        "Pair",
+        "PairY",
+        "PredE",
+        "PremEterm",
+        "PremRaw",
+        "QE",
+        "ReplImg",
+        "ReplPrem",
+        "Rpair"
+      ],
+      "exports": [
+        "singleton_image_exists"
+      ],
+      "clients": [
+        "examples/set/replacement_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/russell.zp",
+      "source": "library/set/russell.zp",
+      "theory": "zf",
+      "terms": [
+        "All",
+        "All_u",
+        "Ar",
+        "BC",
+        "Br",
+        "Cr",
+        "Eq",
+        "NotAll",
+        "NotSelf",
+        "Sep",
+        "SepP"
+      ],
+      "exports": [
+        "no_universal_set"
+      ],
+      "clients": [
+        "examples/set/russell_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/singleton_exists.zp",
+      "source": "library/set/singleton_exists.zp",
+      "theory": "zf",
+      "terms": [
+        "ExSingle",
+        "Pair",
+        "Pair_aa",
+        "Single",
+        "SingleP"
+      ],
+      "exports": [
+        "singleton_exists"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/foundation_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/singleton_exists_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/singleton_unique.zp",
+      "source": "library/set/singleton_unique.zp",
+      "theory": "zf",
+      "terms": [
+        "Ext",
+        "ExtP",
+        "Ext_nf",
+        "Ext_st",
+        "Single",
+        "Single_a"
+      ],
+      "exports": [
+        "singleton_unique"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/singleton_unique_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/subset_antisym.zp",
+      "source": "library/set/subset_antisym.zp",
+      "theory": "zf",
+      "terms": [
+        "Ext",
+        "ExtP",
+        "Ext_ab",
+        "Ext_nf",
+        "Subset",
+        "Subset_a",
+        "Subset_b"
+      ],
+      "exports": [
+        "subset_antisym"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp",
+        "examples/set/subset_client.zp"
+      ]
+    },
+    {
+      "module": "library/set/union.zp",
+      "source": "library/set/union.zp",
+      "theory": "zf",
+      "terms": [
+        "Binary",
+        "BinaryEx_a",
+        "BinaryEx_b",
+        "BinaryP",
+        "BinaryP_abu",
+        "Pair",
+        "PairBody",
+        "PairUnion_px",
+        "Pair_ab",
+        "Union"
+      ],
+      "exports": [
+        "union_exists",
+        "binary_union_exists"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/union_client.zp"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "id": "set.cantor.diagonal_in_power",
+      "module": "library/set/cantor.zp",
+      "source": "library/set/cantor.zp",
+      "export": "diagonal_in_power",
+      "step": "diagonal_in_power",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. (∀z. ((z ∈ y) = ∀y. ((y ∈ z) → (y ∈ x))) → ∃w. ((w ∈ y) ∧ ∀y. ((y ∈ w) = ((y ∈ x) ∧ ¬∃x. (∃w. ((w ∈ z) ∧ ∀z. ((z ∈ w) = (∀x. ((x ∈ z) = (x = y)) ∨ ∀w. ((w ∈ z) = ((w = y) ∨ (w = x)))))) ∧ (y ∈ x))))))",
+      "expected_rpn": "((∀ ((∀ B) ((S ((B B) ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∀ B) (((S ((→ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) B) B) (((∃ B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) ((B (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∧ B) (∈ C) B) B) B) (B I C) C) B) B) B) ((C ((→ B) ((∃ B) ((S ((S B) (((∧ B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) ∈ C) B) B) B) False C) C) B) B) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp"
+      ],
+      "verification": {
+        "steps": 11801,
+        "input_sha256": "f13131ba1b7738118d8cd88e7b4308a76124f4ffa0d506884f21651b21d68123",
+        "dependency_sha256": {
+          "library/set/cantor.zp": "f13131ba1b7738118d8cd88e7b4308a76124f4ffa0d506884f21651b21d68123",
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/relation.zp": "5508d0e4f54d5b22224aa3c0b5b26c0bd89330d2d1e872e9994780899dd63899",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 367,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.cantor",
+      "module": "library/set/cantor.zp",
+      "source": "library/set/cantor.zp",
+      "export": "cantor_no_surjection",
+      "step": "cantor_no_surjection",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. (∀z. ((z ∈ y) = ∀y. ((y ∈ z) → (y ∈ x))) → ¬((∀w. ((w ∈ z) → ∃z. ((z ∈ x) ∧ ∃x. ((x ∈ y) ∧ ∀y. ((y ∈ w) = (∀x. ((x ∈ y) = (x = z)) ∨ ∀w. ((w ∈ y) = ((w = z) ∨ (w = x)))))))) ∧ ∀w. ((w ∈ x) → ∃x. (((x ∈ y) ∧ ∃y. ((y ∈ z) ∧ ∀z. ((z ∈ y) = (∀x. ((x ∈ z) = (x = w)) ∨ ∀y. ((y ∈ z) = ((y = w) ∨ (y = x))))))) ∧ ∀x0. (((x0 ∈ y) ∧ ∃x. ((x ∈ z) ∧ ∀y. ((y ∈ x) = (∀x. ((x ∈ y) = (x = w)) ∨ ∀x. ((x ∈ y) = ((x = w) ∨ (x = x0))))))) → (x0 = x))))) ∧ ∀w. ((w ∈ y) → ∃y. ((y ∈ x) ∧ ∃x. ((x ∈ z) ∧ ∀z. ((z ∈ x) = (∀x. ((x ∈ z) = (x = y)) ∨ ∀x. ((x ∈ z) = ((x = y) ∨ (x = w))))))))))",
+      "expected_rpn": "((∀ ((∀ B) ((S ((B B) ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∀ B) (((S ((→ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) B) B) ((C ((C B) (((→ B) B) (C (((S ((S B) (((∧ B) B) ((S ((S B) (((∧ B) B) (((∀ B) B) ((B (B (S ((→ B) (∈ C) B) B) B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((B (B (S ((= B) (∈ C) B) B) B) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) C) B) C) B) C) B) C) B) B) B) B) (((∀ B) B) (((B (S ((→ B) (∈ C) B) B) B) C) (((∃ B) B) ((S ((S B) (((S B) B) ((((∧ B) B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) ((((∀ B) B) B) ((C ((C B) (((B B) B) (((S B) B) ((((→ B) B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) B) (= C) C) B) S) B) B) B) S) B) B) B) (((∀ B) B) ((((S ((→ B) (∈ C) B) B) C) B) (((∃ B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) (((S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) S) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) (((S ((∨ B) (= C) B) B) C) (= C) B) B) B) B) B) B) C) B) B) B) B) B) S) C) B) B) B) B) False C) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp"
+      ],
+      "verification": {
+        "steps": 11801,
+        "input_sha256": "f13131ba1b7738118d8cd88e7b4308a76124f4ffa0d506884f21651b21d68123",
+        "dependency_sha256": {
+          "library/set/cantor.zp": "f13131ba1b7738118d8cd88e7b4308a76124f4ffa0d506884f21651b21d68123",
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/relation.zp": "5508d0e4f54d5b22224aa3c0b5b26c0bd89330d2d1e872e9994780899dd63899",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 9939,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.cartesian",
+      "module": "library/set/cartesian.zp",
+      "source": "library/set/cartesian.zp",
+      "export": "cartesian_exists",
+      "step": "cartesian_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∃z. ∀w. ((w ∈ z) = ∃z. ((z ∈ x) ∧ ∃x. ((x ∈ y) ∧ ∀y. ((y ∈ w) = (∀x. ((x ∈ y) = (x = z)) ∨ ∀w. ((w ∈ y) = ((w = z) ∨ (w = x))))))))",
+      "expected_rpn": "((∀ ((∃ B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((B (B (S ((= B) (∈ C) B) B) B) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) C) B) C) B) C) B) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair",
+        "ax_power",
+        "ax_sep",
+        "ax_union"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp"
+      ],
+      "verification": {
+        "steps": 8023,
+        "input_sha256": "ea60e391872d19de3f6e961db3cf79844145dcf1c0b0ec0564b93ccfe89ad23b",
+        "dependency_sha256": {
+          "library/set/cartesian.zp": "ea60e391872d19de3f6e961db3cf79844145dcf1c0b0ec0564b93ccfe89ad23b",
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/power.zp": "4934b212a22ca9d1ed5e7ccfb9eb91718b1d1c930afca42bd1a14e4eb9900782",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a",
+          "library/set/union.zp": "cc073c241e58718597f2ee17340a8a6cf014cefadb8c1d384633882fa4c57abe"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 3804,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair",
+            "ax_power",
+            "ax_sep",
+            "ax_union"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.choice.choice_selector_exists",
+      "module": "library/set/choice.zp",
+      "source": "library/set/choice.zp",
+      "export": "choice_selector_exists",
+      "step": "choice_selector_exists",
+      "theory": "zfc",
+      "proposition": "∀x. ((∀y. ((y ∈ x) → ∃x. (x ∈ y)) ∧ ∀y. ((y ∈ x) → ∀z. ((z ∈ x) → ((y = z) ∨ ¬∃x. ((x ∈ y) ∧ (x ∈ z)))))) → ∃y. ∀z. ((z ∈ x) → ∃x. (((x ∈ z) ∧ (x ∈ y)) ∧ ∀w. (((w ∈ z) ∧ (w ∈ y)) → (w = x)))))",
+      "expected_rpn": "(((→ ((∧ (∀ ((S ((→ B) (∈ C) B) B) (∃ (∈ C) B) C) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((S ((∨ B) = B) B) ((C ((→ B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) (∈ C) C) B) B) B) False C) S) C) B) S) B) S) B) (∃ ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((∃ B) ((S ((S B) (((∧ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) (((∀ B) B) ((C ((B B) ((S B) (((→ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) (= C) C) B) S) B) C) B) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_S",
+        "ax_choice",
+        "ax_eq_refl",
+        "ax_eq_sym"
+      ],
+      "clients": [
+        "examples/set/choice_selector_client.zp"
+      ],
+      "verification": {
+        "steps": 992,
+        "input_sha256": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b",
+        "dependency_sha256": {
+          "library/set/choice.zp": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 16,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_S",
+            "ax_choice",
+            "ax_eq_refl",
+            "ax_eq_sym"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.choice.selector_restrict_union",
+      "module": "library/set/choice.zp",
+      "source": "library/set/choice.zp",
+      "export": "selector_restrict_union",
+      "step": "selector_restrict_union",
+      "theory": "zfc",
+      "proposition": "∀x. ∀y. ∀z. (∀z. ((z ∈ y) = ∃y. ((y ∈ x) ∧ (z ∈ y))) → (∀y. ((y ∈ x) → ∃x. (((x ∈ y) ∧ (x ∈ z)) ∧ ∀w. (((w ∈ y) ∧ (w ∈ z)) → (w = x)))) → ∃z. (∀y. ((y ∈ x) → ∃x. (((x ∈ y) ∧ (x ∈ z)) ∧ ∀w. (((w ∈ y) ∧ (w ∈ z)) → (w = x)))) ∧ ∀x. ((x ∈ z) → (x ∈ y)))))",
+      "expected_rpn": "((∀ ((∀ B) ((S ((B B) ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ∈ C) B) B) B) B) B) B) ((B (C ((→ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((∃ B) ((S ((S B) (((∧ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) (((∀ B) B) ((C ((B B) ((S B) (((→ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) (= C) C) B) S) B) C) B) B) B) B) ((∃ B) ((B (S ((∧ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((∃ B) ((S ((S B) (((∧ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) (((∀ B) B) ((C ((B B) ((S B) (((→ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) (= C) C) B) S) B) C) B) B) B) B) (((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) C) C) B) S) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/choice_selector_client.zp"
+      ],
+      "verification": {
+        "steps": 992,
+        "input_sha256": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b",
+        "dependency_sha256": {
+          "library/set/choice.zp": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 802,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.choice.choice_selector_in_given_union",
+      "module": "library/set/choice.zp",
+      "source": "library/set/choice.zp",
+      "export": "choice_selector_in_given_union",
+      "step": "choice_selector_in_given_union",
+      "theory": "zfc",
+      "proposition": "∀x. ∀y. ((∀y. ((y ∈ x) → ∃x. (x ∈ y)) ∧ ∀y. ((y ∈ x) → ∀z. ((z ∈ x) → ((y = z) ∨ ¬∃x. ((x ∈ y) ∧ (x ∈ z)))))) → (∀z. ((z ∈ y) = ∃y. ((y ∈ x) ∧ (z ∈ y))) → ∃z. (∀y. ((y ∈ x) → ∃x. (((x ∈ y) ∧ (x ∈ z)) ∧ ∀w. (((w ∈ y) ∧ (w ∈ z)) → (w = x)))) ∧ ∀x. ((x ∈ z) → (x ∈ y)))))",
+      "expected_rpn": "((∀ ((B (→ ((∧ (∀ ((S ((→ B) (∈ C) B) B) (∃ (∈ C) B) C) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((S ((∨ B) = B) B) ((C ((→ B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) (∈ C) C) B) B) B) False C) S) C) B) S) B) S) B) B) ((S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ∈ C) B) B) B) B) B) ((∃ B) ((B (S ((∧ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((∃ B) ((S ((S B) (((∧ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) (((∀ B) B) ((C ((B B) ((S B) (((→ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) (= C) C) B) S) B) C) B) B) B) B) (((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) C) C) B) S) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_choice",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/choice_selector_client.zp"
+      ],
+      "verification": {
+        "steps": 992,
+        "input_sha256": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b",
+        "dependency_sha256": {
+          "library/set/choice.zp": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 791,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_choice",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.choice",
+      "module": "library/set/choice.zp",
+      "source": "library/set/choice.zp",
+      "export": "choice_selector_in_union",
+      "step": "choice_selector_in_union",
+      "theory": "zfc",
+      "proposition": "∀x. ((∀y. ((y ∈ x) → ∃x. (x ∈ y)) ∧ ∀y. ((y ∈ x) → ∀z. ((z ∈ x) → ((y = z) ∨ ¬∃x. ((x ∈ y) ∧ (x ∈ z)))))) → ∃y. ∃z. (∀y. ((y ∈ x) → ∃x. (((x ∈ y) ∧ (x ∈ z)) ∧ ∀w. (((w ∈ y) ∧ (w ∈ z)) → (w = x)))) ∧ ∀x. ((x ∈ z) → (x ∈ y))))",
+      "expected_rpn": "(((→ ((∧ (∀ ((S ((→ B) (∈ C) B) B) (∃ (∈ C) B) C) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((S ((∨ B) = B) B) ((C ((→ B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) (∈ C) C) B) B) B) False C) S) C) B) S) B) S) B) (∃ ((∃ B) ((B (S ((∧ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) ((∃ B) ((S ((S B) (((∧ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) (((∀ B) B) ((C ((B B) ((S B) (((→ B) B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) (= C) C) B) S) B) C) B) B) B) B) (((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) C) C) B) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_choice",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_sep",
+        "ax_union"
+      ],
+      "clients": [
+        "examples/set/choice_selector_client.zp"
+      ],
+      "verification": {
+        "steps": 992,
+        "input_sha256": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b",
+        "dependency_sha256": {
+          "library/set/choice.zp": "7af40cbe19093a8ae0fb0acea95528765ad955851e036819f1aaf072f00b381b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 858,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_choice",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_sep",
+            "ax_union"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.choice_function",
+      "module": "library/set/choice_function.zp",
+      "source": "library/set/choice_function.zp",
+      "export": "choice_function_exists",
+      "step": "choice_function_exists",
+      "theory": "zfc",
+      "proposition": "∀x. ∀y. ∀z. (∀w. ((w ∈ y) → ∃y. (((y ∈ z) ∧ ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀z. ((z ∈ x) = ((z = w) ∨ (z = y))))))) ∧ (∃x. (x ∈ y) ∧ ∀x0. (((x0 ∈ z) ∧ ∃y. ((y ∈ x) ∧ ∀x. ((x ∈ y) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀y. ((y ∈ x) = ((y = w) ∨ (y = x0))))))) → (x0 = y))))) → ∃z. (∀w. ((w ∈ y) → ∃y. (∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀z. ((z ∈ x) = ((z = w) ∨ (z = y)))))) ∧ ∃x. (((x ∈ y) ∧ ∃y. ((y ∈ z) ∧ ∀z. ((z ∈ y) = (∀x. ((x ∈ z) = (x = w)) ∨ ∀y. ((y ∈ z) = ((y = w) ∨ (y = x))))))) ∧ ∀x0. (((x0 ∈ y) ∧ ∃x. ((x ∈ z) ∧ ∀y. ((y ∈ x) = (∀x. ((x ∈ y) = (x = w)) ∨ ∀x. ((x ∈ y) = ((x = w) ∨ (x = x0))))))) → (x0 = x))))) ∧ ∀w. ((w ∈ y) → ∀y. (∃x. ((x ∈ z) ∧ ∀z. ((z ∈ x) = (∀x. ((x ∈ z) = (x = w)) ∨ ∀x. ((x ∈ z) = ((x = w) ∨ (x = y)))))) → ∃z. (∃y. ((y ∈ x) ∧ ∀x. ((x ∈ y) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀y. ((y ∈ x) = ((y = w) ∨ (y = z)))))) ∧ (y ∈ z))))))",
+      "expected_rpn": "((∀ ((∀ B) ((S ((C B) (((→ B) B) (((∀ B) B) (((B (S ((→ B) (∈ C) B) B) B) C) (((∃ B) B) ((S ((S B) (((S B) B) ((((∧ B) B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) (((((∧ (∃ (∈ C) B) B) S) B) B) ((((∀ B) B) B) ((C ((C B) (((B B) B) (((S B) B) ((((→ B) B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) B) (= C) C) B) B) S) B) B) B) B) B) B) ((∃ B) ((S ((S B) (((∧ B) B) (((∀ B) B) (((B (S ((→ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (S ((S B) (((∧ B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) (((∃ B) B) ((S ((S B) (((S B) B) ((((∧ B) B) B) ((((S ((∧ B) (∈ C) B) B) C) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) ((((∀ B) B) B) ((C ((C B) (((B B) B) (((S B) B) ((((→ B) B) B) ((((S ((∧ B) (∈ C) B) B) C) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) B) (= C) C) B) S) B) C) B) B) B) B) B) B) (((∀ B) B) (((B (S ((→ B) (∈ C) B) B) B) C) (((∀ B) B) (((S ((S B) (((→ B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) C) (((∃ B) B) ((C ((B B) ((S B) (((∧ B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) ∈ C) B) B) B) B) B) S) B) S) B) B) ∀)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_choice",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_imp_1",
+        "ax_lem",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair",
+        "ax_power",
+        "ax_sep",
+        "ax_union"
+      ],
+      "clients": [
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp"
+      ],
+      "verification": {
+        "steps": 26281,
+        "input_sha256": "68676885fa5eb8170e7f3a526c90a66e3d1f793c282f4aafa8f3423da0e62ae9",
+        "dependency_sha256": {
+          "library/set/cartesian.zp": "ea60e391872d19de3f6e961db3cf79844145dcf1c0b0ec0564b93ccfe89ad23b",
+          "library/set/choice_function.zp": "68676885fa5eb8170e7f3a526c90a66e3d1f793c282f4aafa8f3423da0e62ae9",
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/power.zp": "4934b212a22ca9d1ed5e7ccfb9eb91718b1d1c930afca42bd1a14e4eb9900782",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a",
+          "library/set/union.zp": "cc073c241e58718597f2ee17340a8a6cf014cefadb8c1d384633882fa4c57abe"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 21523,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_choice",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_imp_1",
+            "ax_lem",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair",
+            "ax_power",
+            "ax_sep",
+            "ax_union"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.empty_exists_unique",
+      "module": "library/set/empty_exists_unique.zp",
+      "source": "library/set/empty_exists_unique.zp",
+      "export": "empty_exists_unique",
+      "step": "empty_exists_unique",
+      "theory": "zf",
+      "proposition": "∃x. (∀y. ¬(y ∈ x) ∧ ∀y. (∀x. ¬(x ∈ y) → (y = x)))",
+      "expected_rpn": "(((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) (∀ (((→ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (= C) B) B) S) ∃)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_empty",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_false_elim",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/set/empty_chain_client.zp"
+      ],
+      "verification": {
+        "steps": 223,
+        "input_sha256": "7c90abc08304f02a64f60fb9eaa742b1a6672f0b3b8d9dd04895c833f46b50df",
+        "dependency_sha256": {
+          "library/set/empty_exists_unique.zp": "7c90abc08304f02a64f60fb9eaa742b1a6672f0b3b8d9dd04895c833f46b50df",
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 223,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_empty",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_false_elim",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.empty_unique",
+      "module": "library/set/empty_unique.zp",
+      "source": "library/set/empty_unique.zp",
+      "export": "empty_unique",
+      "step": "empty_unique",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (∀y. ¬(y ∈ x) → (∀x. ¬(x ∈ y) → (x = y)))",
+      "expected_rpn": "((∀ ((B (→ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) B) (((→ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) = B) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ext",
+        "ax_false_elim",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/set/empty_chain_client.zp",
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 118,
+        "input_sha256": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760",
+        "dependency_sha256": {
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 118,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ext",
+            "ax_false_elim",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.foundation.foundation_regular",
+      "module": "library/set/foundation.zp",
+      "source": "library/set/foundation.zp",
+      "export": "foundation_regular",
+      "step": "foundation_regular",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. (y ∈ x) → ∃y. ((y ∈ x) ∧ ¬∃z. ((z ∈ y) ∧ (z ∈ x))))",
+      "expected_rpn": "(((→ (∃ (∈ C) B) B) (∃ ((S ((∧ B) (∈ C) B) B) ((C ((→ B) ((∃ B) (((S ((∧ B) (∈ C) B) B) C) (∈ C) B) B) B) B) False C) S) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_sym",
+        "ax_foundation"
+      ],
+      "clients": [
+        "examples/set/foundation_client.zp"
+      ],
+      "verification": {
+        "steps": 315,
+        "input_sha256": "7ad1ba9198900651da301c3fdb2c2dcae943af9f98aa33ee8eaeea42c611eae6",
+        "dependency_sha256": {
+          "library/set/foundation.zp": "7ad1ba9198900651da301c3fdb2c2dcae943af9f98aa33ee8eaeea42c611eae6",
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 53,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_sym",
+            "ax_foundation"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.foundation",
+      "module": "library/set/foundation.zp",
+      "source": "library/set/foundation.zp",
+      "export": "no_self_membership",
+      "step": "no_self_membership",
+      "theory": "zf",
+      "proposition": "∀x. ¬(x ∈ x)",
+      "expected_rpn": "(((→ (∈ I S) B) False C) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_foundation",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_pair"
+      ],
+      "clients": [
+        "examples/set/foundation_client.zp"
+      ],
+      "verification": {
+        "steps": 315,
+        "input_sha256": "7ad1ba9198900651da301c3fdb2c2dcae943af9f98aa33ee8eaeea42c611eae6",
+        "dependency_sha256": {
+          "library/set/foundation.zp": "7ad1ba9198900651da301c3fdb2c2dcae943af9f98aa33ee8eaeea42c611eae6",
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 315,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_foundation",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_pair"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.infinity.infinity_exists",
+      "module": "library/set/infinity.zp",
+      "source": "library/set/infinity.zp",
+      "export": "infinity_exists",
+      "step": "infinity_exists",
+      "theory": "zf",
+      "proposition": "∃x. (∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y))))))",
+      "expected_rpn": "(((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) ∃)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_infinity"
+      ],
+      "clients": [
+        "examples/set/infinity_client.zp",
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 358,
+        "input_sha256": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+        "dependency_sha256": {
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 1,
+          "axiom_footprint": [
+            "ax_infinity"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.infinity.succ_unique",
+      "module": "library/set/infinity.zp",
+      "source": "library/set/infinity.zp",
+      "export": "succ_unique",
+      "step": "succ_unique",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. (∀z. ((z ∈ y) = ((z ∈ x) ∨ (z = x))) → (∀y. ((y ∈ z) = ((y ∈ x) ∨ (y = x))) → (y = z)))",
+      "expected_rpn": "((∀ ((∀ B) ((S ((B B) ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) B) B) B) ((B (S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) B) B) B) = C) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ext",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/set/infinity_client.zp",
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 358,
+        "input_sha256": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+        "dependency_sha256": {
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 181,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ext",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.infinity.inductive_has_empty",
+      "module": "library/set/infinity.zp",
+      "source": "library/set/infinity.zp",
+      "export": "inductive_has_empty",
+      "step": "inductive_has_empty",
+      "theory": "zf",
+      "proposition": "∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → ∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)))",
+      "expected_rpn": "(((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_left",
+        "ax_eq_refl",
+        "ax_eq_sym"
+      ],
+      "clients": [
+        "examples/set/infinity_client.zp",
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 358,
+        "input_sha256": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+        "dependency_sha256": {
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 51,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_left",
+            "ax_eq_refl",
+            "ax_eq_sym"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.infinity",
+      "module": "library/set/infinity.zp",
+      "source": "library/set/infinity.zp",
+      "export": "inductive_closed",
+      "step": "inductive_closed",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y))))))",
+      "expected_rpn": "((∀ ((B (→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) B) ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/set/infinity_client.zp",
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 358,
+        "input_sha256": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+        "dependency_sha256": {
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 125,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.intersection",
+      "module": "library/set/intersection.zp",
+      "source": "library/set/intersection.zp",
+      "export": "intersection_exists",
+      "step": "intersection_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∃z. ∀w. ((w ∈ z) = ((w ∈ x) ∧ (w ∈ y)))",
+      "expected_rpn": "((∀ ((∃ B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∧ B) (∈ C) B) B) B) ((B (∈ C) B) I C) C) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/intersection_client.zp"
+      ],
+      "verification": {
+        "steps": 67,
+        "input_sha256": "51d3aa71a615a8d5568722019d05be75c1c4f00c59df7f968de911dcc5dac399",
+        "dependency_sha256": {
+          "library/set/intersection.zp": "51d3aa71a615a8d5568722019d05be75c1c4f00c59df7f968de911dcc5dac399"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 67,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.logic.or_idem",
+      "module": "library/set/logic/or_idem.zp",
+      "source": "library/set/logic/or_idem.zp",
+      "export": "or_idem",
+      "step": "or_idem",
+      "theory": "zf",
+      "proposition": "((P ∨ P) = P)",
+      "expected_rpn": "((P P ∨) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/foundation_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/singleton_exists_client.zp"
+      ],
+      "verification": {
+        "steps": 12,
+        "input_sha256": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+        "dependency_sha256": {
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 12,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.omega.omega_exists",
+      "module": "library/set/omega.zp",
+      "source": "library/set/omega.zp",
+      "export": "omega_exists",
+      "step": "omega_exists",
+      "theory": "zf",
+      "proposition": "∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → ∃y. ∀z. ((z ∈ y) = ((z ∈ x) ∧ ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (z ∈ x)))))",
+      "expected_rpn": "(((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) (∃ ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_imp_1",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 3763,
+        "input_sha256": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+        "dependency_sha256": {
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760",
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+          "library/set/omega.zp": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+          "library/set/subset_antisym.zp": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 126,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_imp_1",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.omega.omega_minimal",
+      "module": "library/set/omega.zp",
+      "source": "library/set/omega.zp",
+      "export": "omega_minimal",
+      "step": "omega_minimal",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (∀z. ((z ∈ y) = ((z ∈ x) ∧ ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (z ∈ x)))) → ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → ∀z. ((z ∈ y) → (z ∈ x)))))",
+      "expected_rpn": "((∀ ((B (→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) B) ((S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) B) B) C) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_iff_left",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 3763,
+        "input_sha256": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+        "dependency_sha256": {
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760",
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+          "library/set/omega.zp": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+          "library/set/subset_antisym.zp": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 205,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_iff_left",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.omega.omega_inductive",
+      "module": "library/set/omega.zp",
+      "source": "library/set/omega.zp",
+      "export": "omega_inductive",
+      "step": "omega_inductive",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (∀z. ((z ∈ y) = ((z ∈ x) ∧ ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (z ∈ x)))) → (∃x. (∀y. ¬(y ∈ x) ∧ (x ∈ y)) ∧ ∀x. ((x ∈ y) → ∃z. ((z ∈ y) ∧ ∀y. ((y ∈ z) = ((y ∈ x) ∨ (y = x))))))))",
+      "expected_rpn": "((∀ ((B (→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) B) ((S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) B) ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) C) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_false_elim",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 3763,
+        "input_sha256": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+        "dependency_sha256": {
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760",
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+          "library/set/omega.zp": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+          "library/set/subset_antisym.zp": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 1597,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_false_elim",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.omega.omega_unique",
+      "module": "library/set/omega.zp",
+      "source": "library/set/omega.zp",
+      "export": "omega_unique",
+      "step": "omega_unique",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (∀z. ((z ∈ y) = ((z ∈ x) ∧ ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (z ∈ x)))) → (∀y. ((y ∈ z) = ((y ∈ x) ∧ ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (y ∈ x)))) → (y = z))))",
+      "expected_rpn": "((∀ ((∀ B) ((B (B (→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) B) B) ((S ((B B) ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) B) B) ((B (S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) B) B) = C) S) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_false_elim",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 3763,
+        "input_sha256": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+        "dependency_sha256": {
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760",
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+          "library/set/omega.zp": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+          "library/set/subset_antisym.zp": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 2525,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_false_elim",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.omega",
+      "module": "library/set/omega.zp",
+      "source": "library/set/omega.zp",
+      "export": "omega_independent",
+      "step": "omega_independent",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. ∀w. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (∀y. ((y ∈ z) = ((y ∈ x) ∧ ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (y ∈ x)))) → ((∃x. (∀y. ¬(y ∈ x) ∧ (x ∈ y)) ∧ ∀x. ((x ∈ y) → ∃z. ((z ∈ y) ∧ ∀y. ((y ∈ z) = ((y ∈ x) ∨ (y = x)))))) → (∀x. ((x ∈ w) = ((x ∈ y) ∧ ∀y. ((∃x. (∀y. ¬(y ∈ x) ∧ (x ∈ y)) ∧ ∀x. ((x ∈ y) → ∃z. ((z ∈ y) ∧ ∀y. ((y ∈ z) = ((y ∈ x) ∨ (y = x)))))) → (x ∈ y)))) → (z = w)))))",
+      "expected_rpn": "((∀ ((∀ B) (((∀ B) B) ((B (B (B (→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) B) B) B) ((B (S ((B B) ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) B) B) B) ((B (B (→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) B) B) ((B (S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) B) B) = C) S) C) S) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_false_elim",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 3763,
+        "input_sha256": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+        "dependency_sha256": {
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760",
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+          "library/set/omega.zp": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+          "library/set/subset_antisym.zp": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 2704,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_false_elim",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.omega_induction",
+      "module": "library/set/omega_induction.zp",
+      "source": "library/set/omega_induction.zp",
+      "export": "omega_induction",
+      "step": "omega_induction",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (∀z. ((z ∈ y) = ((z ∈ x) ∧ ∀x. ((∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) ∧ ∀y. ((y ∈ x) → ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = ((x ∈ y) ∨ (x = y)))))) → (z ∈ x)))) → ∀x. (∃y. (∀x. ¬(x ∈ y) ∧ (y ∈ x)) → (∀z. ((z ∈ y) → ((z ∈ x) → ∃w. ((w ∈ y) ∧ (∀x. ((x ∈ w) = ((x ∈ z) ∨ (x = z))) ∧ (w ∈ x))))) → ∀z. ((z ∈ y) → (z ∈ x))))))",
+      "expected_rpn": "((∀ ((B (→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) B) ((S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∧ B) (∈ C) B) B) (∀ (((→ ((∧ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) C) B) S) B) S) B) S) ∈ B) B) C) B) B) B) B) (∀ (((→ (∃ (((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (∈ C) B) B) B) S) ((S ((→ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (((S ((→ B) (∈ C) B) B) S) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((S ((∧ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((S ((∨ B) (∈ C) B) B) (= C) S) B) B) B) B) C) (∈ C) B) C) B) B) S) B) B) B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) S) B) B) C) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_false_elim",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_imp_1",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/omega_induction_client.zp"
+      ],
+      "verification": {
+        "steps": 5357,
+        "input_sha256": "734fef6a298ad7565f874f29bcfc97e68e05e1e053282cd039390f9eac9c7a68",
+        "dependency_sha256": {
+          "library/set/empty_unique.zp": "d36d6d7e23bf85e28709165bc6ebf5e5cb3bc4a2fab32880d2207cbc6957c760",
+          "library/set/infinity.zp": "cbdca168e11c3eaaf22ade93cc61ac6829cbfc81e4d62adb6205aaa93916e75f",
+          "library/set/omega.zp": "211a077ac96c0ca50c0104cd458c3f9e69fb8ec926f515a8687ed56982008d8b",
+          "library/set/omega_induction.zp": "734fef6a298ad7565f874f29bcfc97e68e05e1e053282cd039390f9eac9c7a68",
+          "library/set/subset_antisym.zp": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 3089,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_false_elim",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_imp_1",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.ordered_pair.kpair_exists",
+      "module": "library/set/ordered_pair.zp",
+      "source": "library/set/ordered_pair.zp",
+      "export": "kpair_exists",
+      "step": "kpair_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∃z. ∀w. ((w ∈ z) = (∀y. ((y ∈ w) = (y = x)) ∨ ∀z. ((z ∈ w) = ((z = x) ∨ (z = y)))))",
+      "expected_rpn": "((∀ ((∃ B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp"
+      ],
+      "verification": {
+        "steps": 4051,
+        "input_sha256": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+        "dependency_sha256": {
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 1624,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.ordered_pair",
+      "module": "library/set/ordered_pair.zp",
+      "source": "library/set/ordered_pair.zp",
+      "export": "kpair_injective",
+      "step": "kpair_injective",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. ∀w. ∀x0. (∀z. ((z ∈ x0) = (∀y. ((y ∈ z) = (y = x)) ∨ ∀w. ((w ∈ z) = ((w = x) ∨ (w = y))))) → (∀x. ((x ∈ x0) = (∀y. ((y ∈ x) = (y = z)) ∨ ∀y. ((y ∈ x) = ((y = z) ∨ (y = w))))) → ((x = z) ∧ (y = w))))",
+      "expected_rpn": "((∀ ((∀ B) (((∀ B) B) ((((∀ B) B) B) ((S ((B B) ((B B) ((S B) (((→ B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) B) B) B) B) B) ((((S ((C B) (((→ B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) B) B) B) S) B) ((B (C ((B B) ((∧ B) = B) B) B) B) = C) B) S) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp"
+      ],
+      "verification": {
+        "steps": 4051,
+        "input_sha256": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+        "dependency_sha256": {
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 2558,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.pair_exists_unique",
+      "module": "library/set/pair_exists_unique.zp",
+      "source": "library/set/pair_exists_unique.zp",
+      "export": "pair_exists_unique",
+      "step": "pair_exists_unique",
+      "theory": "zf",
+      "proposition": "∀x. ∃y. (∀z. ((z ∈ y) = ((z = x) ∨ (z = x))) ∧ ∀z. (∀y. ((y ∈ z) = ((y = x) ∨ (y = x))) → (z = y)))",
+      "expected_rpn": "((∃ ((S ((∧ B) ((((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) I S) B) B) ((∀ B) ((B (S ((→ B) ((((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) I S) B) B) B) (= C) C) B) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_forall_inst",
+        "ax_pair"
+      ],
+      "clients": [
+        "examples/set/replacement_client.zp"
+      ],
+      "verification": {
+        "steps": 722,
+        "input_sha256": "698105a13ab7016249f80b16d9e58e5cbf4b6d169a87ee3fbbade3b352c3f515",
+        "dependency_sha256": {
+          "library/set/pair_exists_unique.zp": "698105a13ab7016249f80b16d9e58e5cbf4b6d169a87ee3fbbade3b352c3f515",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 722,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_forall_inst",
+            "ax_pair"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.pair_unique",
+      "module": "library/set/pair_unique.zp",
+      "source": "library/set/pair_unique.zp",
+      "export": "pair_unique",
+      "step": "pair_unique",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. ∀w. (∀w. ((w ∈ z) = ((w = x) ∨ (w = y))) → (∀z. ((z ∈ w) = ((z = x) ∨ (z = y))) → (z = w)))",
+      "expected_rpn": "((∀ ((∀ B) (((∀ B) B) ((S ((S B) (((B B) B) (((→ B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) B) B) B) B) ((C ((B B) ((S B) (((→ B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) B) B) B) B) = C) S) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ext",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/pair_unique_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/replacement_client.zp"
+      ],
+      "verification": {
+        "steps": 244,
+        "input_sha256": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+        "dependency_sha256": {
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 244,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ext",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.power.power_exists",
+      "module": "library/set/power.zp",
+      "source": "library/set/power.zp",
+      "export": "power_exists",
+      "step": "power_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∃y. ∀z. ((z ∈ y) = ∀y. ((y ∈ z) → (y ∈ x)))",
+      "expected_rpn": "((∃ ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∀ B) (((S ((→ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_power"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/power_client.zp"
+      ],
+      "verification": {
+        "steps": 154,
+        "input_sha256": "4934b212a22ca9d1ed5e7ccfb9eb91718b1d1c930afca42bd1a14e4eb9900782",
+        "dependency_sha256": {
+          "library/set/power.zp": "4934b212a22ca9d1ed5e7ccfb9eb91718b1d1c930afca42bd1a14e4eb9900782"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 24,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_power"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.power",
+      "module": "library/set/power.zp",
+      "source": "library/set/power.zp",
+      "export": "power_self_mem",
+      "step": "power_self_mem",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (∀z. ((z ∈ y) = ∀y. ((y ∈ z) → (y ∈ x))) → (x ∈ y))",
+      "expected_rpn": "((∀ ((S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∀ B) (((S ((→ B) (∈ C) B) B) C) (∈ C) B) B) B) B) B) B) ∈ S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/power_client.zp"
+      ],
+      "verification": {
+        "steps": 154,
+        "input_sha256": "4934b212a22ca9d1ed5e7ccfb9eb91718b1d1c930afca42bd1a14e4eb9900782",
+        "dependency_sha256": {
+          "library/set/power.zp": "4934b212a22ca9d1ed5e7ccfb9eb91718b1d1c930afca42bd1a14e4eb9900782"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 130,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.relation.pairin_endpoints",
+      "module": "library/set/relation.zp",
+      "source": "library/set/relation.zp",
+      "export": "pairin_endpoints",
+      "step": "pairin_endpoints",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. ∀w. ∀x0. (∀w. ((w ∈ x) → ∃x. ((x ∈ y) ∧ ∃y. ((y ∈ z) ∧ ∀z. ((z ∈ w) = (∀y. ((y ∈ z) = (y = x)) ∨ ∀w. ((w ∈ z) = ((w = x) ∨ (w = y)))))))) → (∃y. ((y ∈ x) ∧ ∀x. ((x ∈ y) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀y. ((y ∈ x) = ((y = w) ∨ (y = x0)))))) → ((w ∈ y) ∧ (x0 ∈ z))))",
+      "expected_rpn": "((∀ ((∀ B) (((∀ B) B) ((((∀ B) B) B) ((S ((S B) (((B B) B) (((B B) B) (((→ B) B) (((∀ B) B) ((B (B (S ((→ B) (∈ C) B) B) B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((B (B (S ((= B) (∈ C) B) B) B) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) C) B) C) B) C) B) C) B) B) B) B) B) B) ((B (B (S ((S B) (((→ B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) ((B (C ((B B) ((∧ B) (∈ C) B) B) B) B) (∈ C) C) C) S) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/relation_client.zp"
+      ],
+      "verification": {
+        "steps": 9127,
+        "input_sha256": "5508d0e4f54d5b22224aa3c0b5b26c0bd89330d2d1e872e9994780899dd63899",
+        "dependency_sha256": {
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/relation.zp": "5508d0e4f54d5b22224aa3c0b5b26c0bd89330d2d1e872e9994780899dd63899",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 3200,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.relation",
+      "module": "library/set/relation.zp",
+      "source": "library/set/relation.zp",
+      "export": "function_value_unique",
+      "step": "function_value_unique",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. ∀w. ∀x0. ∀x1. ((∀w. ((w ∈ x) → ∃x. ((x ∈ y) ∧ ∃y. ((y ∈ z) ∧ ∀z. ((z ∈ w) = (∀y. ((y ∈ z) = (y = x)) ∨ ∀w. ((w ∈ z) = ((w = x) ∨ (w = y)))))))) ∧ ∀w. ((w ∈ y) → ∃y. (((y ∈ z) ∧ ∃z. ((z ∈ x) ∧ ∀x. ((x ∈ z) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀z. ((z ∈ x) = ((z = w) ∨ (z = y))))))) ∧ ∀x0. (((x0 ∈ z) ∧ ∃y. ((y ∈ x) ∧ ∀x. ((x ∈ y) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀y. ((y ∈ x) = ((y = w) ∨ (y = x0))))))) → (x0 = y))))) → (∃y. ((y ∈ x) ∧ ∀x. ((x ∈ y) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀y. ((y ∈ x) = ((y = w) ∨ (y = x0)))))) → (∃y. ((y ∈ x) ∧ ∀x. ((x ∈ y) = (∀y. ((y ∈ x) = (y = w)) ∨ ∀y. ((y ∈ x) = ((y = w) ∨ (y = x1)))))) → ((x0 ∈ z) → ((x1 ∈ z) → (x0 = x1))))))",
+      "expected_rpn": "((∀ ((∀ B) (((∀ B) B) ((((∀ B) B) B) (((((∀ B) B) B) B) ((C ((S B) (((B B) B) (((B B) B) (((B B) B) (((→ B) B) ((S ((S B) (((∧ B) B) (((∀ B) B) ((B (B (S ((→ B) (∈ C) B) B) B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((B (B (S ((= B) (∈ C) B) B) B) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) C) B) C) B) C) B) C) B) B) B) B) (((∀ B) B) (((B (S ((→ B) (∈ C) B) B) B) C) (((∃ B) B) ((S ((S B) (((S B) B) ((((∧ B) B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) ((((∀ B) B) B) ((C ((C B) (((B B) B) (((S B) B) ((((→ B) B) B) (((B (S ((∧ B) (∈ C) B) B) B) C) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) B) (= C) C) B) S) B) B) B) S) B) B) B) B) B) B) ((B (S ((S B) (((B B) B) (((→ B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) ((B (C ((B B) ((S B) (((→ B) B) (((∃ B) B) ((B (B (S ((∧ B) (∈ C) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) S) B) B) C) B) B) B) B) B) B) ((S ((B B) ((→ B) (∈ C) B) B) B) ((B (S ((→ B) (∈ C) B) B) B) = C) S) C) S) S) B) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/relation_client.zp"
+      ],
+      "verification": {
+        "steps": 9127,
+        "input_sha256": "5508d0e4f54d5b22224aa3c0b5b26c0bd89330d2d1e872e9994780899dd63899",
+        "dependency_sha256": {
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/ordered_pair.zp": "1cf7690285ef0a356964271d32af7b5302cf2b52b0b67e6d8641fab72bd28fd1",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/relation.zp": "5508d0e4f54d5b22224aa3c0b5b26c0bd89330d2d1e872e9994780899dd63899",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 7632,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.replacement_singleton",
+      "module": "library/set/replacement_singleton.zp",
+      "source": "library/set/replacement_singleton.zp",
+      "export": "singleton_image_exists",
+      "step": "singleton_image_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∃y. ∀z. ((z ∈ y) = ∃y. ((y ∈ x) ∧ ∀x. ((x ∈ z) = ((x = y) ∨ (x = y)))))",
+      "expected_rpn": "((∃ ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ((((((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B) I S) I B) C) C) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_ext",
+        "ax_forall_inst",
+        "ax_imp_1",
+        "ax_pair",
+        "ax_repl"
+      ],
+      "clients": [
+        "examples/set/replacement_client.zp"
+      ],
+      "verification": {
+        "steps": 1290,
+        "input_sha256": "c5dcedca16fb20b586ae7c4381446342fa94a25dd39197a9514aaf706a436c26",
+        "dependency_sha256": {
+          "library/set/pair_exists_unique.zp": "698105a13ab7016249f80b16d9e58e5cbf4b6d169a87ee3fbbade3b352c3f515",
+          "library/set/pair_unique.zp": "abac7c9263f4f1cc83270147a84013e25e4fd96e71fd4b5036b326e5d8bf9738",
+          "library/set/replacement_singleton.zp": "c5dcedca16fb20b586ae7c4381446342fa94a25dd39197a9514aaf706a436c26"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 1290,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_ext",
+            "ax_forall_inst",
+            "ax_imp_1",
+            "ax_pair",
+            "ax_repl"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.russell",
+      "module": "library/set/russell.zp",
+      "source": "library/set/russell.zp",
+      "export": "no_universal_set",
+      "step": "no_universal_set",
+      "theory": "zf",
+      "proposition": "∀x. ¬∀y. (y ∈ x)",
+      "expected_rpn": "(((→ (∀ (∈ C) B) B) False C) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_sep"
+      ],
+      "clients": [
+        "examples/set/russell_client.zp"
+      ],
+      "verification": {
+        "steps": 107,
+        "input_sha256": "0e589e586098ff50e92c805968ae610779b306ede833a442beac3c6380ff0456",
+        "dependency_sha256": {
+          "library/set/russell.zp": "0e589e586098ff50e92c805968ae610779b306ede833a442beac3c6380ff0456"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 107,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_sep"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.singleton_exists",
+      "module": "library/set/singleton_exists.zp",
+      "source": "library/set/singleton_exists.zp",
+      "export": "singleton_exists",
+      "step": "singleton_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∃y. ∀z. ((z ∈ y) = (z = x))",
+      "expected_rpn": "((∃ ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_pair"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/foundation_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/singleton_exists_client.zp"
+      ],
+      "verification": {
+        "steps": 112,
+        "input_sha256": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148",
+        "dependency_sha256": {
+          "library/set/logic/or_idem.zp": "017d2f646a8f420cb1a5f3162609bedb1edb06aa8a7106861e3c2cb4b0f6e519",
+          "library/set/singleton_exists.zp": "f51a2020d93dcee290e0f4cbb29a003ee75a0f6dd47b0ebb24de255de7ebc148"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 112,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_pair"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.singleton_unique",
+      "module": "library/set/singleton_unique.zp",
+      "source": "library/set/singleton_unique.zp",
+      "export": "singleton_unique",
+      "step": "singleton_unique",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. (∀z. ((z ∈ y) = (z = x)) → (∀y. ((y ∈ z) = (y = x)) → (y = z)))",
+      "expected_rpn": "((∀ ((∀ B) ((S ((B B) ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) ((B (S ((→ B) ((∀ B) (((S ((= B) (∈ C) B) B) C) (= C) B) B) B) B) B) = C) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ext",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/set/cantor_client.zp",
+        "examples/set/cantor_zfc_client.zp",
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/ordered_pair_client.zp",
+        "examples/set/relation_client.zp",
+        "examples/set/singleton_unique_client.zp"
+      ],
+      "verification": {
+        "steps": 153,
+        "input_sha256": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a",
+        "dependency_sha256": {
+          "library/set/singleton_unique.zp": "d9167aeaae14bca4f349dc88eb371de4f08c9ed612f927b182482852488a415a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 153,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ext",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.subset_antisym",
+      "module": "library/set/subset_antisym.zp",
+      "source": "library/set/subset_antisym.zp",
+      "export": "subset_antisym",
+      "step": "subset_antisym",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (∀z. ((z ∈ x) → (z ∈ y)) → (∀z. ((z ∈ y) → (z ∈ x)) → (x = y)))",
+      "expected_rpn": "((∀ ((S ((→ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) B) B) ((S ((→ B) (((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) C) B) B) = S) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ext",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/set/omega_client.zp",
+        "examples/set/omega_induction_client.zp",
+        "examples/set/subset_client.zp"
+      ],
+      "verification": {
+        "steps": 142,
+        "input_sha256": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a",
+        "dependency_sha256": {
+          "library/set/subset_antisym.zp": "8651bc9608c6928976050e88e9f28d2157290f4d02baff07f1d76fd19c19640a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 142,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ext",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.union.union_exists",
+      "module": "library/set/union.zp",
+      "source": "library/set/union.zp",
+      "export": "union_exists",
+      "step": "union_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∃y. ∀z. ((z ∈ y) = ∃y. ((y ∈ x) ∧ (z ∈ y)))",
+      "expected_rpn": "((∃ ((∀ B) (((S ((= B) (∈ C) B) B) C) ((∃ B) ((B (S ((∧ B) (∈ C) B) B) B) ∈ C) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_union"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/union_client.zp"
+      ],
+      "verification": {
+        "steps": 479,
+        "input_sha256": "cc073c241e58718597f2ee17340a8a6cf014cefadb8c1d384633882fa4c57abe",
+        "dependency_sha256": {
+          "library/set/union.zp": "cc073c241e58718597f2ee17340a8a6cf014cefadb8c1d384633882fa4c57abe"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 38,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_union"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set.union",
+      "module": "library/set/union.zp",
+      "source": "library/set/union.zp",
+      "export": "binary_union_exists",
+      "step": "binary_union_exists",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∃z. ∀w. ((w ∈ z) = ((w ∈ x) ∨ (w ∈ y)))",
+      "expected_rpn": "((∀ ((∃ B) (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B) ((B (S ((∨ B) (∈ C) B) B) B) (∈ C) C) B) B) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right",
+        "ax_pair",
+        "ax_union"
+      ],
+      "clients": [
+        "examples/set/cartesian_client.zp",
+        "examples/set/choice_client.zp",
+        "examples/set/choice_duplicate_fibers_client.zp",
+        "examples/set/choice_empty_index_client.zp",
+        "examples/set/union_client.zp"
+      ],
+      "verification": {
+        "steps": 479,
+        "input_sha256": "cc073c241e58718597f2ee17340a8a6cf014cefadb8c1d384633882fa4c57abe",
+        "dependency_sha256": {
+          "library/set/union.zp": "cc073c241e58718597f2ee17340a8a6cf014cefadb8c1d384633882fa4c57abe"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 441,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right",
+            "ax_pair",
+            "ax_union"
+          ]
+        }
+      }
+    }
+  ]
+}

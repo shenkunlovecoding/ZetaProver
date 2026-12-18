@@ -350,6 +350,22 @@ ZFC→ZF); ZF scripts cannot import ZFC-only choice proofs or call `ax_choice`.
 This establishes the ZF/ZFC rule split; it does not claim a proof of AC
 independence.
 
+
+### Set catalog and release evidence (v0.23.0, ZFC Z5)
+
+`library/set/catalog.json` and the generated `docs/set-library.md` are
+untrusted derived artifacts: `tools/build_set_catalog.py` replays each of the
+23 `library/set` sources and records its theory (`zf`/`zfc`), every public
+closed export with canonical RPN, conservative primitive axiom footprint, exact
+DAG footprint, source/dependency digests and independent clients.  The catalog
+also records all ten fixed set axioms (`ax_ext`, `ax_empty`, `ax_pair`, `ax_sep`,
+`ax_repl`, `ax_union`, `ax_power`, `ax_infinity`, `ax_foundation`, `ax_choice`)
+with their theories, stages and positive/negative evidence references.
+`tools/verify_set_catalog.py` independently rechecks the 39 catalog entries
+(23 sources), module/export coverage, client closure, evidence files/tests, and
+the checker fingerprint; the PA catalog scopes and their catalogs are unchanged.
+No trusted kernel rule is added by the catalog tooling.
+
 ### Value numbering (v0.17.0)
 
 `Kernel::enable_gvn()` adds an opt-in derivation store keyed by value number.

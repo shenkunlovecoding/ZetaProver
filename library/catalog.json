@@ -5,10 +5,10 @@
   "scope": "A0-A8",
   "description": "Kernel-checked statements of the PA-Core library.  Every entry is a closed theorem replayed by the checker, pinned to the source digests and to the exact primitive dependency footprint of its export.",
   "toolchain": {
-    "rules_sha256": "b27a8cfec4c1cebe27933f6212a875549360295e079fc466637ea6cf444fbad7",
+    "rules_sha256": "043fde9c0d6bfa6dde87c5710b1915663a0d5e3033e988e88ec6855a5456e31a",
     "checker_source_sha256": {
-      "Cargo.lock": "d2654dd1b209909f6f68573acb4a53439df8263570323ea1436a8a1091ce4fbc",
-      "Cargo.toml": "a03a931d6908a6793ec38f79adc21b2d93633ec045c2e709119716fc8f29a2aa",
+      "Cargo.lock": "d69cabc510544b93472e22cd0687b9f2ccb20d8d03957042ca95d5a2de025073",
+      "Cargo.toml": "160b8dd5e60c1d6eb70c9c0e69791c1da30a6d5ec1b9513b9ec2e91eb2201a12",
       "crates/zeta-cli/Cargo.toml": "4e6a426a4f66d194e9a430eae3477b00f0fd0ce40b9a3eb6ab7ab600ef5ec6b8",
       "crates/zeta-cli/src/main.rs": "f1e535e384bf18e22be913937646d48debb6278fff8b29809439060c022a6cb0",
       "crates/zeta-core/Cargo.toml": "fc2b30d22028cbd2a366b8f5c7d4459234343871adf944cc4a5438edaa451277",
