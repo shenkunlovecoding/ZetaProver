@@ -1,0 +1,22 @@
+# ZFC Z0 — ∀a ((∃x x ∈ a) → (∃y y ∈ a)).
+# Explicitly eliminates the existential and re-introduces it; not an identity proof.
+theory zf
+
+term P_x = λx. (x a ∈)
+term Q_y = λy. (y a ∈)
+term ExP = ($P_x ∃)
+term ExQ = ($Q_y ∃)
+term Goal = λa. (((λx. (x a ∈)) ∃) ((λy. (y a ∈)) ∃) →)
+
+h_ex = assume($ExP)
+h_px = assume((x $P_x))
+h_xa = unfold_pred(@h_px, $P_x, x)
+qx = fold_pred(@h_xa, $Q_y, x)
+intro = ax_ex_intro($Q_y, x)
+exq = mp(@qx, @intro)
+body = deduct(@exq, (x $P_x))
+elim = ex_elim($P_x, x, $ExQ, @h_ex, @body)
+imp = deduct(@elim, $ExP)
+goal = generalize(a, @imp)
+
+check ($Goal ∀)

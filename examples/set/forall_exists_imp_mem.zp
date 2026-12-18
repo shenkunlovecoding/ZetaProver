@@ -1,0 +1,15 @@
+# ZFC Z0 — ∀x ∃y (x ∈ y → x ∈ y), choosing witness y = x.
+theory zf
+
+term mem_xy = (x y ∈)
+term P_y = λy. ((x y ∈) (x y ∈) →)
+term P_x = λx. ((λy. ((x y ∈) (x y ∈) →)) ∃)
+
+h = assume((x x ∈))
+imp = deduct(@h, (x x ∈))
+py = fold_pred(@imp, $P_y, x)
+intro = ax_ex_intro($P_y, x)
+exists = mp(@py, @intro)
+goal = generalize(x, @exists)
+
+check ($P_x ∀)

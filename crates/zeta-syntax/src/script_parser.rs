@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 
+use zeta_core::Theory;
+
 use crate::script_ast::{Check, ImportBinding, ImportDef, Script, Step, TermDef};
 use crate::script_call::{
     is_identifier, matching_paren, parse_call, parse_term_at, split_args, ParseError,
@@ -22,6 +24,53 @@ pub fn parse_script(source: &str) -> Result<Script, ParseError> {
         }
 
         let (first, rest) = split_first_word(line);
+        // `theory` is only a declaration when it is the first word and is not
+        // the left-hand side of a step assignment (`theory = ...`).  This
+        // keeps the original PA grammar in which `theory` is an ordinary
+        // identifier.
+        if first == "theory" && !rest.starts_with('=') {
+            if seen_statement {
+                return Err(ParseError {
+                    line: line_no,
+                    message: "`theory` declaration must appear before other statements".to_owned(),
+                });
+            }
+            if script.theory_line.is_some() {
+                return Err(ParseError {
+                    line: line_no,
+                    message: "duplicate `theory` declaration".to_owned(),
+                });
+            }
+            let mut parts = rest.split_whitespace();
+            let Some(name) = parts.next() else {
+                return Err(ParseError {
+                    line: line_no,
+                    message: "`theory` requires `pa`, `zf`, or `zfc`".to_owned(),
+                });
+            };
+            if parts.next().is_some() {
+                return Err(ParseError {
+                    line: line_no,
+                    message: "`theory` takes exactly one argument: `pa`, `zf`, or `zfc`".to_owned(),
+                });
+            }
+            let theory = match name {
+                "pa" => Theory::Pa,
+                "zf" => Theory::Zf,
+                "zfc" => Theory::Zfc,
+                other => {
+                    return Err(ParseError {
+                        line: line_no,
+                        message: format!(
+                            "unknown theory `{other}`; expected lowercase `pa`, `zf`, or `zfc`"
+                        ),
+                    });
+                }
+            };
+            script.theory = theory;
+            script.theory_line = Some(line_no);
+            continue;
+        }
         if first.eq_ignore_ascii_case("classical") {
             if !rest.is_empty() {
                 return Err(ParseError {

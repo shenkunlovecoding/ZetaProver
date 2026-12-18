@@ -1212,6 +1212,12 @@ mod tests {
     fn generalize_closes_a_parameter_and_matches_fold_plus_forall() {
         let mut k = Kernel::new();
         let x = k.atom("x");
+        // Pin x to the PA domain before both abstractions.  The Z0 kernel
+        // constrains generalized parameters to the individual domain, so a
+        // later `forall_intro` can make the abstracted parameter's sort known;
+        // both comparisons below must observe the same query state.
+        let natp_x = k.app(k.consts().natp, &[x]);
+        k.ensure_prop(natp_x).expect("pin x : Nat");
         let body = k.ax_eq_refl(x).expect("x = x"); // closed, normal form
         let pred = crate::bracket::abstract_over(&mut k, x, body.prop()).expect("abstract");
 

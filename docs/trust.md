@@ -1,7 +1,7 @@
 # Trust model and soundness
 
 This document describes what ZetaProver trusts, why the kernel rules are sound,
-and what is explicitly **not** claimed by the v0.16.0 prototype.
+and what is explicitly **not** claimed by the v0.18.0 implementation.
 
 ## Trusted computing base
 
@@ -83,18 +83,22 @@ theorem is nevertheless reconstructed against the **intended simply typed
 reading** by [`crates/zeta-core/src/sort.rs`](../crates/zeta-core/src/sort.rs)
 before the `Thm` is created:
 
-* There is a domain of values containing a type of natural numbers and a type of
-  propositions (two truth values).
+* There is a domain of values containing a type of natural numbers, a type of
+  sets (the individual domain of ZF/ZFC), and a type of propositions (two truth
+  values).
 * Every atom has a simply typed signature, e.g. `0 : Nat`,
   `succ : Nat → Nat`, `+ : Nat → Nat → Nat`, `natp : Nat → Prop`,
-  `→ : Prop → Prop → Prop`, `∀ : (Nat → Prop) → Prop`,
-  `∃ : (Nat → Prop) → Prop`, `≤ : Nat → Nat → Prop`,
-  `< : Nat → Nat → Prop`.
+  `→ : Prop → Prop → Prop`, `∀ : (D → Prop) → Prop`,
+  `∃ : (D → Prop) → Prop` (with `D = Nat` in PA and `D = Set` in ZF/ZFC),
+  `∈ : Set → Set → Prop`, `≤ : Nat → Nat → Prop`, `< : Nat → Nat → Prop`.
 * Application is curried typed application; an atom is also allowed to be a
   function argument only when its type permits it.
-* `=` denotes identity (Leibniz equality); `→` is material implication and `∀`
-  / `∃` quantify over natural numbers.  On propositions, `=` is truth-value
-  equality, and `ax_iff_intro` assumes the corresponding extensionality.
+* `=` denotes identity (Leibniz equality); `→` is material implication.  `∀` /
+  `∃` quantify over the kernel's individual domain: natural numbers in PA, sets
+  in ZF/ZFC.  On propositions, `=` is truth-value equality, and `ax_iff_intro`
+  assumes the corresponding extensionality.  `∈` is membership in ZF/ZFC
+  (`x ∈ a` has the element `x` left and the container `a` right); in PA `∈`
+  remains an ordinary parameter name.
 * The combinators denote the usual functions on the appropriate function spaces.
 
 Under this reading every axiom below is valid in the standard set-theoretic
@@ -114,10 +118,12 @@ Consequences:
   `natp` and `succ` expect a `Nat`;
 * an equality must compare two terms of the same sort;
 * one parameter cannot be used at two incompatible sorts in one kernel;
-* `∀ p` requires `p : Nat → Prop`, so universal quantification ranges over
-  naturals only;
-* `∃ p` has the same `(Nat → Prop) → Prop` signature, so existential
-  quantification also ranges over naturals only;
+* `∀ p` requires `p : D → Prop` and `∃ p` has the same `(D → Prop) → Prop`
+  signature, where `D = Nat` in PA and `D = Set` in ZF/ZFC;
+* in set theories every arithmetic constant (`0`, `succ`, `+`, `*`, `natp`,
+  `≤`, `<`, `-`) and the Nat-specific combinator `Φ` is rejected by the sort
+  gate with an error naming the constant and theory; they remain reserved names
+  and never fall through into free parameters;
 * `≤` and `<` require two `Nat` arguments and produce a `Prop`.
 
 The checker can only reject; it never rewrites, normalises or infers a
@@ -126,6 +132,44 @@ substitution and the parameter-sort table, so a rejected theorem has no effect
 on later checks.  It is part of the trusted core because letting an ill-sorted
 instantiation through would defeat the intended-model reading of the axioms.
 Untrusted parsing and display are not involved.
+
+### Theories and the individual domain (v0.18.0, ZFC Z0)
+
+A `Kernel` carries an immutable `Theory` chosen at construction:
+`Theory::Pa` (the default for `Kernel::new`, `Default`, `Session::new` and the
+old GVN entry), `Theory::Zf`, or `Theory::Zfc`.  A kernel never switches theory
+and a frame only isolates parameters.  The theory selects the individual
+domain of `∀`/`∃` (`Nat` for PA, `Set` for ZF/ZFC), enables `∈` as a built-in
+constant with signature `Set → Set → Prop` in ZF/ZFC, and disables the PA-only
+arithmetic vocabulary and `Φ` in set theories at the trusted sort gate.  In PA
+`∈` is not reserved, so old PA scripts that used it as an ordinary parameter
+keep their old meaning; no PA RPN or primitive step counts changed.
+
+Quantifier rules explicitly constrain their eigenparameter or witness to the
+current domain in the *same* sort transaction as the final proposition check:
+`forall_intro`, `ex_elim`, `ax_forall_inst` and `ax_ex_intro`.  This matters for
+constant predicates such as `K P`: even when the predicate body ignores the
+variable, the generalized parameter or witness must be a `Nat` in PA and a `Set`
+in ZF/ZFC.  Failure rolls back every binding, success commits the domain
+constraint, and a GVN hit still validates the domain check, so a cached theorem
+can never bypass it.  A disabled signature is rejected as ill-sorted rather
+than becoming a free parameter.
+
+The untrusted script layer reads a top-of-file `theory pa|zf|zfc` declaration
+(default PA) and selects a kernel of the same theory; an explicit mismatch is
+rejected before execution.  Imports obey the theory edge table
+PA → PA, ZF → ZF, ZFC → ZF or ZFC, validated from each current source file's
+declaration before the cache is consulted; cache keys include declared theory,
+caller theory and effective classical permission.  Set-theory scripts allow
+`ax_lem` by default (an explicit `classical` declaration is accepted but
+redundant), while PA keeps its opt-in `classical` gate and import restriction.
+The JSON report for set scripts adds `theory` and a stable, deduplicated
+`used_axioms` list (a conservative dependency list, not a minimal axiom set).
+
+Z0 adds **no set-specific axioms**.  It proves only common-logic theorems over
+the Set domain (for example `∀x ∃y (y = x)`), and ZF/ZFC remain incomplete until
+extensionality, empty set, pairing and the later milestones are implemented;
+all set-specific axioms remain future trusted work reviewed under this model.
 
 ### Value numbering (v0.17.0)
 
@@ -312,7 +356,8 @@ The M3 proof then uses induction to conclude `∀n. natp n → 0 + n = n`.
 ### Universal instantiation
 
 `(∀p) → (p x)` for a predicate term `p` and a term `x`.  If `p` holds for every
-natural, it holds at `x`.
+value of the theory's individual domain, it holds at `x`; the kernel explicitly
+requires `x` to have that domain sort even when `p` ignores `x`.
 
 ### Universal generalization
 
@@ -320,10 +365,10 @@ natural, it holds at `x`.
 ∀-intro:  Γ ⊢ p x  ⟹  Γ ⊢ ∀p     provided x is a parameter,
                                   x does not occur in p,
                                   x does not occur in Γ,
-                                  and p : Nat → Prop
+                                  and p : D → Prop (D = Nat in PA, Set in ZF/ZFC), with x explicitly constrained to D
 ```
 
-`x` is a schematic placeholder ("an admissible arbitrary natural"), not a
+`x` is a schematic placeholder ("an admissible arbitrary domain element"), not a
 constant.  If the derivation establishes `p` at such a placeholder and neither
 `p` nor any open hypothesis mentions it, then the proof works for every value,
 which is exactly `∀p`.  Binding a reserved constant (`0`, `succ`, …) is rejected
@@ -333,7 +378,8 @@ argument is in [design.md](design.md).
 
 ### Existential introduction and elimination
 
-`ax_ex_intro(p, x)` proves `p x → ∃p`; any well-sorted term `x` is a witness.
+`ax_ex_intro(p, x)` proves `p x → ∃p`; any well-sorted term `x` of the current
+individual domain is a witness (the domain is checked explicitly).
 
 ```text
 ∃-intro:  Γ ⊢ p x        ⟹  Γ ⊢ ∃p
@@ -487,7 +533,10 @@ that axiom (`examples/classical_dne.zp`, 14 steps), so no second classical
 schema is needed.
 
 The `classical` declaration is enforced by the untrusted executor, which also
-propagates classicality through imports and through the per-run import cache.  A
+propagates classicality through imports and through the per-run import cache.
+In ZF/ZFC scripts classical logic is allowed by default (an explicit `classical`
+declaration is accepted but redundant); PA keeps the opt-in gate.  The kernel
+still sort-checks every `ax_lem` instance in every theory.  A
 bug in that policy can only make a classical derivation *look* constructive; it
 cannot make a constructively unprovable theorem appear, because the kernel still
 checks every `ax_lem` instance against the trusted axiom.  The reverse claim -
@@ -629,9 +678,13 @@ reported.
 * **Propositional extensionality is an axiom.**  `ax_iff_intro` is the only
   introduction direction for `=` on propositions.  It is assumed, not derived;
   the consistency argument is the truth-value reading of `Prop`.
-* **Quantifiers range over `Nat` only.**  `∀` and `∃` both have signature
-  `(Nat → Prop) → Prop`; there is no quantification over `Prop`, over function
-  spaces or over multiple sorts.
+* **Quantifier domain is fixed by the theory.**  `∀` and `∃` have signature
+  `(D → Prop) → Prop` with `D = Nat` in PA and `D = Set` in ZF/ZFC.  There is no
+  quantification over `Prop`, over function spaces or over multiple sorts in one
+  kernel.  ZF/ZFC currently implement only Z0 (domain switching and membership);
+  set-specific axioms (extensionality, empty set, pairing, separation,
+  replacement, foundation, choice) are not yet implemented and ZFC is not
+  claimed complete.
 * **The order theory covers `Nat` only.**  `≤` is a linear order with
   totality, trichotomy, decidability and the `x ≤ y ↔ ∃k. x + k = y`
   characterization (`library/nat/order/`), all derived from the fixed order
@@ -667,7 +720,7 @@ reported.
 * **First-occurrence rewriting is coarse.**  `rewrite` selects the first
   root-first, left-to-right occurrence; use `rewrite_at` when several occurrences are possible.
 * **Sequential checking.**  The dependency graph is explicit and could be checked
-  in parallel, but v0.16.0 does not do so.
+  in parallel, but v0.18.0 still checks sequentially.
 * **Imports are source replay, not a portable theorem binary.** Paths must be
   available to the checker, imports run sequentially in one kernel, and the
   replay cache is per process.  A cross-run cache would need a proof

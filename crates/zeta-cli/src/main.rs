@@ -12,9 +12,9 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::process;
 
-use zeta_core::Kernel;
-use zeta_syntax::rules::{is_classical_axiom, AXIOMS, INFERENCE_RULES, MACROS};
-use zeta_syntax::{execute_with_base, parse_script, pretty};
+use zeta_core::{Kernel, Theory};
+use zeta_syntax::rules::{is_classical_axiom, rule_allowed_in, AXIOMS, INFERENCE_RULES, MACROS};
+use zeta_syntax::{execute_with_base, parse_script, pretty, Session};
 
 const USAGE: &str = "\
 ZetaProver — a flat, point-free theorem prover for AI
@@ -22,7 +22,7 @@ ZetaProver — a flat, point-free theorem prover for AI
 USAGE:
     zetaprover check <FILE> [--verbose] [--json] [--gvn] [--gvn-report]
     zetaprover batch [--gvn] [--dump] <FILE>...
-    zetaprover rules
+    zetaprover rules [--theory pa|zf|zfc]
     zetaprover --help
     zetaprover --version
 
@@ -59,7 +59,38 @@ fn run(args: &[String]) -> i32 {
             0
         }
         "rules" => {
-            print_rules();
+            let mut theory = Theory::Pa;
+            let mut index = 1;
+            while index < args.len() {
+                let arg = args[index].as_str();
+                let value = if arg == "--theory" {
+                    let Some(value) = args.get(index + 1) else {
+                        eprintln!("error: `--theory` requires pa, zf, or zfc");
+                        return 2;
+                    };
+                    index += 2;
+                    value.as_str()
+                } else if let Some(value) = arg.strip_prefix("--theory=") {
+                    index += 1;
+                    value
+                } else if arg == "-h" || arg == "--help" {
+                    print!("{USAGE}");
+                    return 0;
+                } else {
+                    eprintln!("error: unknown option `{arg}`");
+                    return 2;
+                };
+                theory = match value {
+                    "pa" => Theory::Pa,
+                    "zf" => Theory::Zf,
+                    "zfc" => Theory::Zfc,
+                    other => {
+                        eprintln!("error: unknown theory `{other}`; expected pa, zf, or zfc");
+                        return 2;
+                    }
+                };
+            }
+            print_rules(theory);
             0
         }
         "batch" => {
@@ -128,12 +159,10 @@ fn run(args: &[String]) -> i32 {
 
 /// Checks many scripts in one long-lived session and reports the amortization.
 fn batch(files: &[&str], gvn: bool, dump: bool) -> i32 {
-    let mut session = if gvn {
-        zeta_syntax::Session::with_gvn()
-    } else {
-        zeta_syntax::Session::new()
-    };
     let started = std::time::Instant::now();
+    // Each theory gets its own session: a kernel owns one arena and one import
+    // cache, so `TermId` and `Thm` values must never cross between pools.
+    let mut pools: HashMap<Theory, Session> = HashMap::new();
     let mut steps = 0usize;
     let mut failed = 0;
     for file in files {
@@ -153,6 +182,14 @@ fn batch(files: &[&str], gvn: bool, dump: bool) -> i32 {
                 continue;
             }
         };
+        let theory = script.theory;
+        let session = pools.entry(theory).or_insert_with(|| {
+            if gvn {
+                Session::with_theory_gvn(theory)
+            } else {
+                Session::with_theory(theory)
+            }
+        });
         let base = Path::new(file).parent().unwrap_or_else(|| Path::new("."));
         match session.check(&script, base) {
             Ok(execution) => {
@@ -172,10 +209,11 @@ fn batch(files: &[&str], gvn: bool, dump: bool) -> i32 {
         }
     }
     let elapsed = started.elapsed();
+    let cached_imports: usize = pools.values().map(Session::cached_imports).sum();
     println!(
         "batch: {} scripts, {steps} steps, {} cached imports, {:.2?}{}",
         files.len(),
-        session.cached_imports(),
+        cached_imports,
         elapsed,
         if failed > 0 {
             format!(", {failed} failed")
@@ -183,7 +221,20 @@ fn batch(files: &[&str], gvn: bool, dump: bool) -> i32 {
             String::new()
         }
     );
-    if let Some(stats) = session.kernel().gvn_stats() {
+    if gvn {
+        let mut stats = zeta_core::GvnStats::default();
+        for session in pools.values() {
+            if let Some(pool) = session.kernel().gvn_stats() {
+                stats.lookups += pool.lookups;
+                stats.hits += pool.hits;
+                stats.inserted += pool.inserted;
+                stats.distinct += pool.distinct;
+                stats.gate_lookups += pool.gate_lookups;
+                stats.gate_hits += pool.gate_hits;
+                stats.sort_hits += pool.sort_hits;
+                stats.sort_misses += pool.sort_misses;
+            }
+        }
         println!(
             "  gvn: {} of {} derivations reused ({:.1}%), sort {} of {} memoized ({:.1}%)",
             stats.hits,
@@ -227,7 +278,7 @@ fn check(file: &str, verbose: bool, json: bool, gvn: bool, gvn_report: bool) -> 
     };
 
     let started = std::time::Instant::now();
-    let mut kernel = Kernel::new();
+    let mut kernel = Kernel::with_theory(script.theory);
     if gvn {
         kernel.enable_gvn();
     }
@@ -317,6 +368,13 @@ fn check(file: &str, verbose: bool, json: bool, gvn: bool, gvn_report: bool) -> 
             execution.steps.len()
         );
     }
+    if kernel.theory() != Theory::Pa {
+        println!(
+            "  theory: {} ({})",
+            kernel.theory().name(),
+            stage_summary(kernel.theory())
+        );
+    }
     println!("  ⊢ {}", pretty(&kernel, conclusion));
     println!("  rpn: {}", kernel.rpn(conclusion));
     0
@@ -332,19 +390,40 @@ fn read_source(file: &str) -> io::Result<String> {
     }
 }
 
-fn print_rules() {
+/// Human-readable status of the theory implementation stage.
+fn stage_summary(theory: Theory) -> &'static str {
+    match theory {
+        Theory::Pa => "PA arithmetic theory",
+        Theory::Zf => "implemented through Z0: Set quantifiers/membership only; no set axioms yet",
+        Theory::Zfc => {
+            "implemented through Z0: Set quantifiers/membership only; no set axioms yet; ZFC incomplete"
+        }
+    }
+}
+
+fn print_rules(theory: Theory) {
+    let set_mode = theory != Theory::Pa;
     println!(
         "ZetaProver {} — kernel rule vocabulary\n",
         env!("CARGO_PKG_VERSION")
     );
+    if set_mode {
+        println!("Theory: {} ({})\n", theory.name(), stage_summary(theory));
+    }
 
     println!("Inference rules (derivations; `assume` opens, `deduct` discharges):");
-    for rule in INFERENCE_RULES {
+    for rule in INFERENCE_RULES
+        .iter()
+        .filter(|rule| rule_allowed_in(rule.name, theory))
+    {
         println!("  {:<34} {}", rule.signature, rule.summary);
     }
 
     println!("\nAxiom schemas (all arguments are terms):");
-    for axiom in AXIOMS {
+    for axiom in AXIOMS
+        .iter()
+        .filter(|axiom| rule_allowed_in(axiom.name, theory))
+    {
         let marker = if is_classical_axiom(axiom.name) {
             "  [classical]"
         } else {
@@ -352,53 +431,109 @@ fn print_rules() {
         };
         println!("  {:<34} {}{marker}", axiom.signature, axiom.summary);
     }
-    println!(
-        "\nAxioms marked [classical] are only usable in a script that declares\n`classical` at the top; importing a proof that uses them requires the same."
-    );
-
-    println!("\nSort discipline (checked at the kernel boundary, no AST tags):");
-    println!("  {:<34}", "False : Prop");
-    println!("  {:<34}", "0 : Nat, succ : Nat -> Nat");
-    println!("  {:<34}", "+ : Nat -> Nat -> Nat");
-    println!("  {:<34}", "* : Nat -> Nat -> Nat");
-    println!("  {:<34}", "natp : Nat -> Prop");
-    println!("  {:<34}", "= : A -> A -> Prop");
-    println!("  {:<34}", "→ : Prop -> Prop -> Prop");
-    println!("  {:<34}", "∀ : (Nat -> Prop) -> Prop");
-    println!("  {:<34}", "∃ : (Nat -> Prop) -> Prop");
-    println!("  {:<34}", "≤ : Nat -> Nat -> Prop");
-    println!("  {:<34}", "< : Nat -> Nat -> Prop");
-    println!("  {:<34}", "- : Nat -> Nat -> Nat (truncated subtraction)");
-    println!("  {:<34}", "∨ : Prop -> Prop -> Prop");
-    println!("  {:<34} usual combinator signatures", "I, K, B, C, S, Φ");
-    println!("  every other atom is a parameter with one persistent sort");
-    println!("  ill-sorted instances (e.g. `natp (natp 0)`) are rejected");
-
-    println!("\nDerived-rule macros (untrusted; they expand to primitive calls):");
-    for mac in MACROS {
-        println!("  {:<46} {}", mac.signature, mac.summary);
-        println!("  {:<46} expands to: {}", "", mac.expansion);
+    if set_mode {
+        println!(
+            "\nAxioms marked [classical] are available by default in {} scripts;\nclassical use is still recorded in the axiom dependency list.",
+            theory.name().to_uppercase()
+        );
+    } else {
+        println!(
+            "\nAxioms marked [classical] are only usable in a script that declares\n`classical` at the top; importing a proof that uses them requires the same."
+        );
     }
 
-    println!("\nProof scripts are flat and SSA-style:");
-    println!("  term G = (+ 0 C)");
-    println!("  plus0 = ax_plus_0()");
-    println!("  px = instantiate_mp(@plus0, $P, x)");
-    println!("  goal = forall_intro($P, x, @px)");
-    println!("  check ((→ natp (= (+ 0 C) I Φ) Φ) ∀)");
-    println!();
-    println!("Hilbert deduction stays flat: each step carries its own hypothesis set.");
-    println!("  h = assume($natp_x)                 # ⊢ natp x        [open: natp x]");
-    println!("  step = deduct(@proof, $natp_x)      # ⊢ natp x → P");
-    println!("  goal = nat_ind($p, @base, @step)    # macro: ax_nat_ind + mp + mp");
-    println!("The final derivation must be closed (Γ = ∅).");
-    println!();
-    println!("Lambdas are bracket-abstracted; predicate folds are proof-producing macros.");
-    println!("  term p = λn. ((0 n +) n =)          # ⟹ (= (0 +) I Φ)");
-    println!("  eq00 = ...                          # ⊢ 0 + 0 = 0");
-    println!("  base = fold_pred(@eq00, $p, 0)      # ⊢ p 0");
-    println!("  h = assume((x $p))");
-    println!("  u = unfold_pred(@h, $p, x)          # ⊢ 0 + x = x");
+    println!("\nSort discipline (checked at the kernel boundary, no AST tags):");
+    if set_mode {
+        println!("  {:<34}", "False : Prop");
+        println!("  {:<34}", "= : A -> A -> Prop");
+        println!("  {:<34}", "→ : Prop -> Prop -> Prop");
+        println!("  {:<34}", "∀ : (Set -> Prop) -> Prop");
+        println!("  {:<34}", "∃ : (Set -> Prop) -> Prop");
+        println!("  {:<34}", "∈ : Set -> Set -> Prop");
+        println!("  {:<34}", "∨ : Prop -> Prop -> Prop");
+        println!("  {:<34} usual combinator signatures", "I, K, B, C, S");
+        println!("  every other atom is a parameter with one persistent sort");
+        println!("  ill-sorted instances are rejected");
+    } else {
+        println!("  {:<34}", "False : Prop");
+        println!("  {:<34}", "0 : Nat, succ : Nat -> Nat");
+        println!("  {:<34}", "+ : Nat -> Nat -> Nat");
+        println!("  {:<34}", "* : Nat -> Nat -> Nat");
+        println!("  {:<34}", "natp : Nat -> Prop");
+        println!("  {:<34}", "= : A -> A -> Prop");
+        println!("  {:<34}", "→ : Prop -> Prop -> Prop");
+        println!("  {:<34}", "∀ : (Nat -> Prop) -> Prop");
+        println!("  {:<34}", "∃ : (Nat -> Prop) -> Prop");
+        println!("  {:<34}", "≤ : Nat -> Nat -> Prop");
+        println!("  {:<34}", "< : Nat -> Nat -> Prop");
+        println!("  {:<34}", "- : Nat -> Nat -> Nat (truncated subtraction)");
+        println!("  {:<34}", "∨ : Prop -> Prop -> Prop");
+        println!("  {:<34} usual combinator signatures", "I, K, B, C, S, Φ");
+        println!("  every other atom is a parameter with one persistent sort");
+        println!("  ill-sorted instances (e.g. `natp (natp 0)`) are rejected");
+    }
+
+    println!("\nDerived-rule macros (untrusted; they expand to primitive calls):");
+    for mac in MACROS
+        .iter()
+        .filter(|mac| rule_allowed_in(mac.name, theory))
+    {
+        // Φ is PA-only: in set theories bracket abstraction falls back to
+        // I/K/B/C/S, so the normal form never contains Φ there.
+        let summary = if set_mode {
+            mac.summary.replace("I/K/B/C/S/Φ", "I/K/B/C/S")
+        } else {
+            mac.summary.to_owned()
+        };
+        let expansion = if set_mode {
+            mac.expansion.replace("I/K/B/C/S/Φ", "I/K/B/C/S")
+        } else {
+            mac.expansion.to_owned()
+        };
+        println!("  {:<46} {}", mac.signature, summary);
+        println!("  {:<46} expands to: {}", "", expansion);
+    }
+
+    if set_mode {
+        println!("\nProof scripts are flat and SSA-style:");
+        println!("  theory zf");
+        println!("  term P_y = λy. (y x =)");
+        println!("  refl = ax_eq_refl(x)");
+        println!("  py = fold_pred(@refl, $P_y, x)");
+        println!("  intro = ax_ex_intro($P_y, x)");
+        println!("  exists = mp(@py, @intro)");
+        println!("  goal = generalize(x, @exists)");
+        println!();
+        println!("Hilbert deduction stays flat: each step carries its own hypothesis set.");
+        println!("  h = assume((x a ∈))                 # ⊢ x ∈ a          [open: x ∈ a]");
+        println!("  step = deduct(@h, (x a ∈))          # ⊢ x ∈ a → x ∈ a");
+        println!("The final derivation must be closed (Γ = ∅).");
+        println!();
+        println!("Lambdas are bracket-abstracted into I/K/B/C/S; predicate folds are proof-producing macros.");
+        println!("  term p = λx. (x a ∈)                # x ∈ a predicate");
+        println!("  h = assume((x $p))");
+        println!("  u = unfold_pred(@h, $p, x)");
+    } else {
+        println!("\nProof scripts are flat and SSA-style:");
+        println!("  term G = (+ 0 C)");
+        println!("  plus0 = ax_plus_0()");
+        println!("  px = instantiate_mp(@plus0, $P, x)");
+        println!("  goal = forall_intro($P, x, @px)");
+        println!("  check ((→ natp (= (+ 0 C) I Φ) Φ) ∀)");
+        println!();
+        println!("Hilbert deduction stays flat: each step carries its own hypothesis set.");
+        println!("  h = assume($natp_x)                 # ⊢ natp x        [open: natp x]");
+        println!("  step = deduct(@proof, $natp_x)      # ⊢ natp x → P");
+        println!("  goal = nat_ind($p, @base, @step)    # macro: ax_nat_ind + mp + mp");
+        println!("The final derivation must be closed (Γ = ∅).");
+        println!();
+        println!("Lambdas are bracket-abstracted; predicate folds are proof-producing macros.");
+        println!("  term p = λn. ((0 n +) n =)          # ⟹ (= (0 +) I Φ)");
+        println!("  eq00 = ...                          # ⊢ 0 + 0 = 0");
+        println!("  base = fold_pred(@eq00, $p, 0)      # ⊢ p 0");
+        println!("  h = assume((x $p))");
+        println!("  u = unfold_pred(@h, $p, x)          # ⊢ 0 + x = x");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -490,6 +625,23 @@ fn emit_json_success(file: &str, kernel: &Kernel, execution: &zeta_syntax::Execu
     println!("{{");
     println!("  \"ok\": true,");
     println!("  \"file\": \"{}\",", json_escape(file));
+    if kernel.theory() != Theory::Pa {
+        println!("  \"theory\": \"{}\",", kernel.theory().name());
+        println!("  \"stage\": \"Z0\",");
+        println!(
+            "  \"stage_note\": \"{}\",",
+            json_escape(stage_summary(kernel.theory()))
+        );
+        let mut axioms = execution.used_axioms.clone();
+        axioms.sort();
+        axioms.dedup();
+        let used = axioms
+            .iter()
+            .map(|axiom| format!("\"{}\"", json_escape(axiom)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        println!("  \"used_axioms\": [{}],", used);
+    }
     println!("  \"step_count\": {},", execution.steps.len());
     println!("  \"steps\": [");
     for (index, step) in execution.steps.iter().enumerate() {

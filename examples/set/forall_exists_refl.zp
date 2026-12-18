@@ -1,0 +1,14 @@
+# ZFC Z0 — ∀x ∃y (y = x), using only common logic and equality.
+# No set-specific axioms are used: this checks the Set quantifier domain.
+theory zf
+
+term P_y = λy. (y x =)
+term P_x = λx. ((λy. (y x =)) ∃)
+
+refl = ax_eq_refl(x)
+py = fold_pred(@refl, $P_y, x)
+intro = ax_ex_intro($P_y, x)
+exists = mp(@py, @intro)
+goal = generalize(x, @exists)
+
+check ($P_x ∀)

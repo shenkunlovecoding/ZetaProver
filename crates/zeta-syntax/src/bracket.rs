@@ -25,7 +25,7 @@
 //! S handles duplication at every simply typed sort. The compact Φ fork is
 //! used only when read-only inference establishes a Nat input and Prop result.
 
-use zeta_core::{AtomId, Kernel, TermId};
+use zeta_core::{AtomId, Kernel, TermId, Theory};
 
 /// Compiles `λvar. body` into a point-free term.
 ///
@@ -82,7 +82,11 @@ fn abstract_term(
     // Optimized rule for an application whose last two arguments mention the
     // variable, while the head and the earlier arguments do not.  This is what
     // turns `λn. 0 + n = n` into `Φ(=, (+ 0), I)`.
-    if head != var_atom && args.len() >= 2 && kernel.term_is_nat_predicate_body(body, var) {
+    if head != var_atom
+        && args.len() >= 2
+        && matches!(kernel.theory(), Theory::Pa)
+        && kernel.term_is_nat_predicate_body(body, var)
+    {
         let split = args.len() - 2;
         let (prefix_args, last_two) = args.split_at(split);
         let left_has = occurs(kernel, last_two[0], var_atom);

@@ -16,17 +16,28 @@ pub(super) struct ImportedExports {
     pub(super) uses_classical: bool,
 }
 
+/// Borrowed destinations updated by a checked import.
+pub(super) struct ExportEnv<'a> {
+    pub(super) kernel: &'a Kernel,
+    pub(super) executed: &'a mut Vec<ExecutedStep>,
+    pub(super) thm_env: &'a mut HashMap<String, Thm>,
+    pub(super) term_env: &'a mut HashMap<String, TermId>,
+}
+
 pub(super) fn apply(
     import: &ImportDef,
     imported: &RunResult,
     replayed: bool,
     beta_proofs: Vec<(String, Expansion, Vec<Vec<usize>>)>,
-    script_classical: bool,
-    kernel: &Kernel,
-    executed: &mut Vec<ExecutedStep>,
-    thm_env: &mut HashMap<String, Thm>,
-    term_env: &mut HashMap<String, TermId>,
+    classical_allowed: bool,
+    env: ExportEnv<'_>,
 ) -> Result<ImportedExports, ExecError> {
+    let ExportEnv {
+        kernel,
+        executed,
+        thm_env,
+        term_env,
+    } = env;
     let mut beta_graphs = Vec::new();
     for (name, expansion, parents) in beta_proofs {
         if imported.thms.contains_key(&name) {
@@ -86,7 +97,7 @@ pub(super) fn apply(
             .entry(format!("{}::{}", import.name, name))
             .or_insert(*term);
     }
-    if imported.uses_classical && !script_classical {
+    if imported.uses_classical && !classical_allowed {
         return Err(ExecError {
             line: import.line,
             step: Some(format!("import {}", import.name)),

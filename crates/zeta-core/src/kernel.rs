@@ -92,6 +92,42 @@ use crate::term::{Arena, AtomId, TermId};
 
 static NEXT_KERNEL_ID: AtomicU64 = AtomicU64::new(1);
 
+/// The background theory a [`Kernel`] instance serves.
+///
+/// The theory is fixed when the kernel is constructed.  `Pa` uses `Nat` as the
+/// individual domain and exposes the arithmetic and `Φ` vocabulary; `Zf` and
+/// `Zfc` use `Set` as the individual domain, enable membership `∈`, and reject
+/// the PA-only arithmetic and `Φ` constants.  A single kernel never switches
+/// theory; construct a separate kernel for each theory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Theory {
+    /// Peano arithmetic (the default).
+    #[default]
+    Pa,
+    /// Zermelo–Fraenkel set theory.
+    Zf,
+    /// Zermelo–Fraenkel set theory with choice (choice is not yet exposed as an
+    /// axiom in Z0).
+    Zfc,
+}
+
+impl Theory {
+    /// The lowercase surface name of the theory: `pa`, `zf` or `zfc`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Theory::Pa => "pa",
+            Theory::Zf => "zf",
+            Theory::Zfc => "zfc",
+        }
+    }
+}
+
+impl fmt::Display for Theory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// The constant vocabulary used by the built-in axioms.
 ///
 /// These are ordinary terms; making them available publicly is safe because a
@@ -140,8 +176,12 @@ pub struct Consts {
     pub comb_s: TermId,
     /// `Φ`
     pub comb_phi: TermId,
+    /// `∈` (membership; a built-in constant in ZF/ZFC and an ordinary
+    /// parameter in PA)
+    pub mem: TermId,
     pub(crate) eq_head: AtomId,
     pub(crate) imp_head: AtomId,
+    pub(crate) mem_head: AtomId,
 }
 
 /// Opaque snapshot of a kernel's parameter state, from [`Kernel::begin_frame`].
@@ -222,9 +262,10 @@ impl fmt::Debug for Thm {
 /// at two incompatible sorts inside one kernel.
 pub struct Kernel {
     id: u64,
+    theory: Theory,
     arena: Arena,
     consts: Consts,
-    builtin_atoms: [AtomId; 21],
+    builtin_atoms: [AtomId; 22],
     sort: SortCtx,
     param_sorts: HashMap<AtomId, Ty>,
     /// Parameter atoms whose sort was created inside an open sort transaction.
@@ -261,8 +302,19 @@ impl Default for Kernel {
 }
 
 impl Kernel {
-    /// Creates an empty kernel with the standard vocabulary interned.
+    /// Creates an empty PA kernel with the standard vocabulary interned.
     pub fn new() -> Self {
+        Self::with_theory(Theory::Pa)
+    }
+
+    /// Creates an empty kernel for `theory` with the standard vocabulary
+    /// interned.
+    ///
+    /// The theory cannot be changed afterwards.  The vocabulary is interned in
+    /// every theory; the sort gate decides which constants are available, so a
+    /// PA-only name remains reserved in ZF/ZFC instead of turning into a free
+    /// parameter, while `∈` remains an ordinary parameter in PA.
+    pub fn with_theory(theory: Theory) -> Self {
         let mut arena = Arena::new();
         let falsity = arena.atom("False");
         let zero = arena.atom("0");
@@ -285,9 +337,11 @@ impl Kernel {
         let comb_c = arena.atom("C");
         let comb_s = arena.atom("S");
         let comb_phi = arena.atom("Φ");
+        let mem = arena.atom("∈");
 
         let eq_head = arena.as_atom(eq).expect("`=` is atomic");
         let imp_head = arena.as_atom(imp).expect("`→` is atomic");
+        let mem_head = arena.as_atom(mem).expect("`∈` is atomic");
         let consts = Consts {
             falsity,
             zero,
@@ -310,8 +364,10 @@ impl Kernel {
             comb_c,
             comb_s,
             comb_phi,
+            mem,
             eq_head,
             imp_head,
+            mem_head,
         };
         let builtin_atoms = [
             arena.as_atom(falsity).expect("atom"),
@@ -335,10 +391,12 @@ impl Kernel {
             arena.as_atom(or).expect("atom"),
             arena.as_atom(mul).expect("atom"),
             arena.as_atom(and).expect("atom"),
+            arena.as_atom(mem).expect("atom"),
         ];
 
         Self {
             id: NEXT_KERNEL_ID.fetch_add(1, Ordering::Relaxed),
+            theory,
             arena,
             consts,
             builtin_atoms,
@@ -359,6 +417,11 @@ impl Kernel {
     /// The standard constants.
     pub fn consts(&self) -> Consts {
         self.consts
+    }
+
+    /// The theory this kernel was constructed for.
+    pub fn theory(&self) -> Theory {
+        self.theory
     }
 
     /// Enters a replay world: binder atoms minted from now on are canonical for
@@ -546,11 +609,16 @@ impl Kernel {
     /// Whether `name` is one of the fixed vocabulary constants.
     ///
     /// Every other atom name is a *parameter*: it receives a persistent sort
-    /// variable and can be bound differently by each importing scope.
+    /// variable and can be bound differently by each importing scope.  In PA,
+    /// `∈` is not a constant name: old PA scripts may use it as an ordinary
+    /// parameter.  In ZF/ZFC every vocabulary name, including the disabled
+    /// PA-only ones, remains reserved so scoped import elaboration cannot turn
+    /// a disabled constant into a free parameter.
     pub fn is_constant_name(&self, name: &str) -> bool {
-        self.builtin_atoms
-            .iter()
-            .any(|atom| self.arena.atom_name(*atom) == name)
+        self.builtin_atoms.iter().any(|atom| {
+            self.arena.atom_name(*atom) == name
+                && !(self.theory == Theory::Pa && *atom == self.consts.mem_head)
+        })
     }
 
     /// Recovers the exact atom term, including unregistered fresh atoms.
@@ -619,7 +687,13 @@ impl Kernel {
     /// Read-only query for the specialized Nat-to-Prop fork optimization.
     /// Both sorts must follow from inference, rather than being forced by the
     /// query. Unknown sorts use the general S abstraction instead.
+    ///
+    /// `Φ` is a PA-only combinator, so this optimization is disabled in every
+    /// non-PA theory and the untrusted bracket layer falls back to I/K/B/C/S.
     pub fn term_is_nat_predicate_body(&mut self, body: TermId, param: TermId) -> bool {
+        if self.theory != Theory::Pa {
+            return false;
+        }
         self.sort_probe(|kernel| match kernel.infer(body) {
             Ok(ty) if kernel.sort.resolve(&ty) == Ty::Prop => match kernel.infer(param) {
                 Ok(ty) => kernel.sort.resolve(&ty) == Ty::Nat,
@@ -649,6 +723,45 @@ impl Kernel {
         }
         if let Err(err) = self.check_sorted_prop(prop) {
             return Err(self.ill_sorted(prop, err));
+        }
+        let thm = Thm {
+            kernel: self.id,
+            prop,
+            hyps,
+        };
+        self.gvn_insert(prop, hyps, thm);
+        Ok(thm)
+    }
+
+    /// Makes a derivation whose proposition also constrains `param` to the
+    /// current individual domain (`Nat` in PA, `Set` in ZF/ZFC).
+    ///
+    /// The explicit domain constraint and the final proposition check share one
+    /// sort transaction: a failure rolls back every binding either check made,
+    /// and a success commits both.  GVN lookups happen only after the explicit
+    /// constraint has been validated, so a cached value can neither bypass the
+    /// domain check nor be returned by a failed call.
+    fn make_with_domain(
+        &mut self,
+        prop: TermId,
+        hyps: HypSetId,
+        param: TermId,
+    ) -> Result<Thm, Error> {
+        let domain = self.domain_sort();
+        let result = self.sort_transaction(|kernel| {
+            let param_ty = kernel.infer(param)?;
+            kernel.sort.unify(&param_ty, &domain)?;
+            if !kernel.gvn_gate_passed(prop) {
+                kernel.check_prop_sort(prop)?;
+            }
+            Ok(())
+        });
+        if let Err(err) = result {
+            return Err(self.ill_sorted(prop, err));
+        }
+        self.gvn_mark_gate(prop);
+        if let Some(thm) = self.gvn_lookup(prop, hyps) {
+            return Ok(thm);
         }
         let thm = Thm {
             kernel: self.id,
@@ -838,90 +951,132 @@ impl Kernel {
 
     fn is_builtin(&self, atom: AtomId) -> bool {
         self.builtin_atoms.contains(&atom)
+            && !(self.theory == Theory::Pa && atom == self.consts.mem_head)
+    }
+
+    /// The individual domain of the current theory: `Nat` in PA and `Set` in
+    /// ZF/ZFC.
+    fn domain_sort(&self) -> Ty {
+        match self.theory {
+            Theory::Pa => Ty::Nat,
+            Theory::Zf | Theory::Zfc => Ty::Set,
+        }
     }
 
     /// Reconstructs the intended sort of an atom occurrence.
     ///
     /// Built-ins receive their declared signature (fresh variables for
     /// polymorphic constants); every other atom is a parameter and keeps one
-    /// persistent sort variable per kernel.
-    fn atom_type(&mut self, atom: AtomId) -> Ty {
+    /// persistent sort variable per kernel.  A built-in that the current theory
+    /// disables is rejected here with a clear `SortError`; it is never allowed
+    /// to fall through into the parameter branch.
+    fn atom_type(&mut self, atom: AtomId) -> Result<Ty, SortError> {
+        if !self.is_builtin(atom) {
+            if let Some(stored) = self.param_sorts.get(&atom).cloned() {
+                return Ok(self.sort.resolve(&stored));
+            }
+            let var = self.sort.fresh();
+            self.param_sorts.insert(atom, var.clone());
+            self.param_trail.push(atom);
+            return Ok(var);
+        }
+
         // Order matches the construction of `builtin_atoms` in `new`.
-        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt, sub, or, mul, and] =
+        let [falsity, zero, succ, plus, eq, imp, forall, natp, i, k, b, c, s, phi, exists, le, lt, sub, or, mul, and, mem] =
             self.builtin_atoms;
+
+        if self.theory != Theory::Pa
+            && (atom == zero
+                || atom == succ
+                || atom == plus
+                || atom == mul
+                || atom == natp
+                || atom == le
+                || atom == lt
+                || atom == sub
+                || atom == phi)
+        {
+            return Err(SortError::new(format!(
+                "constant `{}` is not available in theory {}",
+                self.arena.atom_name(atom),
+                self.theory
+            )));
+        }
+
         if atom == falsity {
-            Ty::Prop
+            Ok(Ty::Prop)
         } else if atom == zero {
-            Ty::Nat
+            Ok(Ty::Nat)
         } else if atom == succ {
-            Ty::arrow(Ty::Nat, Ty::Nat)
+            Ok(Ty::arrow(Ty::Nat, Ty::Nat))
         } else if atom == plus {
-            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
+            Ok(Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat)))
         } else if atom == natp {
-            Ty::arrow(Ty::Nat, Ty::Prop)
+            Ok(Ty::arrow(Ty::Nat, Ty::Prop))
         } else if atom == eq {
             let a = self.sort.fresh();
-            Ty::arrow(a.clone(), Ty::arrow(a, Ty::Prop))
+            Ok(Ty::arrow(a.clone(), Ty::arrow(a, Ty::Prop)))
         } else if atom == imp {
-            Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop))
+            Ok(Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop)))
         } else if atom == forall || atom == exists {
-            Ty::arrow(Ty::arrow(Ty::Nat, Ty::Prop), Ty::Prop)
+            let domain = self.domain_sort();
+            Ok(Ty::arrow(Ty::arrow(domain, Ty::Prop), Ty::Prop))
         } else if atom == le || atom == lt {
-            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Prop))
+            Ok(Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Prop)))
         } else if atom == sub {
-            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
+            Ok(Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat)))
         } else if atom == or || atom == and {
-            Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop))
+            Ok(Ty::arrow(Ty::Prop, Ty::arrow(Ty::Prop, Ty::Prop)))
         } else if atom == mul {
-            Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat))
+            Ok(Ty::arrow(Ty::Nat, Ty::arrow(Ty::Nat, Ty::Nat)))
         } else if atom == i {
             let a = self.sort.fresh();
-            Ty::arrow(a.clone(), a)
+            Ok(Ty::arrow(a.clone(), a))
         } else if atom == k {
             let a = self.sort.fresh();
             let b_ty = self.sort.fresh();
-            Ty::arrow(a.clone(), Ty::arrow(b_ty, a))
+            Ok(Ty::arrow(a.clone(), Ty::arrow(b_ty, a)))
         } else if atom == b {
             let a = self.sort.fresh();
             let b_ty = self.sort.fresh();
             let c_ty = self.sort.fresh();
-            Ty::arrow(
+            Ok(Ty::arrow(
                 Ty::arrow(b_ty.clone(), c_ty.clone()),
                 Ty::arrow(Ty::arrow(a.clone(), b_ty), Ty::arrow(a, c_ty)),
-            )
+            ))
         } else if atom == c {
             let a = self.sort.fresh();
             let b_ty = self.sort.fresh();
             let c_ty = self.sort.fresh();
-            Ty::arrow(
+            Ok(Ty::arrow(
                 Ty::arrow(a.clone(), Ty::arrow(b_ty.clone(), c_ty.clone())),
                 Ty::arrow(b_ty, Ty::arrow(a, c_ty)),
-            )
+            ))
         } else if atom == s {
             let a = self.sort.fresh();
             let b_ty = self.sort.fresh();
             let c_ty = self.sort.fresh();
-            Ty::arrow(
+            Ok(Ty::arrow(
                 Ty::arrow(a.clone(), Ty::arrow(b_ty.clone(), c_ty.clone())),
                 Ty::arrow(Ty::arrow(a.clone(), b_ty), Ty::arrow(a, c_ty)),
-            )
+            ))
         } else if atom == phi {
             let a = self.sort.fresh();
             let b_ty = self.sort.fresh();
-            Ty::arrow(
+            Ok(Ty::arrow(
                 Ty::arrow(a.clone(), Ty::arrow(b_ty.clone(), Ty::Prop)),
                 Ty::arrow(
                     Ty::arrow(Ty::Nat, a),
                     Ty::arrow(Ty::arrow(Ty::Nat, b_ty), Ty::arrow(Ty::Nat, Ty::Prop)),
                 ),
-            )
-        } else if let Some(stored) = self.param_sorts.get(&atom).cloned() {
-            self.sort.resolve(&stored)
+            ))
+        } else if atom == mem {
+            Ok(Ty::arrow(Ty::Set, Ty::arrow(Ty::Set, Ty::Prop)))
         } else {
-            let var = self.sort.fresh();
-            self.param_sorts.insert(atom, var.clone());
-            self.param_trail.push(atom);
-            var
+            Err(SortError::new(format!(
+                "internal error: unhandled built-in `{}`",
+                self.arena.atom_name(atom)
+            )))
         }
     }
 
@@ -944,7 +1099,7 @@ impl Kernel {
         match self.sort.resolve(ty) {
             Ty::Var(_) => false,
             Ty::Arrow(from, to) => self.sort_has_no_var(&from) && self.sort_has_no_var(&to),
-            Ty::Nat | Ty::Prop => true,
+            Ty::Nat | Ty::Set | Ty::Prop => true,
         }
     }
 
@@ -971,10 +1126,10 @@ impl Kernel {
             let atom = self.arena.as_atom(term).ok_or_else(|| SortError {
                 message: "internal error: term is neither atom nor application".to_owned(),
             })?;
-            return Ok(self.atom_type(atom));
+            return self.atom_type(atom);
         };
 
-        let mut ty = self.atom_type(head);
+        let mut ty = self.atom_type(head)?;
         for arg in args {
             let arg_ty = self.infer(arg)?;
             let rest = self.sort.fresh();
@@ -1002,10 +1157,16 @@ impl Kernel {
         // later, unrelated check fail.  The transaction below journals only the
         // bindings this check writes, so the cost is linear in one proposition
         // instead of a copy of the whole substitution table.
-        self.sort_transaction(|kernel| match kernel.infer(prop) {
-            Ok(ty) => kernel.sort.unify(&ty, &Ty::Prop),
+        self.sort_transaction(|kernel| kernel.check_prop_sort(prop))
+    }
+
+    /// Infers `prop` and unifies its sort with `Prop`, inside the caller's
+    /// sort transaction when one is already open.
+    fn check_prop_sort(&mut self, prop: TermId) -> Result<(), SortError> {
+        match self.infer(prop) {
+            Ok(ty) => self.sort.unify(&ty, &Ty::Prop),
             Err(err) => Err(err),
-        })
+        }
     }
 
     /// Runs `body` inside a committed-on-success sort transaction.
@@ -1269,10 +1430,11 @@ impl Kernel {
     /// 5. `param` does not occur in any undischarged hypothesis of the
     ///    derivation (the open-derivation side condition).
     ///
-    /// The sort gate additionally requires `pred : Nat → Prop`, which forces
-    /// `param : Nat`.  There is no mutable context: the rule consumes one
-    /// derivation and returns one more derivation with the same hypothesis
-    /// set.  See `docs/design.md`.
+    /// The sort gate additionally requires `pred : D → Prop` and explicitly
+    /// constrains `param : D`, where `D` is the current theory's individual
+    /// domain (`Nat` in PA, `Set` in ZF/ZFC).  There is no mutable context: the
+    /// rule consumes one derivation and returns one more derivation with the
+    /// same hypothesis set.  See `docs/design.md`.
     pub fn forall_intro(&mut self, pred: TermId, param: TermId, thm: &Thm) -> Result<Thm, Error> {
         self.check(thm)?;
 
@@ -1313,7 +1475,7 @@ impl Kernel {
         self.ensure_absent_from_hyps("forall_intro", atom, thm.hyps)?;
 
         let prop = self.forall(pred);
-        self.make_with(prop, thm.hyps)
+        self.make_with_domain(prop, thm.hyps, param)
     }
 
     /// Existential elimination over an eigenparameter.
@@ -1401,7 +1563,7 @@ impl Kernel {
         self.ensure_absent_from_term("ex_elim", atom, conclusion, "the conclusion")?;
         self.ensure_absent_from_hyps("ex_elim", atom, hyps)?;
 
-        self.make_with(conclusion, hyps)
+        self.make_with_domain(conclusion, hyps, param)
     }
 
     // ------------------------------------------------------------------
@@ -1821,25 +1983,28 @@ impl Kernel {
     /// `⊢ (∀p) → (p x)`.
     ///
     /// `p` is the body of the quantification; applying it to `x` extends the
-    /// curried application spine.
+    /// curried application spine.  The witness `x` is explicitly constrained to
+    /// the current individual domain, even when `p` ignores it.
     pub fn ax_forall_inst(&mut self, p: TermId, x: TermId) -> Result<Thm, Error> {
         let univ = self.forall(p);
         let instance = self.app1(p, x);
         let prop = self.imp(univ, instance);
-        self.make(prop)
+        self.make_with_domain(prop, 0, x)
     }
 
     /// Existential introduction: `⊢ (p x) → (∃ p)`.
     ///
     /// Any term `x` may serve as the witness.  The conclusion is the
-    /// existential over the predicate term `p : Nat → Prop`; the kernel does
-    /// not need a witness term stored in the proposition, because
+    /// existential over the predicate term `p : D → Prop`, where `D` is the
+    /// current individual domain; `x` is explicitly constrained to `D` even
+    /// when `p` ignores it.  The kernel does not need a witness term stored in
+    /// the proposition, because
     /// [`Kernel::ex_elim`] consumes an explicit eigenparameter derivation.
     pub fn ax_ex_intro(&mut self, pred: TermId, x: TermId) -> Result<Thm, Error> {
         let instance = self.app1(pred, x);
         let exists = self.exists(pred);
         let prop = self.imp(instance, exists);
-        self.make(prop)
+        self.make_with_domain(prop, 0, x)
     }
 
     // ------------------------------------------------------------------

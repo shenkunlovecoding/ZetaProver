@@ -19,7 +19,7 @@
 //! The interpretation proves nothing; it is bounded, and if the budget is
 //! exhausted the renderer falls back to canonical RPN.
 
-use zeta_core::{Kernel, TermId};
+use zeta_core::{Kernel, TermId, Theory};
 
 /// Renders a term with conventional notation and a readable binder.
 ///
@@ -31,8 +31,9 @@ pub fn pretty(kernel: &Kernel, term: TermId) -> String {
         return structural(kernel, term);
     }
     let mut budget = Budget::new();
+    let theory = kernel.theory();
     match view(kernel, term, &mut budget) {
-        Some(value) => render(&value, &mut Budget::new()),
+        Some(value) => render(&value, &mut Budget::new(), theory),
         None => kernel.rpn(term),
     }
 }
@@ -78,8 +79,10 @@ fn structural(kernel: &Kernel, term: TermId) -> String {
         if head == "→" && args.len() == 2 && args[1] == kernel.consts().falsity {
             out.push('¬');
             pending.push(Task::Term(args[0]));
-        } else if matches!(head, "=" | "→" | "+" | "*" | "≤" | "<" | "-" | "∨" | "∧")
-            && args.len() == 2
+        } else if matches!(
+            head,
+            "=" | "∈" | "→" | "+" | "*" | "≤" | "<" | "-" | "∨" | "∧"
+        ) && args.len() == 2
         {
             out.push('(');
             pending.push(Task::Text(")"));
@@ -216,60 +219,65 @@ fn normalize_app(head: String, args: Vec<View>, budget: &mut Budget) -> Option<V
     }
 }
 
-fn render(value: &View, budget: &mut Budget) -> String {
+fn render(value: &View, budget: &mut Budget, theory: Theory) -> String {
     match value {
         View::Atom(name) => name.clone(),
         View::App(head, args) => match (head.as_str(), args.len()) {
             ("=", 2) => format!(
                 "({} = {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
+            ),
+            ("∈", 2) => format!(
+                "({} ∈ {})",
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("→", 2) if matches!(&args[1], View::Atom(name) if name == "False") => {
-                format!("¬{}", render(&args[0], budget))
+                format!("¬{}", render(&args[0], budget, theory))
             }
             ("→", 2) => format!(
                 "({} → {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("+", 2) => format!(
                 "({} + {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("*", 2) => format!(
                 "({} * {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("≤", 2) => format!(
                 "({} ≤ {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("<", 2) => format!(
                 "({} < {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("-", 2) => format!(
                 "({} - {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("∨", 2) => format!(
                 "({} ∨ {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
             ("∧", 2) => format!(
                 "({} ∧ {})",
-                render(&args[0], budget),
-                render(&args[1], budget)
+                render(&args[0], budget, theory),
+                render(&args[1], budget, theory)
             ),
-            ("∀", 1) => render_quantifier("∀", &args[0], budget),
-            ("∃", 1) => render_quantifier("∃", &args[0], budget),
+            ("∀", 1) => render_quantifier("∀", &args[0], budget, theory),
+            ("∃", 1) => render_quantifier("∃", &args[0], budget, theory),
             _ => {
                 let mut out = head.clone();
                 if !args.is_empty() {
@@ -278,7 +286,7 @@ fn render(value: &View, budget: &mut Budget) -> String {
                         if index > 0 {
                             out.push_str(", ");
                         }
-                        out.push_str(&render(arg, budget));
+                        out.push_str(&render(arg, budget, theory));
                     }
                     out.push(')');
                 }
@@ -288,16 +296,16 @@ fn render(value: &View, budget: &mut Budget) -> String {
     }
 }
 
-fn render_quantifier(symbol: &str, body: &View, budget: &mut Budget) -> String {
-    let variable = fresh_variable(body);
+fn render_quantifier(symbol: &str, body: &View, budget: &mut Budget, theory: Theory) -> String {
+    let variable = fresh_variable(body, theory);
     let mut normalize_budget = Budget::new();
     let normalized = normalize(body.clone(), &mut normalize_budget);
     let display_budget = &mut Budget::new();
     match normalized
         .and_then(|body| apply(body, vec![View::Atom(variable.clone())], display_budget))
     {
-        Some(instance) => format!("{symbol}{variable}. {}", render(&instance, budget)),
-        None => format!("{symbol} {}", render(body, budget)),
+        Some(instance) => format!("{symbol}{variable}. {}", render(&instance, budget, theory)),
+        None => format!("{symbol} {}", render(body, budget, theory)),
     }
 }
 
@@ -308,15 +316,20 @@ fn occurs_atom(value: &View, name: &str) -> bool {
     }
 }
 
-fn fresh_variable(body: &View) -> String {
-    for candidate in ["n", "m", "k", "i", "j"] {
+fn fresh_variable(body: &View, theory: Theory) -> String {
+    let (candidates, prefix): (&[&str], &str) = if matches!(theory, Theory::Pa) {
+        (&["n", "m", "k", "i", "j"], "n")
+    } else {
+        (&["x", "y", "z", "w"], "x")
+    };
+    for candidate in candidates {
         if !occurs_atom(body, candidate) {
-            return candidate.to_owned();
+            return (*candidate).to_owned();
         }
     }
     let mut index = 0usize;
     loop {
-        let candidate = format!("n{index}");
+        let candidate = format!("{prefix}{index}");
         if !occurs_atom(body, &candidate) {
             return candidate;
         }
@@ -407,5 +420,17 @@ mod tests {
         for term in [c.zero, sum, eq, not_eq, applied] {
             assert_eq!(structural(&k, term), pretty(&k, term));
         }
+    }
+
+    #[test]
+    fn renders_membership_in_view_and_structural_rendering() {
+        let mut k = Kernel::with_theory(Theory::Zf);
+        let c = k.consts();
+        let x = k.atom("x");
+        let a = k.atom("a");
+        let mem = k.app(c.mem, &[x, a]);
+        let eq = k.app(c.eq, &[mem, mem]);
+        assert_eq!(pretty(&k, eq), "((x ∈ a) = (x ∈ a))");
+        assert_eq!(structural(&k, eq), "((x ∈ a) = (x ∈ a))");
     }
 }

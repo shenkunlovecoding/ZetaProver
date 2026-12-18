@@ -45,5 +45,5 @@ pub mod term;
 
 pub use error::{Error, ErrorKind};
 pub use gvn::GvnStats;
-pub use kernel::{Consts, Frame, Kernel, Thm};
+pub use kernel::{Consts, Frame, Kernel, Theory, Thm};
 pub use term::{Arena, AtomId, TermId};

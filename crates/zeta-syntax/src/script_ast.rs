@@ -1,5 +1,7 @@
 //! Parsed proof-script model shared by the parser and executor.
 
+use zeta_core::Theory;
+
 use crate::term_text::TermExpr;
 
 /// A checked theorem-script import (`import NAME = "path.zp"`).
@@ -242,6 +244,13 @@ pub struct Check {
 /// A parsed proof script.
 #[derive(Debug, Clone, Default)]
 pub struct Script {
+    /// Theory declared by the top-of-file `theory pa|zf|zfc` declaration.
+    ///
+    /// Missing declarations default to PA, preserving the original script
+    /// grammar.
+    pub theory: Theory,
+    /// One-based source line of the explicit `theory` declaration, if any.
+    pub theory_line: Option<usize>,
     /// Whether the script opted into classical reasoning with a top-of-file
     /// `classical` declaration.
     ///

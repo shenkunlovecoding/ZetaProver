@@ -13,8 +13,9 @@
 //! natp    : Nat -> Prop
 //! =       : A -> A -> Prop
 //! →       : Prop -> Prop -> Prop
-//! ∀       : (Nat -> Prop) -> Prop
-//! ∃       : (Nat -> Prop) -> Prop
+//! ∀       : (D -> Prop) -> Prop      (D = Nat in PA, Set in ZF/ZFC)
+//! ∃       : (D -> Prop) -> Prop      (D = Nat in PA, Set in ZF/ZFC)
+//! ∈       : Set -> Set -> Prop       (built-in only in ZF/ZFC)
 //! ≤       : Nat -> Nat -> Prop
 //! <       : Nat -> Nat -> Prop
 //! -       : Nat -> Nat -> Nat
@@ -54,11 +55,14 @@
 
 use std::fmt;
 
-/// A simple type: two base sorts, arrows, and unification variables.
+/// A simple type: base sorts (`Nat`, `Set`, `Prop`), arrows, and unification
+/// variables.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Ty {
     /// The sort of `0`.
     Nat,
+    /// The individual domain of ZF/ZFC: the sort of sets.
+    Set,
     /// The sort of propositions.
     Prop,
     /// A unification variable.
@@ -77,6 +81,7 @@ impl fmt::Display for Ty {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Ty::Nat => f.write_str("Nat"),
+            Ty::Set => f.write_str("Set"),
             Ty::Prop => f.write_str("Prop"),
             Ty::Var(v) => write!(f, "?{v}"),
             Ty::Arrow(from, to) => write!(f, "({from} -> {to})"),
@@ -91,7 +96,7 @@ pub(crate) struct SortError {
 }
 
 impl SortError {
-    fn new(message: impl Into<String>) -> Self {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }
@@ -165,7 +170,7 @@ impl SortCtx {
         match self.resolve(ty) {
             Ty::Var(other) => other == var,
             Ty::Arrow(from, to) => self.occurs(var, &from) || self.occurs(var, &to),
-            Ty::Nat | Ty::Prop => false,
+            Ty::Nat | Ty::Set | Ty::Prop => false,
         }
     }
 
@@ -210,7 +215,7 @@ impl SortCtx {
         let left = self.resolve(left);
         let right = self.resolve(right);
         match (&left, &right) {
-            (Ty::Nat, Ty::Nat) | (Ty::Prop, Ty::Prop) => Ok(()),
+            (Ty::Nat, Ty::Nat) | (Ty::Set, Ty::Set) | (Ty::Prop, Ty::Prop) => Ok(()),
             (Ty::Var(a), Ty::Var(b)) if a == b => Ok(()),
             (Ty::Var(var), other) => {
                 if self.occurs(*var, other) {

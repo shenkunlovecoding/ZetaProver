@@ -5,6 +5,8 @@
 //! space available to an AI proof generator).  It is **not** trusted: the
 //! kernel is the authority on what is actually derivable.
 
+use zeta_core::Theory;
+
 /// Metadata for one axiom schema.
 #[derive(Debug, Clone, Copy)]
 pub struct AxiomInfo {
@@ -611,6 +613,95 @@ pub const MACROS: &[MacroInfo] = &[
 /// declares `classical` at the top; the kernel itself only checks their sort.
 pub fn is_classical_axiom(name: &str) -> bool {
     matches!(name, "ax_lem")
+}
+
+/// Upper-case display name of a theory, for diagnostics.
+pub fn theory_name(theory: Theory) -> &'static str {
+    match theory {
+        Theory::Pa => "PA",
+        Theory::Zf => "ZF",
+        Theory::Zfc => "ZFC",
+    }
+}
+
+/// Whether a script in `caller` theory may import a script declared in
+/// `imported` theory.
+///
+/// `PA -> PA`; `ZF -> ZF`; `ZFC -> ZF` or `ZFC`.  The current source file's
+/// declaration governs each edge, not the outermost importer.
+pub fn import_allowed(caller: Theory, imported: Theory) -> bool {
+    matches!(
+        (caller, imported),
+        (Theory::Pa, Theory::Pa)
+            | (Theory::Zf, Theory::Zf)
+            | (Theory::Zfc, Theory::Zf)
+            | (Theory::Zfc, Theory::Zfc)
+    )
+}
+
+fn is_pa_only_rule(name: &str) -> bool {
+    name.starts_with("ax_natp_")
+        || name.starts_with("ax_plus_")
+        || name.starts_with("ax_mul_")
+        || name.starts_with("ax_succ_")
+        || name.starts_with("ax_le_")
+        || name.starts_with("ax_lt_")
+        || name.starts_with("ax_sub_")
+        || matches!(name, "ax_not_lt_zero" | "ax_nat_ind" | "ax_Phi")
+        || matches!(name, "nat_ind" | "unfold_phi")
+}
+
+/// Future set-only axioms reserved for the theory table (Z1-Z3).
+fn is_set_only_rule(name: &str) -> bool {
+    matches!(
+        name,
+        "ax_ext"
+            | "ax_empty"
+            | "ax_pair"
+            | "ax_sep"
+            | "ax_repl"
+            | "ax_union"
+            | "ax_power"
+            | "ax_infinity"
+            | "ax_foundation"
+    )
+}
+
+/// Future choice axiom reserved for ZFC only (Z4).
+fn is_zfc_only_rule(name: &str) -> bool {
+    matches!(name, "ax_choice")
+}
+
+/// Whether `rule` is available under the policy of `theory`.
+///
+/// Common logic, combinator and quantifier rules are available in every
+/// theory.  PA arithmetic axioms, induction and the Nat-specific `Φ` fork are
+/// PA-only; future set axioms and choice are reserved for their theories.
+pub fn rule_allowed_in(rule: &str, theory: Theory) -> bool {
+    if is_pa_only_rule(rule) {
+        return matches!(theory, Theory::Pa);
+    }
+    if is_zfc_only_rule(rule) {
+        return matches!(theory, Theory::Zfc);
+    }
+    if is_set_only_rule(rule) {
+        return !matches!(theory, Theory::Pa);
+    }
+    true
+}
+
+/// Human-readable theory requirement for a disallowed rule, if it is
+/// restricted.  Common rules and unknown names return `None`.
+pub fn rule_required_theory(rule: &str) -> Option<&'static str> {
+    if is_pa_only_rule(rule) {
+        Some("PA")
+    } else if is_zfc_only_rule(rule) {
+        Some("ZFC")
+    } else if is_set_only_rule(rule) {
+        Some("ZF or ZFC")
+    } else {
+        None
+    }
 }
 
 /// Returns the arity of an axiom schema, or `None` if the name is unknown.

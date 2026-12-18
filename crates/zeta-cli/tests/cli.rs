@@ -26,6 +26,14 @@ fn scratch(name: &str) -> PathBuf {
     dir.join(format!("{}-{name}", std::process::id()))
 }
 
+fn scratch_dir(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/test-scratch")
+        .join(format!("{}-{name}", std::process::id()));
+    fs::create_dir_all(&dir).expect("create scratch dir");
+    dir
+}
+
 #[test]
 fn checks_the_zero_plus_zero_example() {
     let output = run(&["check", &example("plus_0_0.zp")]);
@@ -605,4 +613,326 @@ fn rules_lists_the_point_free_helpers() {
     ] {
         assert!(stdout.contains(signature), "missing {signature}\n{stdout}");
     }
+}
+
+#[test]
+fn set_theory_check_marks_stage_and_reports_axioms() {
+    let dir = scratch_dir("set-check");
+    let zf = dir.join("axioms.zp");
+    fs::write(
+        &zf,
+        "theory zf\n\na = ax_eq_sym(x, x)\nb = ax_eq_refl(x)\nc = ax_eq_sym(x, x)\n",
+    )
+    .unwrap();
+
+    let output = run(&["check", zf.to_str().unwrap()]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(
+            "  theory: zf (implemented through Z0: Set quantifiers/membership only; no set axioms yet)"
+        ),
+        "{stdout}"
+    );
+
+    let output = run(&["check", zf.to_str().unwrap(), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"theory\": \"zf\""), "{stdout}");
+    assert!(stdout.contains("\"stage\": \"Z0\""), "{stdout}");
+    assert!(
+        stdout.contains(
+            "\"stage_note\": \"implemented through Z0: Set quantifiers/membership only; no set axioms yet\""
+        ),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("\"used_axioms\": [\"ax_eq_refl\", \"ax_eq_sym\"],"),
+        "{stdout}"
+    );
+
+    let zfc = dir.join("zfc.zp");
+    fs::write(&zfc, "theory zfc\na = ax_eq_refl(x)\n").unwrap();
+    let output = run(&["check", zfc.to_str().unwrap(), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"theory\": \"zfc\""), "{stdout}");
+    assert!(stdout.contains("ZFC incomplete"), "{stdout}");
+    assert!(
+        stdout.contains("\"used_axioms\": [\"ax_eq_refl\"],"),
+        "{stdout}"
+    );
+
+    // PA scripts keep the old JSON schema exactly: no new theory fields.
+    let output = run(&["check", &example("plus_0_0.zp"), "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for field in [
+        "\"theory\"",
+        "\"used_axioms\"",
+        "\"stage\"",
+        "\"stage_note\"",
+    ] {
+        assert!(
+            !stdout.contains(field),
+            "PA JSON unexpectedly has {field}:\n{stdout}"
+        );
+    }
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn unknown_theory_header_and_set_rule_rejection_are_diagnosed() {
+    let dir = scratch_dir("set-errors");
+    let header = dir.join("header.zp");
+    fs::write(&header, "theory set\na = ax_eq_refl(x)\n").unwrap();
+
+    let output = run(&["check", header.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("line 1"), "{stderr}");
+    assert!(stderr.contains("unknown theory `set`"), "{stderr}");
+
+    let output = run(&["check", header.to_str().unwrap(), "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"kind\": \"parse\""), "{stdout}");
+    assert!(stdout.contains("\"line\": 1"), "{stdout}");
+    assert!(stdout.contains("unknown theory"), "{stdout}");
+    assert!(!stdout.contains("\"used_axioms\""), "{stdout}");
+
+    let rule = dir.join("rule.zp");
+    fs::write(&rule, "theory zf\na = ax_plus_0()\n").unwrap();
+
+    let output = run(&["check", rule.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("line 2"), "{stderr}");
+    assert!(
+        stderr.contains("rule `ax_plus_0` is not allowed"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("required theory PA"), "{stderr}");
+    assert!(stderr.contains("actual theory ZF"), "{stderr}");
+
+    let output = run(&["check", rule.to_str().unwrap(), "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\"kind\": \"execute\""), "{stdout}");
+    assert!(stdout.contains("\"line\": 2"), "{stdout}");
+    assert!(stdout.contains("\"step\": \"a\""), "{stdout}");
+    assert!(
+        stdout.contains("rule `ax_plus_0` is not allowed: required theory PA, actual theory ZF"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("\"used_axioms\""), "{stdout}");
+    assert!(!stdout.contains("\"stage\""), "{stdout}");
+    assert!(!stdout.contains("\"theory\":"), "{stdout}");
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
+    let default = run(&["rules"]);
+    assert!(default.status.success(), "{default:?}");
+    let pa = run(&["rules", "--theory", "pa"]);
+    assert!(pa.status.success(), "{pa:?}");
+    assert_eq!(default.stdout, pa.stdout);
+
+    let zf = run(&["rules", "--theory", "zf"]);
+    assert!(zf.status.success(), "{zf:?}");
+    let zf_eq = run(&["rules", "--theory=zf"]);
+    assert!(zf_eq.status.success(), "{zf_eq:?}");
+    assert_eq!(zf.stdout, zf_eq.stdout);
+    let stdout = String::from_utf8_lossy(&zf.stdout);
+    for needle in [
+        "Theory: zf",
+        "Z0",
+        "Set quantifiers/membership only",
+        "no set axioms yet",
+        "∀ : (Set -> Prop) -> Prop",
+        "∃ : (Set -> Prop) -> Prop",
+        "∈ : Set -> Set -> Prop",
+        "I, K, B, C, S",
+        "mp(",
+        "forall_intro(",
+        "ax_lem(p)",
+        "fold_pred(",
+    ] {
+        assert!(stdout.contains(needle), "missing {needle} in:\n{stdout}");
+    }
+    for hidden in [
+        "ax_plus_0",
+        "ax_natp_plus",
+        "ax_nat_ind",
+        "ax_Phi",
+        "nat_ind",
+        "unfold_phi",
+        "natp",
+        "Φ",
+        "0 : Nat",
+    ] {
+        assert!(
+            !stdout.contains(hidden),
+            "unexpected {hidden} in:\n{stdout}"
+        );
+    }
+
+    let zfc = run(&["rules", "--theory=zfc"]);
+    assert!(zfc.status.success(), "{zfc:?}");
+    let stdout = String::from_utf8_lossy(&zfc.stdout);
+    for needle in [
+        "Theory: zfc",
+        "Z0",
+        "no set axioms yet",
+        "ZFC incomplete",
+        "∈ : Set -> Set -> Prop",
+    ] {
+        assert!(stdout.contains(needle), "missing {needle} in:\n{stdout}");
+    }
+    for hidden in ["ax_plus_0", "ax_Phi", "nat_ind", "natp", "Φ", "ax_choice"] {
+        assert!(
+            !stdout.contains(hidden),
+            "unexpected {hidden} in:\n{stdout}"
+        );
+    }
+
+    let unknown = run(&["rules", "--theory", "set"]);
+    assert_eq!(unknown.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&unknown.stderr);
+    assert!(stderr.contains("unknown theory"), "{stderr}");
+    assert!(unknown.stdout.is_empty(), "{unknown:?}");
+
+    let missing = run(&["rules", "--theory"]);
+    assert_eq!(missing.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&missing.stderr);
+    assert!(stderr.contains("--theory"), "{stderr}");
+}
+
+#[test]
+fn mixed_theory_batch_preserves_order_and_isolates_pools() {
+    let dir = scratch_dir("mixed-order");
+    let pa1 = dir.join("pa1.zp");
+    let zf1 = dir.join("zf1.zp");
+    let pa2 = dir.join("pa2.zp");
+    let zf2 = dir.join("zf2.zp");
+    // Both scripts pin the same parameter name `x` to different sorts: if the
+    // two theories shared one kernel, one of them would fail the sort check.
+    fs::write(&pa1, "term p = (x natp)\na = ax_eq_refl($p)\n").unwrap();
+    fs::write(&zf1, "theory zf\nterm R = (x x ∈)\na = ax_eq_refl($R)\n").unwrap();
+    fs::write(
+        &pa2,
+        "term p = (y natp)\na = ax_eq_refl($p)\nb = ax_eq_sym($p, $p)\n",
+    )
+    .unwrap();
+    fs::write(
+        &zf2,
+        "theory zf\nterm R = (z z ∈)\na = ax_eq_refl($R)\nb = ax_eq_sym($R, $R)\n",
+    )
+    .unwrap();
+
+    let pa1 = pa1.to_str().unwrap();
+    let zf1 = zf1.to_str().unwrap();
+    let pa2 = pa2.to_str().unwrap();
+    let zf2 = zf2.to_str().unwrap();
+    let output = run(&["batch", "--dump", pa1, zf1, pa2, zf2]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 5, "{stdout}");
+    for (index, (path, steps)) in [(pa1, "1"), (zf1, "1"), (pa2, "2"), (zf2, "2")]
+        .iter()
+        .enumerate()
+    {
+        let fields: Vec<&str> = lines[index].split('\t').collect();
+        assert_eq!(fields.len(), 3, "{}", lines[index]);
+        assert_eq!(fields[0], *path, "{}", lines[index]);
+        assert_eq!(fields[1], *steps, "{}", lines[index]);
+        assert!(!fields[2].is_empty(), "{}", lines[index]);
+    }
+    assert!(
+        lines[4].contains("batch: 4 scripts, 6 steps, 0 cached imports"),
+        "{stdout}"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn mixed_theory_batch_aggregates_caches_and_gvn() {
+    let dir = scratch_dir("mixed-cache");
+    fs::write(dir.join("pa_lib.zp"), "lemma = ax_eq_refl(0)\n").unwrap();
+    fs::write(dir.join("zf_lib.zp"), "theory zf\nlemma = ax_eq_refl(P)\n").unwrap();
+    let pa_use = "import L = \"pa_lib.zp\"\n";
+    let zf_use = "theory zf\nimport L = \"zf_lib.zp\"\n";
+    for name in ["pa_use1.zp", "pa_use2.zp"] {
+        fs::write(dir.join(name), pa_use).unwrap();
+    }
+    for name in ["zf_use1.zp", "zf_use2.zp"] {
+        fs::write(dir.join(name), zf_use).unwrap();
+    }
+    let files: Vec<String> = ["pa_use1.zp", "zf_use1.zp", "pa_use2.zp", "zf_use2.zp"]
+        .iter()
+        .map(|name| dir.join(name).to_str().unwrap().to_owned())
+        .collect();
+    let mut args = vec!["batch", "--gvn", "--dump"];
+    args.extend(files.iter().map(String::as_str));
+    let output = run(&args);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 6, "{stdout}");
+    for (index, file) in files.iter().enumerate() {
+        assert!(
+            lines[index].starts_with(&format!("{file}\t1\t")),
+            "{}",
+            lines[index]
+        );
+    }
+    // One cached import per theory pool, summed in the batch summary.
+    assert!(
+        lines[4].contains("batch: 4 scripts, 4 steps, 2 cached imports"),
+        "{stdout}"
+    );
+    // Both pools contribute their GVN lookups to the aggregate line.
+    assert!(
+        lines[5].contains("gvn: 0 of 2 derivations reused"),
+        "{stdout}"
+    );
+    assert!(lines[5].contains("sort "), "{stdout}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn batch_counts_read_and_parse_errors_and_continues() {
+    let dir = scratch_dir("batch-errors");
+    let valid = dir.join("valid.zp");
+    let bad = dir.join("bad.zp");
+    fs::write(&valid, "theory zf\na = ax_eq_refl(x)\n").unwrap();
+    fs::write(&bad, "theory nope\na = ax_eq_refl(x)\n").unwrap();
+    let missing = dir.join("missing.zp");
+    let output = run(&[
+        "batch",
+        "--dump",
+        missing.to_str().unwrap(),
+        bad.to_str().unwrap(),
+        valid.to_str().unwrap(),
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("cannot read"), "{stderr}");
+    assert!(stderr.contains("unknown theory"), "{stderr}");
+    assert!(
+        stdout.contains(&format!("{}\t1\t", valid.to_str().unwrap())),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("batch: 3 scripts, 1 steps, 0 cached imports")
+            && stdout.contains("2 failed"),
+        "{stdout}"
+    );
+    let _ = fs::remove_dir_all(dir);
 }

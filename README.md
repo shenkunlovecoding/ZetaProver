@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.17.0 — PA-Core 1.0 released; PA-NumberTheory 1.0 in progress.** The trusted kernel and checker remain unchanged; PA-Core has 123 modules, 145 closed exports and 118 clients. B1 NumberTheory families are checked and listed in [docs/pa-number-theory.md](docs/pa-number-theory.md); B2 existence and uniqueness are checked, while B2 remainder properties and B3-B5 remain open. The scoped catalog is separate from the frozen PA-Core catalog.
+> **Status: v0.18.0 — PA-Core 1.0 released; PA-NumberTheory 1.0 in progress; ZFC Z0 implemented.** The PA kernel/vocabulary, PA scripts, RPN and primitive step counts are unchanged.  v0.18.0 adds a theory-scoped kernel switch (`theory pa|zf|zfc`, `Theory::{Pa,Zf,Zfc}`, `Ty::Set`), set-theory quantifiers over `Set` and membership `∈ : Set → Set → Prop`.  Z0 adds **no set-specific axioms** and does not claim complete ZF/ZFC. PA-Core has 123 modules, 145 closed exports and 118 clients. B1 NumberTheory families are checked and listed in [docs/pa-number-theory.md](docs/pa-number-theory.md); B2 existence and uniqueness are checked, while B2 remainder properties and B3-B5 remain open. The scoped catalog is separate from the frozen PA-Core catalog.
 >
 > ```text
 > ∀n. natp n → natp n
@@ -82,8 +82,11 @@ cargo run -q -- check examples/exists_elim.zp                # (∃n. n=0) → (
 cargo run -q -- check examples/iff_intro.zp                  # natp 0 = natp (I 0)
 cargo run -q -- check examples/order_basics.zp               # x < succ x
 cargo run -q -- check examples/order_sugar.zp                # 1 ≥ 0 via surface sugar
+cargo run -q -- check examples/set/forall_exists_refl.zp     # ZFC Z0: ∀x ∃y (y=x)
+cargo run -q -- check examples/set/ex_elim_mem.zp --json     # ZFC Z0 with theory/used_axioms JSON
 cargo run -q -- check examples/plus_0_0.zp --json           # machine-readable trace
 cargo run -q -- rules                                       # the rule/action vocabulary
+cargo run -q -- rules --theory zf                            # theory-filtered vocabulary
 cargo test                                                  # kernel + sorts + parser + macros + CLI
 ```
 
@@ -114,6 +117,41 @@ Every `Thm` comes out of a kernel rule.  The full direct proofs are in
 [`crates/zeta-core/tests/plus_zero.rs`](crates/zeta-core/tests/plus_zero.rs),
 [`crates/zeta-core/tests/universal.rs`](crates/zeta-core/tests/universal.rs) and
 [`crates/zeta-core/tests/induction.rs`](crates/zeta-core/tests/induction.rs).
+
+---
+
+## Theory declarations and ZFC Z0
+
+A script may declare its background theory before any other statement:
+
+```text
+theory pa       # default; Nat domain, all arithmetic axioms
+theory zf       # Set domain + ∈; PA-only constants/Φ disabled; classical allowed by default
+theory zfc     # as ZF (choice axiom arrives in Z4; ZFC is not complete in Z0)
+```
+
+`Kernel::with_theory(Theory::Zf)` and `Session::with_theory(Theory::Zfc)` select
+the same theory in the library API; `Kernel::new`, `Default` and the old GVN
+entry stay PA.  In ZF/ZFC `∀`/`∃` range over `Set`, `∈` has signature
+`Set → Set → Prop`, and `0`, `succ`, `+`, `*`, `natp`, `≤`, `<`, `-` and `Φ` are
+rejected by the sort gate rather than becoming free parameters.  PA keeps `∈`
+as an ordinary parameter name, so old PA scripts are unaffected.
+
+Quantifier rules explicitly pin their eigenparameter/witness to the current
+domain in the same sort transaction as the conclusion check (including constant
+predicates such as `K P`), and GVN cannot bypass that check.  Imports follow the
+theory edge table PA→PA, ZF→ZF, ZFC→ZF/ZFC, validated from the current source
+file's declaration before the cache is consulted; cache keys include declared
+theory, caller theory, classical permission, source and bindings.  Set scripts
+allow `ax_lem` by default; PA keeps the opt-in `classical` gate.
+
+Set-script JSON adds `theory`, `stage` and a sorted/deduplicated conservative
+`used_axioms` list; PA JSON stays in its old schema.  `zetaprover batch` pools
+sessions by theory, and `zetaprover rules --theory pa|zf|zfc` filters the
+advertised vocabulary and marks the Z0 stage.  Three checked examples live in
+[`examples/set/`](examples/set/): `forall_exists_refl.zp`,
+`forall_exists_imp_mem.zp` and `ex_elim_mem.zp`.  No set-specific axiom is used;
+Z1 (extensionality, empty set, pairing) and later trusted milestones remain open.
 
 ---
 
@@ -258,12 +296,13 @@ False : Prop
 0 : Nat                     succ : Nat -> Nat
 + : Nat -> Nat -> Nat       natp : Nat -> Prop
 = : A -> A -> Prop          → : Prop -> Prop -> Prop
-∀ : (Nat -> Prop) -> Prop
+∀ : (D -> Prop) -> Prop      D = Nat in PA, Set in ZF/ZFC
+∈ : Set -> Set -> Prop      built-in in ZF/ZFC; parameter in PA
 I : A -> A                  K : A -> B -> A
 B : (B -> C) -> (A -> B) -> A -> C
 C : (A -> B -> C) -> B -> A -> C
 S : (A -> B -> C) -> (A -> B) -> A -> C
-Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
+Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop  (PA only)
 ```
 
 So `natp (natp 0)` and `succ (natp 0)` are rejected, while the AST remains
@@ -320,8 +359,9 @@ M3   zp = (0 +)                       λn. 0 + n
 `forall_intro(p, x, @p_x)` turns a derivation of `p x` into a derivation of
 `∀p`.  `x` must be an ordinary parameter atom, must not be a reserved constant
 (`0`, `succ`, …), must not occur in `p`, and must not occur in any undischarged
-hypothesis.  The sort gate forces `p : Nat → Prop`.  This is the minimum
-universal pipeline; no Gentzen context is introduced.
+hypothesis.  The sort gate forces `p : D → Prop` and the kernel explicitly
+constrains `x : D` (`D = Nat` in PA, `Set` in ZF/ZFC) in the same transaction.
+This is the minimum universal pipeline; no Gentzen context is introduced.
 
 ### Hilbert deduction with explicit hypothesis sets
 
@@ -664,7 +704,8 @@ left-to-right walk used by `rewrite` and the explicit argument path used by
 
 ```text
 script      := (line)*
-line        := 'classical'                      -- optional, first statement
+line        := 'theory' ('pa'|'zf'|'zfc')      -- optional header, default pa
+             | 'classical'                      -- optional header; redundant (default) in zf/zfc
              | 'term' IDENT '=' term
              | 'import' IDENT '=' STRING ['(' IDENT ':=' term
                                          (',' IDENT ':=' term)* ')']
@@ -719,8 +760,9 @@ STRING      := '"' [^"]* '"'
 * `NAME` may be qualified: `@lib::lemma` and `$lib::P` address items exported by
   `import lib = "..."`.  The `param@lib` spelling in display output is a private
   atom and is not accepted in source; write `$lib::param` instead.
-* `λx. body` is bracket-abstracted to `I/K/B/C/S/Φ`; the body is written in the
-  same RPN syntax, e.g. `λn. ((0 n +) n =)` is `λn. 0 + n = n`.
+* `λx. body` is bracket-abstracted to `I/K/B/C/S/Φ` in PA and to `I/K/B/C/S` in
+  ZF/ZFC (no `Φ`); the body is written in the same RPN syntax, e.g.
+  `λn. ((0 n +) n =)` is `λn. 0 + n = n`.
 * `unfold_pred(@thm, p, x)` replaces `p x` by its combinator normal form;
   `fold_pred(@thm, p, x)` folds it back; `normalize(@thm)` contracts every
   redex at once.
@@ -890,7 +932,8 @@ it at `a = 0+0`, `b = 0`, `c = 0` in 221 primitive steps.
 
 ### Existential quantifier, equivalence and order
 
-`∃ : (Nat → Prop) → Prop` is a built-in constant, dual to `∀`.
+`∃ : (D → Prop) → Prop` is a built-in constant, dual to `∀` (`D = Nat` in PA,
+`Set` in ZF/ZFC).
 `ax_ex_intro(p, x)` proves `p x → ∃p`; the elimination rule
 
 ```text
@@ -1023,9 +1066,11 @@ private parameters and import-time substitution.  The limits are:
 * **classical reasoning is opt-in** — `¬P` is `P → False`; classical steps need
   a `classical` declaration, are visible as `ax_lem` in the trace, and imports
   of a classical proof are rejected by constructive files;
-* **quantifiers range over Nat only** — there is no higher-order or
-  many-sorted quantification; a predicate reaches a library module as an
-  import parameter, not as a quantified value;
+* **quantifiers range over one theory-fixed domain** — Nat in PA, Set in
+  ZF/ZFC; there is no higher-order or many-sorted quantification within one
+  kernel; a predicate reaches a library module as an import parameter, not as a
+  quantified value; Z0 set theories have membership and common logic but no
+  extensionality/empty-set/pairing or other set axioms yet;
 * **normalization is beta-only** — saturated `I/K/B/C/S/Φ` prefixes reduce with
   proof-producing witnesses; there is no η or function extensionality;
 * **imports replay per process** — the cache is per run; a cross-run cache
@@ -1050,6 +1095,7 @@ library/               PA-Core 1.0: Peano arithmetic modules (logic, nat/*)
 library/catalog.json   machine-readable public interface of the library
 examples/              checked proof scripts (M0-M3, tooling, library imports)
 examples/library/      client proofs that import library modules
+examples/set/          ZFC Z0 set-domain clients (no set-specific axioms yet)
 tools/                 catalog builder/verifier and full-corpus replay
 docs/trust.md          trust model, soundness argument, limitations
 docs/design.md         parameters, generalization, deduction, induction
@@ -1080,6 +1126,9 @@ Near term:
 4. A stable JSON schema for training-data generation, including the
    `hypotheses` field introduced in v0.3.0 and the `proof_dag` block.
 
-Longer term: full first-order logic, a set-theory or type-theory foundation, and
-import/export bridges.  The prover is intentionally not Gentzen-style: there is
+Longer term: full first-order logic, full ZF/ZFC set axioms and a type-theory
+foundation, and import/export bridges.  The ZFC route starts from Z0
+(theory-scoped Set domain/membership) and continues with Z1–Z5 (extensionality,
+empty set, pairing, separation/replacement, remaining ZF axioms, ZF/ZFC choice
+split and a set-theory catalog).  The prover is intentionally not Gentzen-style: there is
 no context, no goal, no tactic language and no elaborator to fight.

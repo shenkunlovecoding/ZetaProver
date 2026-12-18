@@ -14,8 +14,9 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 基线版本：`v0.17.0`；PA-Core 1.0 的库与语句集不变。当前未发布工作树在不改 kernel 的前提下扩展了不可信 proof-author helpers，并添加 PA-NumberTheory 定理。
+- 当前版本：`v0.18.0`（未发布工作树）；PA-Core 1.0 的库与语句集、PA 语法与 PA RPN/步数基线不变。当前工作树在 v0.17.0 基础上实现 ZFC 路线 Z0，并保留 PA-NumberTheory 工作树内容。
 - 当前分支：`main`。
+- ZFC Z0 在当前工作树已实现：`Theory::{Pa,Zf,Zfc}`、`Kernel::with_theory`/`Kernel::theory`、`Session::with_theory`、`Ty::Set`、`∈ : Set → Set → Prop`、脚本头 `theory pa|zf|zfc`（缺省 PA）、量词域随理论切换（PA=Nat，ZF/ZFC=Set）、集合模式禁用算术/`Φ` 并在内核显式约束量词参数/见证的域、导入理论权限表与缓存键、集合脚本 JSON 的 `theory`/`used_axioms`。Z0 尚无集合公理，ZF/ZFC 只验证个体域切换，不宣称完整 ZFC。
 - PA-Core `library/` 仍是 123 模块、145 个闭导出、118 个独立客户端（`examples/library/`）；`library/catalog.json` 仅登记 PA-Core，`docs/pa-library.md` 为其生成索引。
 - PA-NumberTheory 位于 `library/nat/number_theory/`，使用独立的 `library/nat/number_theory/catalog.json` 与 `docs/pa-number-theory.md`；B1 在当前工作树已验收，整体 catalog 必须保持 `in-progress`，直到 B0-B5 完成。
 - 各版本里程碑（baseline、M1–M3、tooling、v0.10.0–v0.15.0 的规则扩展）记录在 `GOAL.md`。当前能力：
@@ -23,26 +24,28 @@ Lean / Gentzen 风格：
   | 层 | 内容 |
   |---|---|
   | 逻辑 | `mp` / `congr` / `rewrite*`、`assume` / `deduct` / `close`、`∧` / `∨`、`∀` / `∃`、`ax_lem`（opt-in） |
+  | 理论 | `theory pa\|zf\|zfc`；PA 量词域 Nat，ZF/ZFC 量词域 Set 且启用 `∈`；集合模式默认古典；导入权限 PA→PA、ZF→ZF、ZFC→ZF/ZFC |
   | 算术 | `+`、`*`、`-`、`≤`、`<` 的 Peano 公理与 `natp` 闭包 |
   | 宏 | `nat_ind`、`inst`、`generalize` / `generalize_as`、`normalize`、`unfold_pred` / `fold_pred`、`exists_intro` / `assume_exists` / `unfold_exists` / `deduct_hyp` / `ex_elim_infer`、`exfalso`、`weaken` 等，全部展开为 primitive step |
   | 库 | import 多定理导出、私有参数、导入时替换、单次运行缓存 |
   | 复用 | opt-in GVN（`--gvn`，值 = `(prop, hyps)`，按脚本隔离）；`zetaprover batch` 用一个 kernel + 一个 import cache 跨脚本复用；replay world 让导入重放逐 term 确定 |
   | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py`、`tools/verify_session.py` |
 
-- 当前工作树验证：`cargo test` 与 `cargo clippy --all-targets` 通过；PA-Core catalog 145/145、PA-NumberTheory catalog 31/31；`tools/replay_all.py` 340 脚本全部通过；`tools/verify_session.py` 340 脚本 × 4 模式无结论/步数差异。
-- `v0.17.0` 性能基线仍为 289 个原版脚本；新 NumberTheory 工作树未重新测性能，不把该基线当作当前 340 脚本的数据。
+- 当前工作树验证：`cargo test` 与 `cargo clippy --all-targets` 通过；PA-Core catalog 145/145、PA-NumberTheory catalog 31/31（v0.18.0 后重新生成 toolchain fingerprint）；`tools/replay_all.py` 343 脚本全部通过；`tools/verify_session.py` 343 脚本 × 4 模式无结论/步数差异。
+- `v0.17.0` 性能基线仍为 289 个原版脚本；新脚本与 Z0 工作树未重新测性能，不把该基线当作当前 343 脚本的数据。
 
 ## 架构
 
 ```text
 crates/zeta-core/     可信内核：term arena、sort gate、Thm、hypothesis sets、
-                      推理规则、公理 schema
+                      推理规则、公理 schema、Theory 与 Ty::Set
 crates/zeta-syntax/   不可信：term/script parser、display、macros、executor
 crates/zeta-cli/      不可信：zetaprover 命令行与 JSON 输出
 library/              PA-Core 1.0 算术库：逻辑、nat/{basic,add,order,sub,mul,induction}
 library/catalog.json  PA-Core 公开接口清单（由 tools/build_pa_catalog.py 重放生成）
 library/nat/number_theory/  PA-NumberTheory B0-B5 modules 与 scoped catalog
 examples/             已检查的 .zp 证明脚本与库客户端（examples/library/）
+examples/set/          ZFC Z0 独立客户端（仅公共逻辑/∈，无集合公理）
 tools/                catalog 生成/校验、全量重放
 docs/                 trust / design 文档与 PA 库文档（PA-Core 和 PA-NumberTheory 分开生成）
 ```
@@ -51,7 +54,7 @@ docs/                 trust / design 文档与 PA 库文档（PA-Core 和 PA-Num
 
 - `crates/zeta-core/src/kernel.rs` — `Thm`、`assume`/`deduct`/`close`、
   `mp`/`congr`/`rewrite`/`rewrite_at`/`forall_intro`、`fresh_atom`、
-  `term_is_function`、全部公理构造器。
+  `term_is_function`、`Theory` 与理论专属签名/量词域约束、全部公理构造器。
 - `crates/zeta-core/src/term.rs` — term arena；`fresh_atom` 生成不可按名
   查找的内部绑定变量；`scoped_atom` 生成同名但身份独立的 import 作用域 atom。
 - `crates/zeta-core/src/sort.rs` — 固定签名环境的 sort 重建；失败回滚。
@@ -63,7 +66,7 @@ docs/                 trust / design 文档与 PA 库文档（PA-Core 和 PA-Num
   `unfold_pred` / `fold_pred` proof-producing normalizer、精确 existential
   predicate helpers、`generalize_as`，以及 `inst` / `generalize` / `normalize`。
 - `crates/zeta-syntax/src/bracket.rs` — bracket abstraction（λ → I/K/B/C/S/Φ）。
-- `crates/zeta-syntax/src/rules.rs` — 公开 rule/arity 表（parser 与 CLI 共用）。
+- `crates/zeta-syntax/src/rules.rs` — 公开 rule/arity 表、理论支持表与导入权限表。
 - `docs/design.md` — 参数、泛化、deduction、M3 归纳证明设计。
 - `docs/trust.md` — trust model、逐条 soundness 论证、限制。
 - `docs/pa-core.md` — PA-Core 1.0 的 A0–A8 覆盖与库约定。
@@ -97,7 +100,10 @@ cargo run -q -- check examples/zero_plus_universal.zp -v
 cargo run -q -- check examples/zero_plus_universal.zp --json
 cargo run -q -- check examples/zero_plus_universal_short.zp
 cargo run -q -- check examples/library/plus_four_rearrange.zp
+cargo run -q -- check examples/set/forall_exists_refl.zp
+cargo run -q -- check examples/set/ex_elim_mem.zp --json
 cargo run -q -- rules
+cargo run -q -- rules --theory zf
 cargo run -q -- check examples/library/mul_expand_four.zp --gvn
 cargo run -q -- check examples/library/mul_expand_four.zp --gvn --gvn-report
 cargo run -q -- batch --gvn $(find library examples -name '*.zp')
@@ -105,8 +111,8 @@ python3 tools/build_pa_catalog.py --scope pa-core
 python3 tools/build_pa_catalog.py --scope pa-number-theory
 python3 tools/verify_pa_catalog.py library/catalog.json
 python3 tools/verify_pa_catalog.py library/nat/number_theory/catalog.json
-python3 tools/replay_all.py          # 当前工作树全量重放 340 个脚本
-python3 tools/verify_session.py      # 340 scripts × 4 session/GVN modes
+python3 tools/replay_all.py          # 当前工作树全量重放 343 个脚本
+python3 tools/verify_session.py      # 343 scripts × 4 session/GVN modes
 ```
 
 当前 M3 的预期输出：
@@ -164,9 +170,8 @@ python3 tools/verify_session.py      # 340 scripts × 4 session/GVN modes
 
 已知限制：
 
-- 否定定义为 `P → False`；经典排中律只有 opt-in 的 `ax_lem`，默认构造性；
-  执行器门控是策略，不是内核限制；
-- `∀` / `∃` 只量化 Nat 个体；没有高阶量化、多类量词或 sorts 扩展；
+- 否定定义为 `P → False`；PA 的经典排中律 `ax_lem` 仍需 `classical` opt-in，默认构造性；ZF/ZFC 脚本默认允许经典逻辑（显式 `classical` 冗余）。执行器门控是策略，不是内核限制；
+- `∀` / `∃` 的个体域由内核理论固定：PA 为 Nat，ZF/ZFC 为 Set；没有高阶量化、多类量词或 sorts 扩展；Z0 的 ZF/ZFC 仅切换个体域并启用 `∈`，尚无外延/空集/配对等集合公理；
 - 深层 display 超过 128 层或 20000 节点时输出结构表示，不解释量词；
   其他 parser/kernel/normalizer 的全局资源上限尚未保证；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化；
@@ -180,9 +185,10 @@ python3 tools/verify_session.py      # 340 scripts × 4 session/GVN modes
 
 建议下一步（按优先级）：
 
-1. PA-NumberTheory 1.0：整除、奇偶、同余、带余除法、gcd/lcm、素数、有限编码
+1. ZFC 路线 Z1：按交接计划加入外延、空集与配对固定模板公理，建立首个集合论闭定理链；随后 Z2 分离/替换模式检查、Z3 补齐 ZF、Z4 区分 ZF/ZFC、Z5 发布。Z0 目前没有集合公理；
+2. PA-NumberTheory 1.0：整除、奇偶、同余、带余除法、gcd/lcm、素数、有限编码
    （计划见 `docs/pa-library-plan.md`）；
-2. 跨进程证明证书 / 信任缓存（olean 风格），以及把重复子推导抽成 lemma
+3. 跨进程证明证书 / 信任缓存（olean 风格），以及把重复子推导抽成 lemma
    （GVN 的值编号与候选报告已在 v0.17.0 落地）；
-3. 依赖 DAG 的并行检查；
-4. 稳定 JSON schema（含 `hypotheses` 与 `proof_dag` 字段）。
+4. 依赖 DAG 的并行检查；
+5. 稳定 JSON schema（含 `hypotheses`、`proof_dag`、`theory` 与 `used_axioms` 字段）。

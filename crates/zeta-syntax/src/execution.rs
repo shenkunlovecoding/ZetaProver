@@ -36,6 +36,15 @@ pub struct Execution {
     pub conclusion: Thm,
     /// Exact primitive-only provenance; absent when imports or macros occur.
     pub proof_dag: Option<ProofDag>,
+    /// Conservative axiom-schema dependency list: stable-sorted and
+    /// deduplicated.  It merges direct axiom calls, macro primitive traces,
+    /// beta-import normalization traces and all transitive imports (including
+    /// cached ones).  Only actual axiom schemas are listed.
+    pub used_axioms: Vec<String>,
+    /// Whether the derivation (including imports) used a classical axiom such
+    /// as `ax_lem`.  Set-theory scripts allow classical reasoning by default,
+    /// but the use is still recorded for imports and JSON output.
+    pub uses_classical: bool,
 }
 
 /// Auditing metadata for a checked primitive-only script; not a proof certificate.

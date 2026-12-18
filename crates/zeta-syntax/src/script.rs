@@ -17,14 +17,14 @@
 //! Execution stops at the first rejected step. A successful run exposes the
 //! final theorem and checked trace; per-step [`Thm`] values stay internal.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
-use zeta_core::{Kernel, TermId, Thm};
+use zeta_core::{Kernel, TermId, Theory, Thm};
 
 use crate::display;
 pub use crate::execution::{ExecError, ExecutedStep, Execution, ProofDag, ProofDagNode};
-use crate::rules::is_classical_axiom;
+use crate::rules::{is_classical_axiom, rule_kind, theory_name, RuleKind};
 pub use crate::script_call::ParseError;
 use crate::term_text::{self, AtomScope};
 
@@ -49,6 +49,7 @@ pub fn execute_with_base(
     kernel: &mut Kernel,
     base_dir: &Path,
 ) -> Result<Execution, ExecError> {
+    check_root_theory(script, kernel)?;
     let mut cache = ReplayCache::default();
     let mut scope = AtomScope::top();
     let top = World {
@@ -61,6 +62,25 @@ pub fn execute_with_base(
         steps: result.steps,
         conclusion: result.conclusion,
         proof_dag,
+        used_axioms: result.used_axioms,
+        uses_classical: result.uses_classical,
+    })
+}
+
+/// Rejects a root script whose declared theory differs from the kernel's.
+fn check_root_theory(script: &Script, kernel: &Kernel) -> Result<(), ExecError> {
+    if script.theory == kernel.theory() {
+        return Ok(());
+    }
+    Err(ExecError {
+        line: script.theory_line.unwrap_or(1),
+        step: None,
+        message: format!(
+            "theory mismatch: script declares theory {}, but kernel provides theory {}",
+            theory_name(script.theory),
+            theory_name(kernel.theory())
+        ),
+        completed: 0,
     })
 }
 
@@ -71,7 +91,8 @@ pub fn execute_with_base(
 ///
 /// * an import that a previous script already checked is copied into the trace
 ///   instead of being replayed (the cache key is path + content digest +
-///   substitution vector, so *unbound* imports are shared freely).
+///   substitution vector + declared theory + effective caller permission, so
+///   *unbound* imports are shared only under compatible theory permissions).
 ///
 /// Every script still gets a fresh [`AtomScope`] and a parameter frame, so one
 /// script's free parameters can never be pinned by another script's sorts.
@@ -79,24 +100,39 @@ pub fn execute_with_base(
 /// content digest, which makes the reused terms *identical* rather than merely
 /// equal statements.  Nothing about the trust model changes: a session produces
 /// theorems the kernel derived in this process.
-#[derive(Default)]
 pub struct Session {
     kernel: Kernel,
     cache: ReplayCache,
 }
 
+impl Default for Session {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Session {
     /// A session over a fresh kernel.
     pub fn new() -> Self {
+        Self::with_theory(Theory::Pa)
+    }
+
+    /// A session over a fresh kernel with the given theory.
+    pub fn with_theory(theory: Theory) -> Self {
         Self {
-            kernel: Kernel::new(),
+            kernel: Kernel::with_theory(theory),
             cache: ReplayCache::default(),
         }
     }
 
     /// A session whose kernel has GVN enabled.
     pub fn with_gvn() -> Self {
-        let mut kernel = Kernel::new();
+        Self::with_theory_gvn(Theory::Pa)
+    }
+
+    /// A session over a fresh kernel with the given theory and GVN enabled.
+    pub fn with_theory_gvn(theory: Theory) -> Self {
+        let mut kernel = Kernel::with_theory(theory);
         kernel.enable_gvn();
         Self {
             kernel,
@@ -116,6 +152,7 @@ impl Session {
 
     /// Checks one script in this session.
     pub fn check(&mut self, script: &Script, base_dir: &Path) -> Result<Execution, ExecError> {
+        check_root_theory(script, &self.kernel)?;
         let mut scope = AtomScope::top();
         let frame = self.kernel.begin_frame();
         let top = World {
@@ -138,6 +175,8 @@ impl Session {
             steps: result.steps,
             conclusion: result.conclusion,
             proof_dag,
+            used_axioms: result.used_axioms,
+            uses_classical: result.uses_classical,
         })
     }
 
@@ -181,6 +220,7 @@ fn run_script_inner(
         });
     }
     let mut uses_classical = false;
+    let mut used_axioms: BTreeSet<String> = BTreeSet::new();
     let mut term_env: HashMap<String, TermId> = HashMap::new();
     for def in &script.terms {
         let term =
@@ -199,28 +239,48 @@ fn run_script_inner(
     let mut executed = Vec::with_capacity(script.imports.len() + script.steps.len());
     let mut import_graphs = Vec::with_capacity(script.imports.len());
     for import in &script.imports {
+        let classical_allowed = script.classical || !matches!(script.theory, Theory::Pa);
         let replayed = crate::import_replay::resolve(
             import,
-            base_dir,
             depth,
             executed.len(),
-            kernel,
-            cache,
-            &term_env,
-            scope,
+            crate::import_replay::ResolveEnv {
+                base_dir,
+                kernel,
+                cache,
+                term_env: &term_env,
+                scope,
+            },
+            crate::import_replay::ImportPolicy {
+                caller_theory: script.theory,
+                classical_allowed,
+            },
             run_script,
         )?;
+
+        for (_, expansion, _) in &replayed.beta_proofs {
+            for call in &expansion.calls {
+                if matches!(rule_kind(call.rule), Some(RuleKind::Axiom)) {
+                    used_axioms.insert(call.rule.to_owned());
+                }
+            }
+        }
+        for axiom in &replayed.result.used_axioms {
+            used_axioms.insert(axiom.clone());
+        }
 
         let exports = crate::import_exports::apply(
             import,
             &replayed.result,
             replayed.replayed,
             replayed.beta_proofs,
-            script.classical,
-            kernel,
-            &mut executed,
-            &mut thm_env,
-            &mut term_env,
+            classical_allowed,
+            crate::import_exports::ExportEnv {
+                kernel,
+                executed: &mut executed,
+                thm_env: &mut thm_env,
+                term_env: &mut term_env,
+            },
         )?;
         import_graphs.push(exports.graph);
         uses_classical |= exports.uses_classical;
@@ -233,14 +293,20 @@ fn run_script_inner(
 
     let mut dynamic_parents = Vec::with_capacity(script.steps.len());
     for step in &script.steps {
-        let result =
-            crate::script_executor::run_step(kernel, &term_env, scope, &thm_env, &step.call)
-                .map_err(|message| ExecError {
-                    line: step.line,
-                    step: Some(step.name.clone()),
-                    message,
-                    completed: executed.len(),
-                })?;
+        let result = crate::script_executor::run_step(
+            kernel,
+            script.theory,
+            &term_env,
+            scope,
+            &thm_env,
+            &step.call,
+        )
+        .map_err(|message| ExecError {
+            line: step.line,
+            step: Some(step.name.clone()),
+            message,
+            completed: executed.len(),
+        })?;
         dynamic_parents.push(result.parents);
         let parts = result.parts;
         let total = parts.len();
@@ -251,7 +317,7 @@ fn run_script_inner(
                 format!("{}#{}", step.name, index + 1)
             };
             if is_classical_axiom(&rule) {
-                if !script.classical {
+                if matches!(script.theory, Theory::Pa) && !script.classical {
                     return Err(ExecError {
                         line: step.line,
                         step: Some(step.name.clone()),
@@ -262,6 +328,9 @@ fn run_script_inner(
                     });
                 }
                 uses_classical = true;
+            }
+            if matches!(rule_kind(&rule), Some(RuleKind::Axiom)) {
+                used_axioms.insert(rule.clone());
             }
             let hypotheses = kernel
                 .hypotheses(&thm)
@@ -358,5 +427,6 @@ fn run_script_inner(
         atoms: scope.bindings().clone(),
         uses_classical,
         proof_dag,
+        used_axioms: used_axioms.into_iter().collect(),
     })
 }

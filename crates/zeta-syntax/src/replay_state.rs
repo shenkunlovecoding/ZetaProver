@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use zeta_core::{TermId, Thm};
+use zeta_core::{TermId, Theory, Thm};
 
 use crate::execution::{ExecutedStep, ProofDag};
 
@@ -20,6 +20,8 @@ pub(super) struct RunResult {
     pub(super) atoms: HashMap<String, TermId>,
     pub(super) uses_classical: bool,
     pub(super) proof_dag: Option<ProofDag>,
+    /// Conservative, stable-sorted axiom dependency list.
+    pub(super) used_axioms: Vec<String>,
 }
 
 /// The canonical parameter namespace one elaboration runs in.
@@ -34,6 +36,28 @@ struct ImportKey {
     path: PathBuf,
     digest: u64,
     bindings: Vec<(String, TermId)>,
+    /// Theory declared by the imported source file.
+    declared_theory: u8,
+    /// Theory of the importing source file (its effective permission).
+    caller_theory: u8,
+    /// Whether the importing source file allows classical reasoning.
+    classical_allowed: bool,
+}
+
+fn theory_tag(theory: Theory) -> u8 {
+    match theory {
+        Theory::Pa => 0,
+        Theory::Zf => 1,
+        Theory::Zfc => 2,
+    }
+}
+
+/// Theory and permission context for one import cache lookup or insertion.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ImportContext {
+    pub(super) declared_theory: Theory,
+    pub(super) caller_theory: Theory,
+    pub(super) classical_allowed: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -57,8 +81,16 @@ impl ReplayCache {
         path: &Path,
         source: &str,
         bindings: &[(String, TermId)],
+        context: ImportContext,
     ) -> Option<RunResult> {
-        let key = Self::key(path, source, bindings);
+        let key = Self::key(
+            path,
+            source,
+            bindings,
+            context.declared_theory,
+            context.caller_theory,
+            context.classical_allowed,
+        );
         self.entries
             .get(&key)
             .and_then(|cached| (cached.source == source).then(|| cached.result.clone()))
@@ -69,9 +101,17 @@ impl ReplayCache {
         path: &Path,
         source: String,
         bindings: &[(String, TermId)],
+        context: ImportContext,
         result: RunResult,
     ) {
-        let key = Self::key(path, &source, bindings);
+        let key = Self::key(
+            path,
+            &source,
+            bindings,
+            context.declared_theory,
+            context.caller_theory,
+            context.classical_allowed,
+        );
         self.entries.insert(key, CachedImport { source, result });
     }
 
@@ -79,13 +119,23 @@ impl ReplayCache {
         format!("{:016x}", source_digest(source))
     }
 
-    fn key(path: &Path, source: &str, bindings: &[(String, TermId)]) -> ImportKey {
+    fn key(
+        path: &Path,
+        source: &str,
+        bindings: &[(String, TermId)],
+        declared_theory: Theory,
+        caller_theory: Theory,
+        classical_allowed: bool,
+    ) -> ImportKey {
         let mut bindings = bindings.to_vec();
         bindings.sort_by(|left, right| left.0.cmp(&right.0));
         ImportKey {
             path: path.to_path_buf(),
             digest: source_digest(source),
             bindings,
+            declared_theory: theory_tag(declared_theory),
+            caller_theory: theory_tag(caller_theory),
+            classical_allowed,
         }
     }
 }

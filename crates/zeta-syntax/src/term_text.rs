@@ -321,10 +321,10 @@ impl AtomScope {
             return term;
         }
         let Some(prefix) = self.prefix.as_deref() else {
-            return kernel.atom(name);
+            return constant_or_parameter(kernel, name);
         };
-        if kernel.is_constant_name(name) {
-            return kernel.atom(name);
+        if let Some(term) = constant_term(kernel, name) {
+            return term;
         }
         // Only parameters are scoped.  When the module identity is known the
         // atom is canonical for that module, so every replay shares it; the
@@ -335,6 +335,26 @@ impl AtomScope {
         };
         self.bound.insert(name.to_owned(), term);
         term
+    }
+}
+
+/// Resolves a fixed vocabulary constant, using the kernel's theory-aware
+/// `is_constant_name` predicate.  In particular membership `∈` is a constant
+/// in ZF/ZFC but an ordinary parameter in PA.
+fn constant_term(kernel: &mut Kernel, name: &str) -> Option<TermId> {
+    if !kernel.is_constant_name(name) {
+        return None;
+    }
+    if name == "∈" {
+        return Some(kernel.consts().mem);
+    }
+    Some(kernel.atom(name))
+}
+
+fn constant_or_parameter(kernel: &mut Kernel, name: &str) -> TermId {
+    match constant_term(kernel, name) {
+        Some(term) => term,
+        None => kernel.atom(name),
     }
 }
 

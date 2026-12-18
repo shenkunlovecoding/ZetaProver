@@ -1,9 +1,8 @@
 # ZetaProver Specification
 
-**Status:** Rust prototype specification, **v0.16.0 (implemented)**.  PA-Core 1.0
-is released on top of this specification.
-
-Milestone status at v0.16.0:
+**Status:** Rust prototype specification, **v0.18.0 (implemented Z0 theory switch; PA-Core 1.0 released)**.
+ZFC Z0 adds theory-scoped individual domains (`Nat` in PA, `Set` in ZF/ZFC) and
+membership `∈`; it adds no set-specific axioms yet and does not claim complete ZFC.
 
 | milestone | status | artifact |
 |-----------|--------|----------|
@@ -29,8 +28,12 @@ Milestone status at v0.16.0:
 | checked library imports | implemented (multi-theorem exports, scoped parameters, import-time substitution, per-run replay cache) | `examples/library_use.zp`, `examples/library_param_use.zp` |
 | `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros | implemented with primitive traces | `crates/zeta-syntax/src/macros.rs` |
 | PA-Core 1.0 theorem library | 123 modules, 145 closed exports, 118 client proofs | `library/`, `library/catalog.json`, `docs/pa-core.md` |
+| ZFC Z0 theory switch | implemented: `Theory::{Pa,Zf,Zfc}`, `Ty::Set`, `∈`, `theory pa\|zf\|zfc`, Set-domain quantifiers, import permissions | `examples/set/*.zp`, `crates/zeta-core/tests/set_theory.rs` |
 
-The v0.16.0 implementation covers the trusted core, the sort gate, universal
+The v0.18.0 implementation covers the v0.16.0 core plus ZFC Z0 (theory declarations,
+theory-scoped quantifier domains, membership `∈`, set-mode restriction of PA
+vocabulary/`Φ`, import theory permissions and cache keys, and set-script JSON
+`theory`/`used_axioms`).  It covers the trusted core, the sort gate, universal
 generalization and existential elimination, Hilbert deduction, all three M
 milestones, λ/bracket abstraction, the `unfold_pred` / `fold_pred` derived
 macros, primitive falsity and defined negation, Peano successor separation,
@@ -360,7 +363,8 @@ sort-checked, so applying a non-function is rejected.  `forall_intro` requires `
 a non-reserved parameter atom, requires the premise to be exactly `p x`,
 requires `x` not to occur in `p` (the predicate eigenparameter condition), and
 requires `x` not to occur in any hypothesis in `Γ`.  Its conclusion is
-sort-checked, which forces `p : Nat → Prop`.
+sort-checked, which forces `p : D → Prop`, and the kernel explicitly constrains
+`x : D` (`D = Nat` in PA, `Set` in ZF/ZFC) in one transaction with that check.
 
 `ex_elim` is the dual elimination rule.  Given `∃p` and `p x → q`, it concludes
 `q`; it requires `x` to be a non-reserved atom, the first premise to be exactly
@@ -485,8 +489,9 @@ succ    : Nat → Nat
 natp    : Nat → Prop
 =       : A → A → Prop
 →       : Prop → Prop → Prop
-∀       : (Nat → Prop) → Prop
-∃       : (Nat → Prop) → Prop
+∀       : (D → Prop) → Prop     D = Nat in PA, Set in ZF/ZFC
+∃       : (D → Prop) → Prop
+∈       : Set → Set → Prop      built-in in ZF/ZFC; ordinary parameter in PA
 ≤       : Nat → Nat → Prop
 <       : Nat → Nat → Prop
 -       : Nat → Nat → Nat
@@ -496,7 +501,7 @@ K       : A → B → A
 B       : (B → C) → (A → B) → A → C
 C       : (A → B → C) → B → A → C
 S       : (A → B → C) → (A → B) → A → C
-Φ       : (A → B → Prop) → (Nat → A) → (Nat → B) → Nat → Prop
+Φ       : (A → B → Prop) → (Nat → A) → (Nat → B) → Nat → Prop  (PA only)
 ```
 
 The checker is first-order unification with an occurs check.  Polymorphic
@@ -505,6 +510,9 @@ per occurrence; every other atom is a parameter with one persistent sort per
 kernel.  A proposition is accepted only if it can be assigned sort `Prop`.
 
 It rejects `natp (natp 0)` and `succ (natp 0)` without reintroducing AST tags.
+Each kernel is fixed to one `Theory::{Pa,Zf,Zfc}`; in ZF/ZFC the PA arithmetic
+constants and `Φ` are rejected by the sort gate (never treated as free
+parameters), and set-theory quantifier signatures range over `Set`.
 It is not a general type theory: there are no user-declared types and no
 polymorphism beyond the fixed combinator schemas.  The design is recorded in
 `docs/design.md`; the soundness argument is in `docs/trust.md`.
@@ -519,8 +527,10 @@ Implemented:
 2. **Universal generalization.**  `forall_intro(p, x, @p_x)` packages `p x` into
    `∀p` when `x` is a non-reserved parameter atom, `x` does not occur in `p`
    (predicate eigenparameter condition), `x` does not occur in any undischarged
-   hypothesis, and `p : Nat → Prop`.  Reserved constants are never generalized,
-   so `natp 0` cannot become `∀n. natp n`.
+   hypothesis, `p : D → Prop`, and the kernel explicitly constrains `x : D`
+   (`D = Nat` in PA, `Set` in ZF/ZFC) in one sort transaction with the final
+   check.  Reserved constants are never generalized, so `natp 0` cannot become
+   `∀n. natp n`.
 3. **Discharging assumptions** into `H → P`.  Every derivation node carries an
    immutable hypothesis set `Γ`; `assume(P)` adds `P`, `mp`/`rewrite*` union
    the sets of their premises, `deduct(d, H)` removes `H`, and `close(d)`
@@ -529,9 +539,10 @@ Implemented:
    derivations and return finished derivations; the trace remains a flat
    dependency DAG.
 5. **Existential introduction and elimination.**  `ax_ex_intro(p, x)` proves
-   `p x → ∃p` at any witness `x`.  `ex_elim(p, x, q, @∃p, @(p x → q))` concludes
-   `q` when `x` is a non-reserved atom that does not occur in `p`, in `q`, or in
-   an open hypothesis.  The rule is the exact dual of `forall_intro` and shares
+   `p x → ∃p` at any witness `x : D` (explicitly constrained to the current
+   domain).  `ex_elim(p, x, q, @∃p, @(p x → q))` concludes
+   `q` when `x` is a non-reserved atom of the current domain `D` that does not
+   occur in `p`, in `q`, or in an open hypothesis.  The rule is the exact dual of `forall_intro` and shares
    its freshness helpers; it is primitive because the combinator-encoded
    predicate has no kernel normalizer to build the quantified premise from.
 
@@ -730,12 +741,17 @@ The current kernel does claim:
 - checked library imports: multi-theorem exports, private parameter scopes,
   import-time substitution and the per-run replay cache (§5);
 - `exfalso` / `deduct_mp` / `deduct2` / `iff_intro` source macros that expand
-  to primitive calls (§10).
+  to primitive calls (§10);
+- ZFC Z0 theory scoping: `Theory::{Pa,Zf,Zfc}`, `Ty::Set`, `∈ : Set → Set → Prop`,
+  `theory pa|zf|zfc` script declarations, Set-domain quantifiers, explicit
+  domain checks for quantifier rules, import theory edge table and cache keys,
+  and set-script JSON `theory`/`used_axioms` (no set-specific axioms yet).
 
 It does not claim:
 
 - complete type/sort soundness beyond the fixed signature environment;
-- complete first-order logic (quantifiers range only over `Nat`);
+- complete first-order logic (quantifiers range over one kernel-fixed domain,
+  `Nat` in PA or `Set` in ZF/ZFC);
 - a larger arithmetic library than PA-Core 1.0: number theory (divisibility,
   division with remainder, gcd/lcm, primes, finite encodings) is planned
   separately;
@@ -754,7 +770,10 @@ argument is in `docs/trust.md`.
 All three milestones are complete and PA-Core 1.0 is released on top of them.
 Non-goals for this phase:
 
-- set theory, number theory and higher-order logic;
+- full ZF/ZFC set axioms (Z0 implements only the theory switch, `Set` domain,
+  `∈`, script/import policy and JSON fields; extensionality, empty set, pairing,
+  separation, replacement, foundation and choice are not implemented yet);
+- number theory and higher-order logic;
 - Lean/Metamath import/export;
 - RL training, beam search or model serving;
 - parallel checking;
@@ -768,6 +787,9 @@ normalization are available as untrusted elaboration, existential elimination
 and primitive order reasoning are checked, the key ill-sorted terms and
 malformed deductions are rejected, and the trusted kernel and flat proof format
 are intact. General S abstraction and deep structural display are implemented.
-PA-Core 1.0 supplies the checked arithmetic library.  The next implementation
-work is PA-NumberTheory 1.0 (divisibility, division with remainder, gcd/lcm,
-primes, finite encodings), followed by proof compression and parallel checking.
+PA-Core 1.0 supplies the checked arithmetic library.  ZFC Z0 supplies the
+theory-scoped `Set` domain and membership constant.  The next ZFC work is Z1
+(extensionality, empty set, pairing and the first set-theory library), followed
+by separation/replacement, the remaining ZF axioms and the ZF/ZFC choice split;
+PA-NumberTheory 1.0, proof compression and parallel checking are tracked
+separately.

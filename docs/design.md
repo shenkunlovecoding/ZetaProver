@@ -4,7 +4,7 @@ This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.
 
-Status at **v0.16.0**:
+Status (later milestones marked in the table):
 
 | item | status | where |
 |------|--------|-------|
@@ -21,7 +21,8 @@ Status at **v0.16.0**:
 | successor recursion for `+` | implemented | `Kernel::ax_plus_succ` |
 | Nat closure for `+` | implemented | `Kernel::ax_natp_plus` |
 | multiplication `*` | implemented | `Kernel::ax_mul_0`, `Kernel::ax_mul_succ`, `Kernel::ax_natp_mul` |
-| classical opt-in | implemented as one axiom + `classical` file declaration | `Kernel::ax_lem`, `is_classical_axiom` in `rules.rs` |
+| classical opt-in | implemented as one axiom + `classical` file declaration (default in ZF/ZFC) | `Kernel::ax_lem`, `is_classical_axiom` in `rules.rs` |
+| theory-scoped domains (v0.18.0, ZFC Z0) | implemented (`Theory`, `Ty::Set`, `∈`, `theory pa\|zf\|zfc`) | `crates/zeta-core/src/{kernel,sort}.rs`, `crates/zeta-syntax/src/script_parser.rs` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
@@ -109,8 +110,10 @@ checked on the finished derivation:
 4. `x` does not occur in `p` — the **predicate eigenparameter condition**;
 5. `x` does not occur in any hypothesis in `Γ` — the **open-derivation
    eigenparameter condition**;
-6. the resulting `∀p` passes the sort gate, which forces `p : Nat → Prop` and
-   hence `x : Nat`.
+6. the resulting `∀p` passes the sort gate, which forces `p : D → Prop`, and the
+   kernel explicitly constrains `x : D` in the same sort transaction, where `D`
+   is the theory's individual domain (`Nat` in PA, `Set` in ZF/ZFC); the explicit
+   check is needed because a constant predicate such as `K P` ignores `x`.
 
 Why condition 4 is required: if `p` mentions `x`, then `p` is not a fixed
 predicate but a family, e.g. `p = λy. y = x`.  Then `p x` is `x = x`, which is
@@ -174,13 +177,18 @@ False : Prop
 0 : Nat                         succ : Nat -> Nat
 + : Nat -> Nat -> Nat           natp : Nat -> Prop
 = : A -> A -> Prop              → : Prop -> Prop -> Prop
-∀ : (Nat -> Prop) -> Prop
+∀ : (D -> Prop) -> Prop          D = Nat in PA, Set in ZF/ZFC
+∈ : Set -> Set -> Prop          enabled in ZF/ZFC, ordinary parameter in PA
 I : A -> A                      K : A -> B -> A
 B : (B -> C) -> (A -> B) -> A -> C
 C : (A -> B -> C) -> B -> A -> C
 S : (A -> B -> C) -> (A -> B) -> A -> C
-Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop
+Φ : (A -> B -> Prop) -> (Nat -> A) -> (Nat -> B) -> Nat -> Prop  (PA only)
 ```
+
+In set theories the arithmetic vocabulary and `Φ` are disabled at the sort gate
+rather than becoming parameters; bracket abstraction falls back to I/K/B/C/S so
+no `Φ` appears in set-mode terms.
 
 The checker is first-order unification with an occurs check.  Polymorphic
 constants are instantiated freshly per occurrence; parameters keep one
@@ -888,3 +896,56 @@ and uses a local combinator normal-form comparison where a subtree shape differs
 Both terms must have the same free-parameter identity set, so an already
 elaborated `$term` cannot be captured by a later check lambda. The kernel still
 holds only the theorem it checked; a disagreeing target is rejected.
+## 12. Theory-scoped individual domains (ZFC Z0, v0.18.0)
+
+A kernel instance serves exactly one theory, fixed at construction:
+`Theory::Pa` (default), `Theory::Zf`, or `Theory::Zfc` via
+`Kernel::with_theory`; `Kernel::theory` reports it.  Sessions mirror this with
+`Session::with_theory`, while `Session::new`, `Default` and the old GVN entry
+stay PA.  A frame isolates parameters only; it never switches the theory.
+
+The theory determines the individual domain of `∀`/`∃`: `Nat` in PA and `Set`
+in ZF/ZFC.  `Ty::Set` is added to the sort checker and `∈ : Set → Set → Prop`
+is a built-in constant in set theories.  PA keeps its vocabulary, RPN, η
+optimization and `∈`-as-ordinary-parameter behaviour unchanged.  In ZF/ZFC the
+arithmetic constants (`0`, `succ`, `+`, `*`, `natp`, `≤`, `<`, `-`) and `Φ` are
+reserved but disabled by the sort gate; they are rejected, never silently
+converted into free parameters.
+
+All four quantifier paths (`forall_intro`, `ex_elim`, `ax_forall_inst`,
+`ax_ex_intro`) explicitly pin their generalized parameter or witness to the
+current domain inside the same sort transaction as the final proposition check.
+This closes the constant-predicate `K P` route where the body ignores the
+variable and the conclusion's sort alone would leave the parameter unconstrained.
+The transaction rolls back on failure and commits on success; GVN hits still
+validate the domain check before returning a cached theorem.
+
+Scripts read an optional top-of-file `theory pa|zf|zfc` declaration (default
+PA); old PA scripts may still use `theory` as an ordinary identifier outside a
+declaration.  The parser rejects duplicate, unknown and late declarations.
+`execute`, `execute_with_base` and `Session::check` reject a script/kernel theory
+mismatch before mutation.  Each import edge is validated from the *current
+source file's* declared theory before the cache is consulted:
+
+| caller / imported | PA | ZF | ZFC |
+|---|---|---|---|
+| PA | allow | reject | reject |
+| ZF | reject | allow | reject |
+| ZFC | reject | allow | allow |
+
+The import cache key includes canonical path, source digest/text check,
+bindings, declared theory, caller theory and effective classical permission so
+permission or source changes cannot reuse inapplicable results.  Set-theory
+scripts allow `ax_lem` by default (explicit `classical` is redundantly
+accepted); PA preserves its classical gate and import propagation.  Set-script
+JSON adds `theory` and a stable, deduplicated `used_axioms` conservative
+dependency list covering direct calls, macro primitive traces, beta-import
+traces and transitive/cached imports; GVN hits do not lose entries.  `rules`
+accepts `--theory pa|zf|zfc` (default PA) and reports the Z0 stage explicitly.
+
+Z0 adds no set-specific axioms.  The checked set-domain examples
+(`examples/set/forall_exists_refl.zp`, `forall_exists_imp_mem.zp`,
+`ex_elim_mem.zp`) exercise reflexivity/witness/generalization, deduction with a
+chosen witness, and explicit existential elimination followed by
+re-introduction.  ZF/ZFC remain incomplete; extensionality, empty set and pairing
+(Z1) and the later modes are separate trusted-milestone work.

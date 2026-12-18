@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use zeta_core::{Kernel, TermId, Thm};
+use zeta_core::{Kernel, TermId, Theory, Thm};
 
 use crate::macros;
-use crate::rules::axiom_arity;
+use crate::rules::{axiom_arity, rule_allowed_in, rule_required_theory, theory_name};
 use crate::script_ast::Call;
 use crate::term_text::{self, AtomScope, TermExpr};
 
@@ -16,11 +16,20 @@ pub(super) struct StepExecution {
 
 pub(super) fn run_step(
     kernel: &mut Kernel,
+    theory: Theory,
     term_env: &HashMap<String, TermId>,
     scope: &mut AtomScope,
     thm_env: &HashMap<String, Thm>,
     call: &Call,
 ) -> Result<StepExecution, String> {
+    let rule = call.rule_name();
+    if !rule_allowed_in(rule, theory) {
+        let required = rule_required_theory(rule).unwrap_or("a different theory");
+        return Err(format!(
+            "rule `{rule}` is not allowed: required theory {required}, actual theory {}",
+            theory_name(theory)
+        ));
+    }
     if let Some(result) = run_traced_macro(kernel, term_env, scope, thm_env, call) {
         return result;
     }

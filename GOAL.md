@@ -52,6 +52,33 @@ PA-NumberTheory 1.0 is still in progress. B2 existence and joint uniqueness
 are present, but B2 remainder properties and B3-B5 remain open; the scoped
 catalog header must stay `in-progress` until those targets are complete.
 
+## ZFC Z0 worktree milestone
+
+v0.18.0 implements Z0 of the ZFC route: no set-specific axiom is added, only
+the theory-scoped individual-domain switch and its policy.
+
+- **Kernel.** `Theory::{Pa,Zf,Zfc}`, `Kernel::with_theory`, `Kernel::theory`,
+  `Ty::Set`, `∈ : Set → Set → Prop` (ordinary parameter in PA), theory-specific
+  quantifier domains (`Nat` for PA, `Set` for ZF/ZFC), and sort-gate rejection
+  of disabled PA vocabulary/`Φ` in set theories.  Quantifier rules explicitly
+  pin eigenparameters/witnesses to the current domain in the same sort
+  transaction as the conclusion; GVN cannot bypass this.
+- **Scripts.** Optional top-of-file `theory pa|zf|zfc` (default PA),
+  `Session::with_theory`, root theory mismatch rejection, import edge table
+  (PA→PA, ZF→ZF, ZFC→ZF/ZFC) validated before cache lookup, theory/permission
+  cache keys, set-mode classical default, and set-script JSON `theory` and
+  conservative sorted `used_axioms`.
+- **Examples.** `examples/set/forall_exists_refl.zp` (`∀x ∃y (y = x)`),
+  `forall_exists_imp_mem.zp` (`∀x ∃y (x ∈ y → x ∈ y)`), and `ex_elim_mem.zp`
+  (`∀a ((∃x x ∈ a) → (∃y y ∈ a))`, explicit elimination then re-introduction).
+  No example uses a set-specific axiom.
+- **Boundary.** ZF/ZFC are incomplete: extensionality, empty set, pairing,
+  separation, replacement, foundation and choice are future trusted milestones
+  (Z1–Z4).  PA remains default and its scripts/RPN/step counts are unchanged.
+- **Verification.** `cargo test`, `cargo clippy --all-targets`, PA-Core catalog
+  145/145, PA-NumberTheory catalog 31/31, 343 replayed scripts and 343 scripts
+  × 4 session modes pass.
+
 ## Checked classical opt-in milestone
 
 v0.15.0 adds an opt-in classical layer.  The kernel gains exactly one classical
@@ -184,7 +211,12 @@ distributivity landed later in [library/nat/add/](library/nat/add/) and
 
 ## Current Objective
 
-**Current version: v0.17.0.**  The Rust baseline, the two universal milestones of
+**Current version: v0.18.0.**  v0.18.0 adds ZFC Z0 (theory-scoped domains,
+`∈`, script declarations/import permissions and set-script JSON metadata); the
+PA library, PA syntax and PA RPN/step baseline are unchanged, and no
+set-specific axiom exists yet.
+
+The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
 three ingredients the induction proof needs:
 
@@ -478,7 +510,8 @@ calls and is tested against the hand-expanded proof.
 
 - Lean, Coq or Metamath import/export;
 - a complete first-order logic library;
-- ZFC or dependent type theory;
+- full ZF/ZFC set axioms or dependent type theory (Z0 only switches the
+  individual domain and exposes `∈`);
 - RL training or beam search;
 - parallel proof checking;
 - aggressive proof compression;
@@ -568,3 +601,41 @@ sort semantics and every catalogued statement are unchanged: the regenerated
    conclusions and trace sizes; `tools/replay_all.py` 289/289;
    `tools/verify_pa_catalog.py` 145/145.  Design and limits are in
    [docs/gvn.md](docs/gvn.md).
+## Status (v0.18.0)
+
+v0.18.0 implements ZFC Z0 as a theory-scoped extension of the trusted kernel and
+untrusted script/replay layer.  PA stays the default theory; PA scripts, RPN and
+primitive step counts are unchanged.
+
+1. **Kernel theory switch.**  `Theory::{Pa,Zf,Zfc}`, `Kernel::with_theory`,
+   `Kernel::theory`; `Session::with_theory`; `Ty::Set`.  `∀`/`∃` use `Nat` in PA
+   and `Set` in ZF/ZFC.  `∈ : Set → Set → Prop` is built in for set theories and
+   stays an ordinary parameter in PA.  PA arithmetic vocabulary and `Φ` are
+   disabled in set theories at the sort gate and remain reserved, never free
+   parameters.  `forall_intro`, `ex_elim`, `ax_forall_inst` and `ax_ex_intro`
+   explicitly constrain their parameter/witness to the domain atomically with
+   the conclusion check; GVN cannot bypass the check.  A rejected check rolls
+   back all sort bindings.
+2. **Script and replay policy.**  Top-of-file `theory pa|zf|zfc` defaults to PA,
+   rejects duplicate/unknown/late declarations and preserves old PA uses of
+   `theory` as an identifier.  Root script/kernel mismatch is rejected before
+   mutation.  Import edges are validated from the current source file's theory
+   before cache lookup (PA→PA, ZF→ZF, ZFC→ZF/ZFC); cache keys include declared
+   theory, caller theory, classical permission, source and bindings.  Set
+   scripts allow `ax_lem` by default; PA keeps its classical gate and import
+   restriction.  Set-script JSON adds `theory` and sorted/deduplicated
+   `used_axioms`; PA JSON is unchanged.  `rules --theory` filters the advertised
+   vocabulary and marks the Z0 stage; ZFC is explicitly incomplete.
+3. **Proof artifacts.**  `examples/set/forall_exists_refl.zp`,
+   `forall_exists_imp_mem.zp` and `ex_elim_mem.zp` check closed set-domain
+   theorems without any set-specific axiom; the third uses explicit `ex_elim`
+   and existential re-introduction rather than an identity shortcut.
+4. **Verification.**  `cargo test` passes (333 tests including doctest), clippy
+   and fmt are clean; `tools/verify_pa_catalog.py`
+   verifies 145 PA-Core and 31 PA-NumberTheory exports after regenerating their
+   v0.18.0 toolchain fingerprints; `tools/replay_all.py` replays 343 scripts with
+   0 failures; `tools/verify_session.py` reports 343 scripts × 4 modes with 0
+   mismatches.
+
+Z0 deliberately stops before set-specific axioms.  Z1 (extensionality, empty
+set, pairing) and the following trusted milestones remain open.
