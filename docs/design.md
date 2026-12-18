@@ -24,6 +24,7 @@ Status (later milestones marked in the table):
 | classical opt-in | implemented as one axiom + `classical` file declaration (default in ZF/ZFC) | `Kernel::ax_lem`, `is_classical_axiom` in `rules.rs` |
 | theory-scoped domains (v0.18.0, ZFC Z0) | implemented (`Theory`, `Ty::Set`, `∈`, `theory pa\|zf\|zfc`) | `crates/zeta-core/src/{kernel,sort}.rs`, `crates/zeta-syntax/src/script_parser.rs` |
 | set-theory axioms and first library (v0.19.0, ZFC Z1) | implemented (`ax_ext`, `ax_empty`, `ax_pair`; `library/set/`) | `crates/zeta-core/src/kernel.rs`, `library/set/` |
+| separation/replacement mode checker (v0.20.0, ZFC Z2) | implemented (`ax_sep`, `ax_repl`; trusted first-order checker) | `crates/zeta-core/src/mode.rs`, `crates/zeta-core/src/kernel.rs`, `library/set/` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
@@ -1000,3 +1001,55 @@ conjunction/predicate arguments (`EmptyE_nf`, `PredB`, `ForallB` in
 match syntactically; and (3) choosing explicit compact predicates when
 generalizing over set variables.  These observations are inputs for a possible
 untrusted author helper in Z2; no new macro or kernel rule was added in Z1.
+## 14. ZFC Z2: mode-checked separation and replacement (v0.20.0)
+
+`ax_sep(a,p)` proves `∃b ∀x (x∈b ↔ (x∈a ∧ p(x)))` and `ax_repl(a,r)`
+proves `(∀x (x∈a → ∃!y r(x,y))) → ∃b ∀y (y∈b ↔ ∃x (x∈a ∧ r(x,y)))`.
+The conclusion RPN is built from the fixed I/K/B/C/S templates applied to the
+*original* `a` and `p`/`r`; the checker only validates that `p`/`r` are
+first-order definable and never rewrites the conclusion.
+
+The trusted checker in `crates/zeta-core/src/mode.rs` is iterative (explicit
+`Vec` work stack) and budgeted (`MODE_NODE_BUDGET = 10_000`,
+`MODE_REDUCTION_BUDGET = 10_000`).  Before checking it performs a raw-atom
+pre-scan over the original terms: every non-built-in atom everywhere (including
+inside `K`-erased arguments) must resolve exactly to `Set`.  It then applies the
+predicate to a fresh internal Set atom (one for separation, two for replacement)
+and checks the resulting formula.  Root head reduction unfolds only saturated
+`I/K/B/C/S` redexes with extra arguments preserved; the whitelist admits `False`,
+membership, set equality, proposition equality when both sides are formulas,
+`→`/`∧`/`∨`, and `∀`/`∃` (whose predicates are applied to fresh Set atoms).  Set
+terms must reduce to a verified external set parameter or a current internal
+variable; all other heads, residual functions, opaque predicates/free
+propositions, mixed/undecided equalities and wrong arities are rejected with
+`ErrorKind::NotFirstOrder`.  Budget exhaustion returns
+`ErrorKind::ModeBudgetExceeded`.  Validation, mode check, and the final sort
+gate share one sort transaction; any failure rolls back all sort pins and
+produces no theorem.  Internal fresh atoms are minted directly from the arena
+so identity differs from every external atom regardless of display name.
+
+The first Z2 proof library modules:
+
+```text
+intersection.zp         separation -> binary intersection          67 steps
+russell.zp              separation on x∉x -> no universal set     107 steps
+pair_exists_unique.zp   ∀x ∃!y Pair(x,x,y) from ax_pair + pair_unique  722 total
+                        (includes the 244-step pair_unique import)
+replacement_singleton.zp  ax_repl with Pair(x,x,y) -> singleton image  1290 total
+                        (includes the pair_exists_unique import chain)
+```
+
+The hardest Z2 proof step was bridging the *generalized* premise formula
+`∀x (x∈a → ∃!y Pair(x,x,y))` to the fixed template's beta-normal predicate
+form.  Script `generalize` eta-reduces some predicates, while the template's
+abstraction over the relation variable leaves eta-expanded variants at two
+quantifier sites.  The kernel intentionally has no eta rule.  The proof in
+`replacement_singleton.zp` therefore uses the exact normalized template
+predicate terms (`PredE`, `PF`, `PE`, `PairY`, `QE`, `AllE`, `AllF`) together
+with proof-producing quantifier intro/elimination and `fold_pred` to convert
+between the representations; this is all untrusted proof construction.  A
+future author helper could automate this eta/fold bridge, but none was added in
+Z2 (and no kernel eta rule was introduced).  The other notable implementation
+points were: keeping the checker's work stack non-recursive, making the budget
+account for both raw-scan nodes and formula nodes, and ensuring the raw-atom
+pre-scan runs before `K` can erase a disallowed free parameter.

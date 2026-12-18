@@ -204,6 +204,86 @@ singleton existence/uniqueness, subset antisymmetry), and `examples/set/`
 clients use them through imports.  Z1 still lacks separation, replacement,
 union, power set, infinity, foundation and choice; full ZF/ZFC is not claimed.
 
+
+### Mode-checked set axioms (v0.20.0, ZFC Z2)
+
+Z2 adds the standard separation and replacement schemas, restricted to
+first-order definable formulas/relations by a trusted mode checker:
+
+```text
+ax_sep(a, P)   ⊢ ∃b ∀x (x ∈ b ↔ (x ∈ a ∧ P(x)))
+ax_repl(a, R)  ⊢ (∀x (x ∈ a → ∃!y R(x,y))) →
+                   ∃b ∀y (y ∈ b ↔ ∃x (x ∈ a ∧ R(x,y)))
+```
+
+`∃!y R(x,y)` is the usual expansion `∃y (R(x,y) ∧ ∀z (R(x,z) → z=y))`.
+The premise of replacement is part of the conclusion; without a proof of
+single-valuedness on `a`, only the conditional proposition is available.
+
+**Mode checker contract (trusted).**  Both axioms call `require_set_theory`
+before any sort inference.  All of the following run in one sort transaction:
+
+1. Validate `a : Set`, `P : Set → Prop` (separation) or `R : Set → Set → Prop`
+   (replacement), and infer every non-built-in atom occurring anywhere in the
+   original terms.  Every such free parameter must resolve to exactly `Set`:
+   unresolved types, `Prop`, opaque predicates and function parameters are
+   rejected even if they occur only inside a `K`-erased argument (`mode.rs`
+   performs the original-term pre-scan before reduction).  On any failure all
+   sort/param bindings roll back and no `Thm` exists.
+2. Apply `P` to one and `R` to two freshly minted internal atoms (atom identity,
+   not display name); each `∀`/`∃` predicate encountered is likewise applied to
+   a fresh internal atom and checked with that variable in scope.  Fresh
+   identities prevent capture and make repeated user variable names irrelevant.
+   No lambda/binder AST, mutable context or proof-state is introduced.
+3. Head reduction uses only the existing saturated `I`/`K`/`B`/`C`/`S` equations,
+   preserving extra arguments (`I x rest → x rest`, `K x y rest → x rest`,
+   `B f g x rest → f (g x) rest`, `C f x y rest → f y x rest`,
+   `S f g x rest → f x (g x) rest`).  It is repeated at the root until no
+   redex remains; frontend normalization/pretty-printing/caller certificates
+   are never trusted.  Each equation is semantically valid at every simply
+   typed instantiation of the combinators.
+4. The resulting formula is checked structurally: set terms reduce to a
+   verified external set parameter or a current internal variable; formulas
+   are `False`, membership of two set terms, equality where *both* sides are
+   set terms or *both* sides are verified formulas (proposition equality treated
+   as equivalence), implication/conjunction/disjunction of two formulas, and
+   `∀`/`∃` over a predicate checked at a fresh set variable.  Any other atom,
+   head, arity, residual function, opaque predicate, free proposition,
+   function equality, mixed equality or undecided equality type is rejected.
+   This is precisely a first-order set-theory formula with set parameters.
+5. The checker uses an explicit work stack, a node budget (`10_000`) and a
+   reduction-step budget (`10_000`).  Exhaustion returns the dedicated
+   `ErrorKind::ModeBudgetExceeded`; whitelist/shape failures return
+   `ErrorKind::NotFirstOrder`.  There is no partial result, no cross-call
+   cache, and sort state is restored on failure.  GVN is consulted only after
+   the complete validation succeeds, so a failed mode check can never return a
+   cached theorem.
+6. The conclusion is assembled from fixed I/K/B/C/S templates applied to the
+   *original* `a` and `P`/`R` (reduction is only for checking and never changes
+   the final RPN).  Temporary internal variables cannot appear in the result;
+   external set parameters occurring in the formula, including `a` itself,
+   are preserved.  The fixed templates are the set-mode bracket abstractions of
+   the displayed schemas and contain no `Φ` or caller-supplied formula.
+
+The soundness argument is therefore line-by-line: the head reductions preserve
+intended semantics by the combinator equations; the whitelist is a structural
+recursion over exactly the first-order formula grammar, so accepted
+predicates/relations are first-order definable in the language of set theory;
+fresh atom identities make the quantifier/application instances capture-free;
+and the templates are exactly the separation/replacement schema instances with
+the checked terms.  Separation then gives the intersection `{x∈a : x∈b}`, and
+replacement applied to the first-order-definable relation `R(x,y) = Pair(x,x,y)`
+(whose single-valuedness is proved from Z1 pairing/extensionality) yields the
+singleton image set.  `library/set/intersection.zp`, `russell.zp`,
+`pair_exists_unique.zp` and `replacement_singleton.zp` exercise these paths.
+
+**Eta bridge note.**  The kernel has no eta rule.  The untrusted scripts that
+prove the replacement image bridge the generalized premise to the fixed
+template's beta-normal predicate terms by explicit proof steps (normalized
+terms and quantifier introduction/elimination); this changes no kernel rule.
+The fixed template's normalized predicate terms are intentionally enumerated in
+that proof module and are candidates for a future untrusted author helper.
+
 ### Value numbering (v0.17.0)
 
 `Kernel::enable_gvn()` adds an opt-in derivation store keyed by value number.
@@ -714,10 +794,10 @@ reported.
 * **Quantifier domain is fixed by the theory.**  `∀` and `∃` have signature
   `(D → Prop) → Prop` with `D = Nat` in PA and `D = Set` in ZF/ZFC.  There is no
   quantification over `Prop`, over function spaces or over multiple sorts in one
-  kernel.  ZF/ZFC currently implement Z0 and Z1: domain switching, membership,
-  extensionality, empty set and pairing.  Separation, replacement, union, power
-  set, infinity, foundation and choice are not yet implemented and full ZF/ZFC
-  is not claimed.
+  kernel.  ZF/ZFC currently implement Z0, Z1 and Z2: domain switching,
+  membership, extensionality, empty set, pairing, and mode-checked separation
+  and replacement.  Union, power set, infinity, foundation and choice are not
+  yet implemented and full ZF/ZFC is not claimed.
 * **The order theory covers `Nat` only.**  `≤` is a linear order with
   totality, trichotomy, decidability and the `x ≤ y ↔ ∃k. x + k = y`
   characterization (`library/nat/order/`), all derived from the fixed order

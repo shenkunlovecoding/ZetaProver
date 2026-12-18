@@ -186,7 +186,10 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
         }
     }
     for info in AXIOMS {
-        if matches!(info.name, "ax_ext" | "ax_empty" | "ax_pair") {
+        if matches!(
+            info.name,
+            "ax_ext" | "ax_empty" | "ax_pair" | "ax_sep" | "ax_repl"
+        ) {
             continue;
         }
         assert!(rule_allowed_in(info.name, Theory::Pa), "{}", info.name);
@@ -199,9 +202,9 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
     for info in MACROS {
         assert!(rule_allowed_in(info.name, Theory::Pa), "{}", info.name);
     }
-    // Z1 set axioms are advertised and restricted to ZF/ZFC.  Reserved future
+    // Set axioms (Z1/Z2) are advertised and restricted to ZF/ZFC.  Reserved future
     // entries still know which theory owns them.
-    for rule in ["ax_ext", "ax_empty", "ax_pair"] {
+    for rule in ["ax_ext", "ax_empty", "ax_pair", "ax_sep", "ax_repl"] {
         assert!(!rule_allowed_in(rule, Theory::Pa), "{rule}");
         assert!(rule_allowed_in(rule, Theory::Zf), "{rule}");
         assert!(rule_allowed_in(rule, Theory::Zfc), "{rule}");

@@ -1,0 +1,8 @@
+# ZFC Z2 client — imports binary intersection existence and instantiates it.
+theory zf
+import inter = "../../library/set/intersection.zp"
+
+term Inter = λa. λb. λc. ((λx. ((x c ∈) ((x a ∈) (x b ∈) ∧) =)) ∀)
+u1 = inst(@inter, a)
+u2 = inst(@u1, b)
+check ((a b $Inter) ∃)

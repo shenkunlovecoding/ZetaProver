@@ -1,0 +1,7 @@
+# ZFC Z2 client — imports the no-universal-set theorem and instantiates it.
+theory zf
+import russ = "../../library/set/russell.zp"
+
+term All = λu. ((λy. (y u ∈)) ∀)
+u = inst(@russ, a)
+check ((a $All) False →)

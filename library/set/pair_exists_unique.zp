@@ -1,0 +1,34 @@
+# ZFC Z2 — existence and uniqueness of Pair(x,x,y) (singletons as pairs).
+# Combines Z1 pair uniqueness with ax_pair(x,x).  Imports the closed pair
+# uniqueness theorem and exports a closed ∀x ∃!y Pair(x,x,y) theorem.
+theory zf
+import pu = "pair_unique.zp"
+term Pair = λa. λb. λp. ((λx. ((x p ∈) ((x a =) (x b =) ∨) =)) ∀)
+term Pair_xx = (x x $Pair)
+term AllZP = λz. ((z $Pair_xx) (z p =) →)
+term AllZ = ($AllZP ∀)
+term UPair = λx. λy. (((x x y $Pair) (((λz. ((x x z $Pair) (z y =) →)) ∀)) ∧))
+term UPair_x = (x $UPair)
+term ExU = λx. ((x $UPair) ∃)
+
+axpair = ax_pair(x, x)
+h_pair = assume((p $Pair_xx))
+h_pair_norm = normalize(@h_pair)
+u1 = inst(@pu, x)
+u2 = inst(@u1, x)
+u3 = inst(@u2, z)
+u4 = inst(@u3, p)
+h_z = assume((z $Pair_xx))
+h_z_norm = normalize(@h_z)
+p1 = mp(@h_z_norm, @u4)
+p2 = mp(@h_pair_norm, @p1)
+z_imp = deduct(@p2, (z $Pair_xx))
+allz = generalize_as($AllZP, z, @z_imp)
+and_ax = ax_and_intro((x x p $Pair), $AllZ)
+and1 = mp(@h_pair, @and_ax)
+conj = mp(@allz, @and1)
+ex_proof = exists_intro($UPair_x, p, @conj)
+body = deduct(@ex_proof, (p $Pair_xx))
+result = ex_elim($Pair_xx, p, ($UPair_x ∃), @axpair, @body)
+pair_exists_unique = generalize(x, @result)
+check ((λx. (x $ExU)) ∀)

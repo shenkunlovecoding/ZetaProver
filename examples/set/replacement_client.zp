@@ -1,0 +1,7 @@
+# ZFC Z2 client — imports the singleton-image replacement theorem and
+# instantiates it at a schematic set a.
+theory zf
+import rs = "../../library/set/replacement_singleton.zp"
+
+term PairNF = λx. λy. ((λz. ((z y ∈) ((z x =) (z x =) ∨) =)) ∀)
+img_a = inst(@rs, a)

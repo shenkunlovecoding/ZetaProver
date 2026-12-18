@@ -35,6 +35,14 @@ pub enum ErrorKind {
     /// `deduct` was asked to discharge a proposition that is not an
     /// undischarged hypothesis of the derivation.
     NotAHypothesis,
+    /// A separation/replacement predicate did not pass the first-order mode
+    /// checker: it used a non-set free parameter, an opaque predicate, an
+    /// unsupported head or arity, a function/mixed equality, or a residual
+    /// combinator term.
+    NotFirstOrder,
+    /// The separation/replacement mode checker exceeded its fixed node or
+    /// combinator-reduction budget.
+    ModeBudgetExceeded,
     /// A derivation with undischarged hypotheses was used where a closed
     /// theorem is required.
     OpenDerivation,

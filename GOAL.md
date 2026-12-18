@@ -107,6 +107,47 @@ first set-theory library.
 
 Z1 stops before separation/replacement; full ZF/ZFC remains incomplete.
 
+## ZFC Z2 worktree milestone
+
+v0.20.0 implements Z2 of the ZFC route: mode-checked separation and replacement.
+
+- **Kernel axioms.** `ax_sep(a,p)` — `∃b∀x (x∈b = (x∈a ∧ p(x)))`;
+  `ax_repl(a,r)` — `(∀x (x∈a → ∃!y r(x,y))) →
+  ∃b∀y (y∈b = ∃x (x∈a ∧ r(x,y)))`.  Both are ZF/ZFC only and use fixed
+  I/K/B/C/S templates applied to the original parameters; no lambda, binder AST,
+  mutable context or caller-supplied conclusion enters the kernel.
+- **Trusted mode checker.** `crates/zeta-core/src/mode.rs` performs a single
+  sort transaction: original-term type checks and a raw free-atom pre-scan
+  (every non-builtin atom must resolve to `Set`, including erased `K`
+  arguments), then applies `p`/`r` to fresh internal Set atoms and checks the
+  resulting formulas by an iterative work stack.  Root head reduction uses only
+  saturated I/K/B/C/S equations preserving extra args.  The whitelist admits
+  `False`, membership, set equality, proposition equality of two verified
+  formulas, `→`/`∧`/`∨`, and `∀`/`∃` with fresh bound variables; residual
+  functions, opaque predicates, free propositions, function equality, mixed or
+  undecided equalities and wrong arities are rejected.  Budgets are 10,000 nodes
+  and 10,000 reductions; `ErrorKind::NotFirstOrder` and
+  `ErrorKind::ModeBudgetExceeded` are dedicated errors; failure rolls back sort
+  bindings and produces no `Thm`; GVN is consulted only after validation.
+- **Proofs.** `library/set/intersection.zp` (67 steps) derives binary
+  intersection existence; `russell.zp` (107 steps) derives contradiction under a
+  universal set and discharges it to `∀u ¬∀x (x∈u)`;
+  `pair_exists_unique.zp` (722 total steps including the pair_unique import)
+  proves `∀x ∃!y Pair(x,x,y)`; `replacement_singleton.zp` (1290 total steps
+  including imports) applies `ax_repl` with `Pair(x,x,y)` to construct the
+  singleton image.  `examples/set/` adds intersection/Russell/replacement
+  clients.
+- **Verification.** `cargo test` passes (366 tests), clippy/fmt clean;
+  PA-Core 145/145 and PA-NumberTheory 31/31 verify after v0.20.0 fingerprint
+  regeneration; `tools/replay_all.py` replays 362 scripts with 0 failures;
+  `tools/verify_session.py` reports 362 scripts × 4 modes with 0 mismatches.
+
+The proof of `replacement_singleton.zp` documents the untrusted eta/fold bridge
+needed to match generalized formulas to the fixed template's normalized
+predicates; no kernel eta rule or new macro was added.  Z2 stops before the
+remaining ZF axioms (union, power set, infinity, foundation) and the ZF/ZFC
+choice split.
+
 ## Checked classical opt-in milestone
 
 v0.15.0 adds an opt-in classical layer.  The kernel gains exactly one classical
@@ -239,11 +280,12 @@ distributivity landed later in [library/nat/add/](library/nat/add/) and
 
 ## Current Objective
 
-**Current version: v0.19.0.**  v0.18.0 added ZFC Z0 (theory-scoped domains,
+**Current version: v0.20.0.**  v0.18.0 added ZFC Z0 (theory-scoped domains,
 `∈`, script declarations/import permissions and set-script JSON metadata);
-v0.19.0 adds ZFC Z1 (fixed-template `ax_ext`/`ax_empty`/`ax_pair` and the first
-`library/set/` theorems and clients).  The PA library, PA syntax and PA RPN/step
-baseline are unchanged.
+v0.19.0 added ZFC Z1 (fixed-template `ax_ext`/`ax_empty`/`ax_pair` and the first
+`library/set/` theorems and clients); v0.20.0 adds ZFC Z2 (mode-checked
+`ax_sep`/`ax_repl`, intersection, Russell and replacement proofs/clients).  The
+PA library, PA syntax and PA RPN/step baseline are unchanged.
 
 The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
@@ -699,3 +741,30 @@ v0.19.0 adds ZFC Z1 on top of Z0, with PA unchanged as the default theory.
 
 Z1 stops after pairing and the first library; separation/replacement and the
 rest of ZF/ZFC remain future trusted milestones.
+## Status (v0.20.0)
+
+v0.20.0 adds ZFC Z2 on top of Z0/Z1, with PA unchanged as the default theory.
+
+1. **Mode-checked set axioms.**  `ax_sep(a,p)` and `ax_repl(a,r)` use fixed
+   I/K/B/C/S templates and the trusted first-order checker in
+   `crates/zeta-core/src/mode.rs`.  Validation covers raw free-parameter
+   pre-scan (all non-builtin atoms must resolve to `Set`, including K-erased
+   arguments), original type checks, head reduction of saturated combinators,
+   formula whitelist, fresh internal Set atoms, node/reduction budgets, and a
+   single sort transaction with rollback.  Dedicated errors are
+   `NotFirstOrder` and `ModeBudgetExceeded`; GVN never bypasses validation.
+2. **Proof library.**  `library/set/intersection.zp` proves binary intersection
+   existence; `russell.zp` proves no universal set; `pair_exists_unique.zp`
+   proves `∀x ∃!y Pair(x,x,y)`; `replacement_singleton.zp` constructs the
+   singleton image with `ax_repl` and the Pair relation.
+3. **Clients.**  `examples/set/intersection_client.zp`,
+   `russell_client.zp` and `replacement_client.zp` import and instantiate the
+   new closed theorems.
+4. **Verification.**  `cargo test` passes (366 tests), clippy/fmt clean;
+   PA-Core 145/145 and PA-NumberTheory 31/31 catalogs verify after v0.20.0
+   fingerprint regeneration and `library/set` exclusion; `tools/replay_all.py`
+   replays 362 scripts with 0 failures; `tools/verify_session.py` reports 362
+   scripts × 4 modes with 0 mismatches.
+
+Z2 stops before the remaining ZF axioms (union, power set, infinity, foundation)
+and the ZF/ZFC choice split.

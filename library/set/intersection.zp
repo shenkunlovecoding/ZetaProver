@@ -1,0 +1,12 @@
+# ZFC Z2 — binary intersection existence via separation.
+# ax_sep(a, λx. x∈b) yields ∃c ∀x (x∈c ↔ (x∈a ∧ x∈b)).
+theory zf
+term Sep = λa. λP. λb. ((λx. ((x b ∈) ((x a ∈) (x P) ∧) =)) ∀)
+term Inter = λa. λb. λc. ((λx. ((x c ∈) ((x a ∈) (x b ∈) ∧) =)) ∀)
+term Pb = λx. (x b ∈)
+
+sep_ax = ax_sep(a, $Pb)
+sep_norm = normalize(@sep_ax)
+gb = generalize(b, @sep_norm)
+intersection_exists = generalize(a, @gb)
+check ((λa. ((λb. ((a b $Inter) ∃)) ∀)) ∀)

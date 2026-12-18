@@ -404,6 +404,18 @@ pub const AXIOMS: &[AxiomInfo] = &[
         signature: "ax_pair(a, b)",
         summary: "∃p ∀x (x∈p ↔ (x=a ∨ x=b)) (pairing)",
     },
+    AxiomInfo {
+        name: "ax_sep",
+        arity: 2,
+        signature: "ax_sep(a, P)",
+        summary: "∃b ∀x (x∈b ↔ (x∈a ∧ P(x))) (separation; P must be first-order definable)",
+    },
+    AxiomInfo {
+        name: "ax_repl",
+        arity: 2,
+        signature: "ax_repl(a, R)",
+        summary: "(∀x∈a ∃!y R(x,y)) → ∃b ∀y (y∈b ↔ ∃x∈a R(x,y)) (replacement; R must be first-order definable)",
+    },
 ];
 
 /// The primitive inference rules.

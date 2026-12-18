@@ -839,12 +839,17 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_forall_inst" => "(→ natp natp Φ), 0",
             "ax_ex_intro" => "(→ natp natp Φ), 0",
             "ax_ext" | "ax_pair" => "a, b",
+            "ax_sep" => "a, (λx. (x a ∈))",
+            "ax_repl" => "a, (λx. λy. (x y =))",
             other => panic!("no sample arguments for {other}"),
         }
     }
 
     for axiom in AXIOMS {
-        let set_axiom = matches!(axiom.name, "ax_ext" | "ax_empty" | "ax_pair");
+        let set_axiom = matches!(
+            axiom.name,
+            "ax_ext" | "ax_empty" | "ax_pair" | "ax_sep" | "ax_repl"
+        );
         // Classical axioms are gated behind a top-of-file declaration.
         let prefix = if set_axiom {
             "theory zf\n"

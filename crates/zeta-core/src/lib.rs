@@ -40,6 +40,7 @@
 pub mod error;
 mod gvn;
 pub mod kernel;
+mod mode;
 mod sort;
 pub mod term;
 

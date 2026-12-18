@@ -85,11 +85,12 @@
 //! hypothesis and wraps the conclusion in an implication, and `close` is the
 //! only way to obtain a theorem with `Γ = ∅`.  See `docs/design.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::{Error, ErrorKind};
+use crate::mode::{ModeBudget, ModeChecker};
 use crate::sort::{SortCtx, SortError, Ty};
 use crate::term::{Arena, AtomId, TermId};
 
@@ -1011,6 +1012,218 @@ impl Kernel {
         self.app2(c.comb_b, b_b_forall, b_pref_tail)
     }
 
+    /// The fixed separation template
+    /// `λa. λP. λb. ∀x. (x ∈ b = (x ∈ a ∧ P x))`.
+    fn set_sep_template(&mut self) -> TermId {
+        let c = self.consts;
+        let t0 = self.app(c.comb_b, &[c.forall]);
+        let t1 = self.app(c.comb_b, &[t0]);
+        let t2 = self.app(c.comb_b, &[c.eq]);
+        let t3 = self.app(c.comb_c, &[c.mem]);
+        let t4 = self.app2(c.comb_b, t2, t3);
+        let t5 = self.app2(c.comb_b, c.comb_s, t4);
+        let t6 = self.app(c.comb_c, &[t5]);
+        let t7 = self.app(c.comb_b, &[t6]);
+        let t8 = self.app(c.comb_b, &[c.and]);
+        let t9 = self.app2(c.comb_b, t8, t3);
+        let t10 = self.app2(c.comb_b, c.comb_s, t9);
+        let t11 = self.app2(c.comb_b, c.comb_b, t10);
+        let t12 = self.app2(c.comb_c, c.comb_b, c.comb_i);
+        let t13 = self.app2(c.comb_c, t11, t12);
+        let t14 = self.app2(c.comb_b, t7, t13);
+        self.app2(c.comb_b, t1, t14)
+    }
+
+    /// The fixed replacement premise template
+    /// `λa. λR. ∀x. (x ∈ a → ∃y. (R x y ∧ ∀z. (R x z → z = y)))`.
+    fn set_repl_prem_template(&mut self) -> TermId {
+        let c = self.consts;
+        let t0 = self.app(c.comb_b, &[c.forall]);
+        let t1 = self.app(c.comb_b, &[c.imp]);
+        let t2 = self.app(c.comb_c, &[c.mem]);
+        let t3 = self.app2(c.comb_b, t1, t2);
+        let t4 = self.app2(c.comb_b, c.comb_s, t3);
+        let t5 = self.app2(c.comb_b, c.comb_b, t4);
+        let t6 = self.app(c.comb_b, &[c.exists]);
+        let t7 = self.app(c.comb_b, &[c.comb_s]);
+        let t8 = self.app(c.comb_b, &[c.and]);
+        let t9 = self.app(c.comb_b, &[t8]);
+        let t10 = self.app(c.comb_b, &[c.comb_b]);
+        let t11 = self.app2(c.comb_c, c.comb_b, c.comb_i);
+        let t12 = self.app2(c.comb_b, t10, t11);
+        let t13 = self.app2(c.comb_b, c.comb_c, t12);
+        let t14 = self.app2(c.comb_c, t13, c.comb_i);
+        let t15 = self.app2(c.comb_b, t9, t14);
+        let t16 = self.app2(c.comb_b, t7, t15);
+        let t17 = self.app2(c.comb_b, c.comb_s, t16);
+        let t18 = self.app(c.comb_b, &[t0]);
+        let t19 = self.app(c.comb_b, &[t1]);
+        let t20 = self.app2(c.comb_b, t19, t14);
+        let t21 = self.app2(c.comb_b, t7, t20);
+        let t22 = self.app2(c.comb_b, t10, t21);
+        let t23 = self.app2(c.comb_b, c.comb_c, t22);
+        let t24 = self.app(c.comb_c, &[c.eq]);
+        let t25 = self.app2(c.comb_c, t23, t24);
+        let t26 = self.app2(c.comb_b, t18, t25);
+        let t27 = self.app2(c.comb_s, t17, t26);
+        let t28 = self.app2(c.comb_b, t6, t27);
+        let t29 = self.app2(c.comb_c, t5, t28);
+        self.app2(c.comb_b, t0, t29)
+    }
+
+    /// The fixed replacement image template
+    /// `λa. λR. ∃b. ∀y. (y ∈ b = ∃x. (x ∈ a ∧ R x y))`.
+    fn set_repl_img_template(&mut self) -> TermId {
+        let c = self.consts;
+        let t0 = self.app(c.comb_b, &[c.exists]);
+        let t1 = self.app(c.comb_b, &[c.forall]);
+        let t2 = self.app(c.comb_b, &[t1]);
+        let t3 = self.app(c.comb_b, &[c.eq]);
+        let t4 = self.app(c.comb_c, &[c.mem]);
+        let t5 = self.app2(c.comb_b, t3, t4);
+        let t6 = self.app2(c.comb_b, c.comb_s, t5);
+        let t7 = self.app(c.comb_c, &[t6]);
+        let t8 = self.app(c.comb_b, &[t7]);
+        let t9 = self.app(c.comb_b, &[t0]);
+        let t10 = self.app(c.comb_b, &[c.and]);
+        let t11 = self.app2(c.comb_b, t10, t4);
+        let t12 = self.app2(c.comb_b, c.comb_s, t11);
+        let t13 = self.app2(c.comb_b, c.comb_b, t12);
+        let t14 = self.app2(c.comb_b, c.comb_b, t13);
+        let t15 = self.app2(c.comb_c, c.comb_b, c.comb_i);
+        let t16 = self.app2(c.comb_b, c.comb_c, t15);
+        let t17 = self.app2(c.comb_c, t14, t16);
+        let t18 = self.app2(c.comb_b, t9, t17);
+        let t19 = self.app2(c.comb_b, t8, t18);
+        let t20 = self.app2(c.comb_b, t2, t19);
+        self.app2(c.comb_b, t0, t20)
+    }
+
+    /// Checks that `term` has the given sort, reporting a mismatch as
+    /// [`ErrorKind::IllSorted`].
+    fn check_mode_sort(&mut self, term: TermId, expected: Ty, what: &str) -> Result<(), Error> {
+        let inferred = self.infer(term);
+        let ty = match inferred {
+            Ok(ty) => ty,
+            Err(err) => {
+                return Err(Error::new(
+                    ErrorKind::IllSorted,
+                    format!(
+                        "{what} `{}` is ill-sorted: {}",
+                        self.arena.rpn(term),
+                        err.message
+                    ),
+                ))
+            }
+        };
+        match self.sort.unify(&ty, &expected) {
+            Ok(()) => Ok(()),
+            Err(err) => Err(Error::new(
+                ErrorKind::IllSorted,
+                format!(
+                    "{what} `{}` has the wrong sort: {}",
+                    self.arena.rpn(term),
+                    err.message
+                ),
+            )),
+        }
+    }
+
+    /// Raw-signature pre-scan: every non-built-in atom reachable from the
+    /// original arguments must already resolve to exactly `Set`, even when it
+    /// occurs only inside an erased `K` argument.  Returns the verified
+    /// external set parameters by identity.
+    fn collect_mode_set_atoms(
+        &mut self,
+        terms: &[TermId],
+        budget: &mut ModeBudget,
+    ) -> Result<HashSet<AtomId>, Error> {
+        let mut stack: Vec<TermId> = terms.to_vec();
+        let mut visited_terms: HashSet<TermId> = HashSet::new();
+        let mut seen_atoms: HashSet<AtomId> = HashSet::new();
+        let mut set_atoms: HashSet<AtomId> = HashSet::new();
+
+        while let Some(term) = stack.pop() {
+            if !visited_terms.insert(term) {
+                continue;
+            }
+            budget.spend_node()?;
+            if let Some((head, args)) = self.arena.as_app(term) {
+                let args = args.to_vec();
+                self.check_mode_atom(head, &mut seen_atoms, &mut set_atoms)?;
+                stack.extend(args);
+            } else if let Some(atom) = self.arena.as_atom(term) {
+                self.check_mode_atom(atom, &mut seen_atoms, &mut set_atoms)?;
+            } else {
+                return Err(Error::new(
+                    ErrorKind::NotFirstOrder,
+                    "internal error: term is neither an atom nor an application",
+                ));
+            }
+        }
+        Ok(set_atoms)
+    }
+
+    fn check_mode_atom(
+        &mut self,
+        atom: AtomId,
+        seen: &mut HashSet<AtomId>,
+        set_atoms: &mut HashSet<AtomId>,
+    ) -> Result<(), Error> {
+        if !seen.insert(atom) || self.is_builtin(atom) {
+            return Ok(());
+        }
+        let term = self.arena.app_atom(atom, &[]);
+        let inferred = self.infer(term);
+        let ty = match inferred {
+            Ok(ty) => ty,
+            Err(err) => return Err(self.ill_sorted(term, err)),
+        };
+        let resolved = self.sort.resolve(&ty);
+        if resolved != Ty::Set {
+            return Err(Error::new(
+                ErrorKind::NotFirstOrder,
+                format!(
+                    "free parameter `{}` in a separation/replacement predicate must resolve to sort Set, found {}",
+                    self.arena.atom_name(atom),
+                    resolved
+                ),
+            ));
+        }
+        set_atoms.insert(atom);
+        Ok(())
+    }
+
+    /// Runs a mode-gated set axiom body inside one committed-on-success sort
+    /// transaction.  GVN is consulted only after the whole validation/mode
+    /// check transaction has succeeded, so a failed call can never return a
+    /// cached theorem.
+    fn make_mode_checked(
+        &mut self,
+        prop: TermId,
+        validate: impl FnOnce(&mut Self) -> Result<(), Error>,
+    ) -> Result<Thm, Error> {
+        let result = self.sort_transaction_error(|kernel| {
+            validate(kernel)?;
+            match kernel.check_prop_sort(prop) {
+                Ok(()) => Ok(()),
+                Err(err) => Err(kernel.ill_sorted(prop, err)),
+            }
+        });
+        result?;
+        self.gvn_mark_gate(prop);
+        if let Some(thm) = self.gvn_lookup(prop, 0) {
+            return Ok(thm);
+        }
+        let thm = Thm {
+            kernel: self.id,
+            prop,
+            hyps: 0,
+        };
+        self.gvn_insert(prop, 0, thm);
+        Ok(thm)
+    }
+
     fn eq_parts(&self, prop: TermId) -> Result<(TermId, TermId), Error> {
         match self.arena.as_app(prop) {
             Some((head, args)) if head == self.consts.eq_head && args.len() == 2 => {
@@ -1262,6 +1475,35 @@ impl Kernel {
         &mut self,
         body: impl FnOnce(&mut Self) -> Result<T, SortError>,
     ) -> Result<T, SortError> {
+        let mark = self.sort.mark();
+        let parameters = self.param_trail.len();
+        let cached = self.sort_cache_trail.len();
+        self.sort_depth += 1;
+        match body(self) {
+            Ok(value) => {
+                self.sort_depth -= 1;
+                if self.sort_depth == 0 {
+                    self.sort.commit(mark);
+                    self.param_trail.clear();
+                    self.sort_cache_trail.clear();
+                }
+                Ok(value)
+            }
+            Err(err) => {
+                self.sort_depth -= 1;
+                self.rollback_sorts(mark, parameters, cached);
+                Err(err)
+            }
+        }
+    }
+
+    /// Like [`Kernel::sort_transaction`], but preserving the caller's
+    /// [`Error`] kind while rolling back every sort binding and parameter pin
+    /// on failure.
+    fn sort_transaction_error<T>(
+        &mut self,
+        body: impl FnOnce(&mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         let mark = self.sort.mark();
         let parameters = self.param_trail.len();
         let cached = self.sort_cache_trail.len();
@@ -2150,6 +2392,72 @@ impl Kernel {
         let pred = self.app(template, &[a, b]);
         let prop = self.exists(pred);
         self.make(prop)
+    }
+
+    /// Separation, instantiated at a set `a` and a first-order predicate `p`:
+    ///
+    /// ```text
+    /// ⊢ ∃b ∀x. (x ∈ b ↔ (x ∈ a ∧ P(x)))
+    /// ```
+    ///
+    /// `p` is the predicate term of sort `Set -> Prop`.  The conclusion is
+    /// built from the fixed point-free template applied to the *original*
+    /// `a` and `p`; the trusted mode checker validates `p` on a fresh internal
+    /// set variable using only first-order set-theory syntax after restricted
+    /// `I`/`K`/`B`/`C`/`S` head reduction.  Every non-built-in free parameter
+    /// occurring anywhere in `a` or `p` (including erased `K` arguments) must
+    /// resolve to `Set`.  All validation and the final sort gate share one
+    /// transaction; a failure rolls back all sort bindings and produces no
+    /// theorem.  Rejected in PA before any sort inference.
+    pub fn ax_sep(&mut self, a: TermId, p: TermId) -> Result<Thm, Error> {
+        self.require_set_theory("ax_sep")?;
+        let template = self.set_sep_template();
+        let pred = self.app(template, &[a, p]);
+        let prop = self.exists(pred);
+        self.make_mode_checked(prop, |kernel| {
+            kernel.check_mode_sort(a, Ty::Set, "separation set parameter")?;
+            kernel.check_mode_sort(p, Ty::arrow(Ty::Set, Ty::Prop), "separation predicate")?;
+            let mut budget = ModeBudget::new();
+            let external_sets = kernel.collect_mode_set_atoms(&[a, p], &mut budget)?;
+            let consts = kernel.consts;
+            let mut checker = ModeChecker::new(&mut kernel.arena, consts, external_sets, budget);
+            checker.check_predicate_application(p, 1)
+        })
+    }
+
+    /// Replacement, instantiated at a set `a` and a first-order relation `r`:
+    ///
+    /// ```text
+    /// ⊢ (∀x. (x ∈ a → ∃!y. R(x, y))) →
+    ///     ∃b ∀y. (y ∈ b ↔ ∃x. (x ∈ a ∧ R(x, y)))
+    /// ```
+    ///
+    /// The premise and image are fixed point-free templates applied to the
+    /// original `a` and `r`; the conclusion is their top-level implication.
+    /// `r` must have sort `Set -> Set -> Prop` and pass the same trusted
+    /// first-order mode checker as [`Kernel::ax_sep`], instantiated on two
+    /// fresh internal set variables.  Transactional rollback and PA rejection
+    /// are identical to `ax_sep`.
+    pub fn ax_repl(&mut self, a: TermId, r: TermId) -> Result<Thm, Error> {
+        self.require_set_theory("ax_repl")?;
+        let prem_template = self.set_repl_prem_template();
+        let image_template = self.set_repl_img_template();
+        let premise = self.app(prem_template, &[a, r]);
+        let image = self.app(image_template, &[a, r]);
+        let prop = self.imp(premise, image);
+        self.make_mode_checked(prop, |kernel| {
+            kernel.check_mode_sort(a, Ty::Set, "replacement set parameter")?;
+            kernel.check_mode_sort(
+                r,
+                Ty::arrow(Ty::Set, Ty::arrow(Ty::Set, Ty::Prop)),
+                "replacement relation",
+            )?;
+            let mut budget = ModeBudget::new();
+            let external_sets = kernel.collect_mode_set_atoms(&[a, r], &mut budget)?;
+            let consts = kernel.consts;
+            let mut checker = ModeChecker::new(&mut kernel.arena, consts, external_sets, budget);
+            checker.check_predicate_application(r, 2)
+        })
     }
 
     // ------------------------------------------------------------------
