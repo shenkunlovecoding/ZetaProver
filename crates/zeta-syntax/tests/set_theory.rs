@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use zeta_core::{Kernel, Theory};
-use zeta_syntax::rules::{AXIOMS, INFERENCE_RULES, MACROS};
+use zeta_syntax::rules::{rule_required_theory, AXIOMS, INFERENCE_RULES, MACROS};
 use zeta_syntax::{
     execute, execute_with_base, import_allowed, intern, intern_scoped, parse_script, parse_term,
     pretty, rule_allowed_in, theory_name, AtomScope, Session,
@@ -186,6 +186,9 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
         }
     }
     for info in AXIOMS {
+        if matches!(info.name, "ax_ext" | "ax_empty" | "ax_pair") {
+            continue;
+        }
         assert!(rule_allowed_in(info.name, Theory::Pa), "{}", info.name);
     }
     for info in INFERENCE_RULES {
@@ -196,11 +199,14 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
     for info in MACROS {
         assert!(rule_allowed_in(info.name, Theory::Pa), "{}", info.name);
     }
-    // Reserved future entries: no Z1/Z4 rules are advertised yet, but the table
-    // already knows which theory would own them.
-    assert!(!rule_allowed_in("ax_ext", Theory::Pa));
-    assert!(rule_allowed_in("ax_ext", Theory::Zf));
-    assert!(rule_allowed_in("ax_ext", Theory::Zfc));
+    // Z1 set axioms are advertised and restricted to ZF/ZFC.  Reserved future
+    // entries still know which theory owns them.
+    for rule in ["ax_ext", "ax_empty", "ax_pair"] {
+        assert!(!rule_allowed_in(rule, Theory::Pa), "{rule}");
+        assert!(rule_allowed_in(rule, Theory::Zf), "{rule}");
+        assert!(rule_allowed_in(rule, Theory::Zfc), "{rule}");
+        assert_eq!(rule_required_theory(rule), Some("ZF or ZFC"), "{rule}");
+    }
     assert!(!rule_allowed_in("ax_choice", Theory::Zf));
     assert!(rule_allowed_in("ax_choice", Theory::Zfc));
 

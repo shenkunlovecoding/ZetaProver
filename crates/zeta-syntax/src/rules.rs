@@ -386,6 +386,24 @@ pub const AXIOMS: &[AxiomInfo] = &[
         signature: "ax_ex_intro(p, x)",
         summary: "(p x) → (∃p)",
     },
+    AxiomInfo {
+        name: "ax_ext",
+        arity: 2,
+        signature: "ax_ext(a, b)",
+        summary: "(∀x (x∈a ↔ x∈b)) → a=b (extensionality)",
+    },
+    AxiomInfo {
+        name: "ax_empty",
+        arity: 0,
+        signature: "ax_empty()",
+        summary: "∃e (∀x ¬(x∈e)) (empty set exists)",
+    },
+    AxiomInfo {
+        name: "ax_pair",
+        arity: 2,
+        signature: "ax_pair(a, b)",
+        summary: "∃p ∀x (x∈p ↔ (x=a ∨ x=b)) (pairing)",
+    },
 ];
 
 /// The primitive inference rules.

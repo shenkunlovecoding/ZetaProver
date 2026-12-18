@@ -422,6 +422,9 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_ex_intro" => kernel.ax_ex_intro(terms[0], terms[1]),
         "ax_iff_intro" => kernel.ax_iff_intro(terms[0], terms[1]),
         "ax_imp_1" => kernel.ax_imp_1(terms[0], terms[1]),
+        "ax_ext" => kernel.ax_ext(terms[0], terms[1]),
+        "ax_empty" => kernel.ax_empty(),
+        "ax_pair" => kernel.ax_pair(terms[0], terms[1]),
         _ => return Err(format!("unknown rule `{rule}`")),
     };
     result.map_err(|err| format!("{rule}: {err}"))

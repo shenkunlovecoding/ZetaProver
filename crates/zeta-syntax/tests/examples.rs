@@ -1,7 +1,7 @@
 //! End-to-end tests for the bundled example proof scripts.
 
 use std::path::Path;
-use zeta_core::Kernel;
+use zeta_core::{Kernel, Theory};
 
 use zeta_syntax::{execute, execute_with_base, parse_script, Execution};
 
@@ -813,6 +813,7 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_S" => "+, I, 0",
             "ax_Phi" => "→, natp, natp, 0",
             "ax_natp_0" | "ax_natp_succ" | "ax_plus_0" => "",
+            "ax_empty" => "",
             "ax_natp_plus" => "0, (0 succ)",
             "ax_plus_succ" => "0, (0 succ)",
             "ax_mul_0" => "0",
@@ -837,13 +838,17 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_nat_ind" => "(→ natp natp Φ)",
             "ax_forall_inst" => "(→ natp natp Φ), 0",
             "ax_ex_intro" => "(→ natp natp Φ), 0",
+            "ax_ext" | "ax_pair" => "a, b",
             other => panic!("no sample arguments for {other}"),
         }
     }
 
     for axiom in AXIOMS {
+        let set_axiom = matches!(axiom.name, "ax_ext" | "ax_empty" | "ax_pair");
         // Classical axioms are gated behind a top-of-file declaration.
-        let prefix = if is_classical_axiom(axiom.name) {
+        let prefix = if set_axiom {
+            "theory zf\n"
+        } else if is_classical_axiom(axiom.name) {
             "classical\n"
         } else {
             ""
@@ -851,7 +856,11 @@ fn every_advertised_axiom_is_dispatchable() {
         let source = format!("{prefix}p = {}({})\n", axiom.name, sample(axiom.name));
         let script = parse_script(&source)
             .unwrap_or_else(|err| panic!("{}: parse failed: {err}", axiom.name));
-        let mut kernel = Kernel::new();
+        let mut kernel = if set_axiom {
+            Kernel::with_theory(Theory::Zf)
+        } else {
+            Kernel::new()
+        };
         execute(&script, &mut kernel)
             .unwrap_or_else(|err| panic!("{}: execution failed: {err}", axiom.name));
     }

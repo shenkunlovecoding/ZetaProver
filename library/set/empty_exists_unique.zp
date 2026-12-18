@@ -1,0 +1,34 @@
+# ZFC Z1 — existence plus uniqueness of the empty set.
+# Imports the closed uniqueness theorem from empty_unique.zp and combines it
+# with ax_empty: ∃e (Empty(e) ∧ ∀b (Empty(b) → b = e)).
+theory zf
+import unique = "empty_unique.zp"
+
+term Empty = λe. ((λx. ((x e ∈) False →)) ∀)
+term NotInE = λx. ((x e ∈) False →)
+term EmptyE_nf = ($NotInE ∀)
+term PredB = λb. ((b $Empty) (b e =) →)
+term ForallB = ($PredB ∀)
+term P_uniq = λz. (((z $Empty) (((λb. ((b $Empty) (b z =) →)) ∀)) ∧))
+term ExUnique = ($P_uniq ∃)
+
+unique_e = inst(@unique, e)
+h_e = assume((e $Empty))
+h_e_norm = normalize(@h_e)
+h_b = assume((b $Empty))
+h_b_norm = normalize(@h_b)
+unique_b = inst(@unique_e, b)
+step1 = mp(@h_e_norm, @unique_b)
+step2 = mp(@h_b_norm, @step1)
+sym_ax = ax_eq_sym(e, b)
+be = mp(@step2, @sym_ax)
+b_imp = deduct(@be, (b $Empty))
+all_b = generalize(b, @b_imp)
+and_ax = ax_and_intro($EmptyE_nf, $ForallB)
+and1 = mp(@h_e_norm, @and_ax)
+conj = mp(@all_b, @and1)
+exists_proof = exists_intro($P_uniq, e, @conj)
+body = deduct(@exists_proof, (e $Empty))
+ax = ax_empty()
+empty_exists_unique = ex_elim($Empty, e, $ExUnique, @ax, @body)
+check ($ExUnique)

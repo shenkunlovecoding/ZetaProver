@@ -1,0 +1,38 @@
+# ZFC Z1 — uniqueness of the empty set, from extensionality only.
+# Empty(e) := ∀x ¬(x ∈ e).  The final theorem is closed (no hypotheses, no
+# free parameters): ∀a∀b (Empty(a) → (Empty(b) → a = b)).
+theory zf
+
+term Empty = λe. ((λx. ((x e ∈) False →)) ∀)
+term Ext = λa. λb. ((λx. ((x a ∈) (x b ∈) =)) ∀)
+term ExtP = λx. ((x a ∈) (x b ∈) =)
+term Ext_ab = (a b $Ext)
+term Ext_nf = ($ExtP ∀)
+
+ha = assume((a $Empty))
+hb = assume((b $Empty))
+ua = unfold_pred(@ha, $Empty, a)
+ub = unfold_pred(@hb, $Empty, b)
+hxa = assume((x a ∈))
+nia = inst(@ua, x)
+fa = mp(@hxa, @nia)
+xb = exfalso(@fa, (x b ∈))
+fwd = deduct(@xb, (x a ∈))
+hxb = assume((x b ∈))
+nib = inst(@ub, x)
+fb = mp(@hxb, @nib)
+xa = exfalso(@fb, (x a ∈))
+bwd = deduct(@xa, (x b ∈))
+iff_x = iff_intro(@fwd, @bwd)
+forall_ext = generalize_as($ExtP, x, @iff_x)
+norm = normalize_term_eq($Ext_ab)
+sym_ax = ax_eq_sym($Ext_ab, $Ext_nf)
+sym = mp(@norm, @sym_ax)
+ext_proof = rewrite(@sym, @forall_ext)
+ext_ax = ax_ext(a, b)
+eq_ab = mp(@ext_proof, @ext_ax)
+db = deduct(@eq_ab, (b $Empty))
+da = deduct(@db, (a $Empty))
+gb = generalize(b, @da)
+empty_unique = generalize(a, @gb)
+check ((λa. ((λb. ((a $Empty) ((b $Empty) (a b =) →) →)) ∀)) ∀)

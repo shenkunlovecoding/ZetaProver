@@ -630,7 +630,7 @@ fn set_theory_check_marks_stage_and_reports_axioms() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         stdout.contains(
-            "  theory: zf (implemented through Z0: Set quantifiers/membership only; no set axioms yet)"
+            "  theory: zf (implemented through Z1: extensionality, empty set, pairing; later set axioms not yet implemented)"
         ),
         "{stdout}"
     );
@@ -639,10 +639,10 @@ fn set_theory_check_marks_stage_and_reports_axioms() {
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("\"theory\": \"zf\""), "{stdout}");
-    assert!(stdout.contains("\"stage\": \"Z0\""), "{stdout}");
+    assert!(stdout.contains("\"stage\": \"Z1\""), "{stdout}");
     assert!(
         stdout.contains(
-            "\"stage_note\": \"implemented through Z0: Set quantifiers/membership only; no set axioms yet\""
+            "\"stage_note\": \"implemented through Z1: extensionality, empty set, pairing; later set axioms not yet implemented\""
         ),
         "{stdout}"
     );
@@ -740,6 +740,13 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
     let pa = run(&["rules", "--theory", "pa"]);
     assert!(pa.status.success(), "{pa:?}");
     assert_eq!(default.stdout, pa.stdout);
+    let pa_stdout = String::from_utf8_lossy(&pa.stdout);
+    for hidden in ["ax_ext(", "ax_empty(", "ax_pair("] {
+        assert!(
+            !pa_stdout.contains(hidden),
+            "PA rules unexpectedly advertise {hidden}:\n{pa_stdout}"
+        );
+    }
 
     let zf = run(&["rules", "--theory", "zf"]);
     assert!(zf.status.success(), "{zf:?}");
@@ -749,9 +756,12 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
     let stdout = String::from_utf8_lossy(&zf.stdout);
     for needle in [
         "Theory: zf",
-        "Z0",
-        "Set quantifiers/membership only",
-        "no set axioms yet",
+        "Z1",
+        "extensionality, empty set, pairing",
+        "later set axioms not yet implemented",
+        "ax_ext(a, b)",
+        "ax_empty()",
+        "ax_pair(a, b)",
         "∀ : (Set -> Prop) -> Prop",
         "∃ : (Set -> Prop) -> Prop",
         "∈ : Set -> Set -> Prop",
@@ -773,6 +783,7 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
         "natp",
         "Φ",
         "0 : Nat",
+        "ax_choice",
     ] {
         assert!(
             !stdout.contains(hidden),
@@ -785,9 +796,11 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
     let stdout = String::from_utf8_lossy(&zfc.stdout);
     for needle in [
         "Theory: zfc",
-        "Z0",
-        "no set axioms yet",
+        "Z1",
+        "extensionality, empty set, pairing",
         "ZFC incomplete",
+        "ax_ext(a, b)",
+        "ax_pair(a, b)",
         "∈ : Set -> Set -> Prop",
     ] {
         assert!(stdout.contains(needle), "missing {needle} in:\n{stdout}");

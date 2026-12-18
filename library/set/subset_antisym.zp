@@ -1,0 +1,32 @@
+# ZFC Z1 — antisymmetry of the subset relation, from extensionality.
+# Subset(a,b) := ∀x (x ∈ a → x ∈ b).  Closed final theorem:
+# ∀a∀b (Subset(a,b) → (Subset(b,a) → a = b)).
+theory zf
+
+term Subset = λa. λb. ((λx. ((x a ∈) (x b ∈) →)) ∀)
+term Ext = λa. λb. ((λx. ((x a ∈) (x b ∈) =)) ∀)
+term Subset_a = (a $Subset)
+term Subset_b = (b $Subset)
+term ExtP = λx. ((x a ∈) (x b ∈) =)
+term Ext_ab = (a b $Ext)
+term Ext_nf = ($ExtP ∀)
+
+hab = assume((a b $Subset))
+hba = assume((b a $Subset))
+uab = unfold_pred(@hab, $Subset_a, b)
+uba = unfold_pred(@hba, $Subset_b, a)
+fwd = inst(@uab, x)
+bwd = inst(@uba, x)
+eq_x = iff_intro(@fwd, @bwd)
+forall_ext = generalize_as($ExtP, x, @eq_x)
+norm = normalize_term_eq($Ext_ab)
+sym_ax = ax_eq_sym($Ext_ab, $Ext_nf)
+sym = mp(@norm, @sym_ax)
+ext_proof = rewrite(@sym, @forall_ext)
+ext_ax = ax_ext(a, b)
+eq = mp(@ext_proof, @ext_ax)
+dba = deduct(@eq, (b a $Subset))
+dab = deduct(@dba, (a b $Subset))
+gb = generalize(b, @dab)
+subset_antisym = generalize(a, @gb)
+check ((λa. ((λb. ((a b $Subset) ((b a $Subset) (a b =) →) →)) ∀)) ∀)

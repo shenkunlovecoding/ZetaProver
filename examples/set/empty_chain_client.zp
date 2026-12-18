@@ -1,0 +1,22 @@
+# ZFC Z1 client — imports the closed empty existence+uniqueness theorem and
+# derives plain existence ∃e Empty(e) without copying the proof.
+theory zf
+import eu = "../../library/set/empty_exists_unique.zp"
+
+term Empty = λe. ((λx. ((x e ∈) False →)) ∀)
+term P_uniq = λz. (((z $Empty) (((λb. ((b $Empty) (b z =) →)) ∀)) ∧))
+term NotInX = λy. ((y x ∈) False →)
+term EmptyX_nf = ($NotInX ∀)
+term PredBx = λb. ((b $Empty) (b x =) →)
+term ForallBx = ($PredBx ∀)
+term Pu_x = (x $P_uniq)
+term ExEmpty = ($Empty ∃)
+
+h_px = assume($Pu_x)
+unf = unfold_pred(@h_px, $P_uniq, x)
+and_l = ax_and_left($EmptyX_nf, $ForallBx)
+empty_x = mp(@unf, @and_l)
+ex_empty = exists_intro($Empty, x, @empty_x)
+body = deduct(@ex_empty, $Pu_x)
+result = ex_elim($P_uniq, x, $ExEmpty, @eu, @body)
+check ($ExEmpty)

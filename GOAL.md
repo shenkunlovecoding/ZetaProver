@@ -79,6 +79,34 @@ the theory-scoped individual-domain switch and its policy.
   145/145, PA-NumberTheory catalog 31/31, 343 replayed scripts and 343 scripts
   × 4 session modes pass.
 
+## ZFC Z1 worktree milestone
+
+v0.19.0 implements Z1 of the ZFC route: three fixed-template set axioms and the
+first set-theory library.
+
+- **Kernel axioms.** `ax_ext(a,b)` — `(∀x (x∈a = x∈b)) → a=b`;
+  `ax_empty()` — `∃e∀x (x∈e → False)`; `ax_pair(a,b)` —
+  `∃p∀x (x∈p = (x=a ∨ x=b))`.  Each builds its conclusion from a fixed
+  I/K/B/C/S template (no Φ), accepts only the table parameters and rejects PA
+  explicitly before sort inference; ZF/ZFC sort-gate non-Set arguments and roll
+  back on failure.  Templates match the set-mode bracket abstraction of the
+  natural lambda abbreviations and are unfolded at fresh atoms in kernel tests.
+- **Library.** `library/set/logic/or_idem.zp` and
+  `library/set/{empty_unique,empty_exists_unique,pair_unique,singleton_exists,singleton_unique,subset_antisym}.zp`
+  export closed theorems for the first acceptance chain: empty existence, empty
+  uniqueness via extensionality, and existence+uniqueness from an imported
+  closed theorem.  Proof lengths and the hardest authoring steps are recorded in
+  `docs/design.md` §13 for Z2 planning.
+- **Clients.** `examples/set/{empty_chain_client,pair_unique_client,singleton_exists_client,singleton_unique_client,subset_client}.zp`
+  import the library and instantiate/eliminate the closed theorems; they do not
+  copy proof bodies.
+- **Verification.** `cargo test` 346 tests, clippy/fmt clean; PA-Core catalog
+  145/145 and PA-NumberTheory 31/31 after v0.19.0 fingerprint regeneration
+  (`library/set` excluded from PA scopes); `tools/replay_all.py` 355/355 and
+  `tools/verify_session.py` 355 scripts × 4 modes with 0 mismatches.
+
+Z1 stops before separation/replacement; full ZF/ZFC remains incomplete.
+
 ## Checked classical opt-in milestone
 
 v0.15.0 adds an opt-in classical layer.  The kernel gains exactly one classical
@@ -211,10 +239,11 @@ distributivity landed later in [library/nat/add/](library/nat/add/) and
 
 ## Current Objective
 
-**Current version: v0.18.0.**  v0.18.0 adds ZFC Z0 (theory-scoped domains,
-`∈`, script declarations/import permissions and set-script JSON metadata); the
-PA library, PA syntax and PA RPN/step baseline are unchanged, and no
-set-specific axiom exists yet.
+**Current version: v0.19.0.**  v0.18.0 added ZFC Z0 (theory-scoped domains,
+`∈`, script declarations/import permissions and set-script JSON metadata);
+v0.19.0 adds ZFC Z1 (fixed-template `ax_ext`/`ax_empty`/`ax_pair` and the first
+`library/set/` theorems and clients).  The PA library, PA syntax and PA RPN/step
+baseline are unchanged.
 
 The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
@@ -625,7 +654,7 @@ primitive step counts are unchanged.
    scripts allow `ax_lem` by default; PA keeps its classical gate and import
    restriction.  Set-script JSON adds `theory` and sorted/deduplicated
    `used_axioms`; PA JSON is unchanged.  `rules --theory` filters the advertised
-   vocabulary and marks the Z0 stage; ZFC is explicitly incomplete.
+   vocabulary and marks the implemented stage; ZFC is explicitly incomplete.
 3. **Proof artifacts.**  `examples/set/forall_exists_refl.zp`,
    `forall_exists_imp_mem.zp` and `ex_elim_mem.zp` check closed set-domain
    theorems without any set-specific axiom; the third uses explicit `ex_elim`
@@ -639,3 +668,34 @@ primitive step counts are unchanged.
 
 Z0 deliberately stops before set-specific axioms.  Z1 (extensionality, empty
 set, pairing) and the following trusted milestones remain open.
+## Status (v0.19.0)
+
+v0.19.0 adds ZFC Z1 on top of Z0, with PA unchanged as the default theory.
+
+1. **Fixed-template set axioms.**  `ax_ext(a,b)`, `ax_empty()` and
+   `ax_pair(a,b)` are built in the trusted kernel from fixed I/K/B/C/S
+   templates (no Φ; no caller-supplied formula).  PA direct calls fail with
+   `IllSorted` before sort inference because `∈` is an ordinary PA parameter;
+   ZF/ZFC enforce `Set` arguments through the sort gate with full rollback.
+   Kernel tests unfold the templates at fresh atoms with the combinator axioms
+   and check membership/equality/disjunction shapes, parameter order and
+   quantifier scope.
+2. **First set library.**  `library/set/logic/or_idem.zp`,
+   `empty_unique.zp`, `empty_exists_unique.zp`, `pair_unique.zp`,
+   `singleton_exists.zp`, `singleton_unique.zp` and `subset_antisym.zp` export
+   closed consequences.  `empty_exists_unique.zp` imports `empty_unique.zp` and
+   combines it with `ax_empty`; `singleton_exists.zp` imports the disjunction
+   idempotence lemma.  Proof lengths and hardest authoring steps are recorded
+   in `docs/design.md` §13.
+3. **Clients.**  Five `examples/set/` clients import the library theorems and
+   instantiate/eliminate them rather than copying proofs; the empty-chain
+   client re-derives `∃e Empty(e)` from the imported closed existence+uniqueness
+   theorem.
+4. **Verification.**  `cargo test` passes (346 tests), clippy and fmt are
+   clean; PA-Core 145/145 and PA-NumberTheory 31/31 catalogs verify after
+   regenerating v0.19.0 fingerprints and excluding `library/set` from the PA
+   core scope; `tools/replay_all.py` replays 355 scripts with 0 failures;
+   `tools/verify_session.py` reports 355 scripts × 4 modes with 0 mismatches.
+
+Z1 stops after pairing and the first library; separation/replacement and the
+rest of ZF/ZFC remain future trusted milestones.

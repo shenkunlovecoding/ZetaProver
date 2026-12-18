@@ -1,0 +1,9 @@
+# ZFC Z1 client — instantiates imported singleton uniqueness at schematic sets.
+theory zf
+import su = "../../library/set/singleton_unique.zp"
+
+term Single = λa. λs. ((λx. ((x s ∈) (x a =) =)) ∀)
+u1 = inst(@su, a)
+u2 = inst(@u1, s)
+u3 = inst(@u2, t)
+check ((a s $Single) ((a t $Single) (s t =) →) →)

@@ -1,0 +1,25 @@
+# ZFC Z1 — existence of singletons, obtained from pairing at a = b.
+# Singleton(a,s) := ∀x (x ∈ s ↔ x = a).  Uses the imported disjunction
+# idempotence lemma to collapse (x = a ∨ x = a) to x = a.
+theory zf
+import idem = "logic/or_idem.zp" (P := (x a =))
+
+term Pair = λa. λb. λp. ((λx. ((x p ∈) ((x a =) (x b =) ∨) =)) ∀)
+term Single = λa. λs. ((λx. ((x s ∈) (x a =) =)) ∀)
+term Pair_aa = (a a $Pair)
+term SingleP = λx. ((x p ∈) (x a =) =)
+term ExSingle = ((a $Single) ∃)
+
+pair_ax = ax_pair(a, a)
+h_pair = assume((p $Pair_aa))
+up = unfold_pred(@h_pair, $Pair_aa, p)
+px = inst(@up, x)
+tr_ax = ax_eq_trans((x p ∈), ((x a =) (x a =) ∨), (x a =))
+tr1 = mp(@px, @tr_ax)
+eq_x = mp(@idem, @tr1)
+forall_single = generalize_as($SingleP, x, @eq_x)
+ex_proof = exists_intro((a $Single), p, @forall_single)
+body = deduct(@ex_proof, (p $Pair_aa))
+result = ex_elim($Pair_aa, p, $ExSingle, @pair_ax, @body)
+singleton_exists = generalize(a, @result)
+check ((λa. ((a $Single) ∃)) ∀)

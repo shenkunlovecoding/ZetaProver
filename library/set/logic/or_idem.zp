@@ -1,0 +1,16 @@
+# ZFC Z1 — propositional lemma: (P ∨ P) = P, for a schematic proposition P.
+# Uses only common logic; imports substitute P at a concrete formula.
+theory zf
+
+term op = (P P ∨)
+h_p = assume(P)
+id_imp = deduct(@h_p, P)
+or_elim_ax = ax_or_elim(P, P, P)
+h_or = assume($op)
+step1 = mp(@h_or, @or_elim_ax)
+step2 = mp(@id_imp, @step1)
+step3 = mp(@id_imp, @step2)
+bwd = deduct(@step3, $op)
+fwd = ax_or_intro_left(P, P)
+or_idem = iff_intro(@bwd, @fwd)
+check ($op P =)

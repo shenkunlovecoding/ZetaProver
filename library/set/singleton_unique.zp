@@ -1,0 +1,36 @@
+# ZFC Z1 — uniqueness of singletons.
+# Singleton(a,s) := ∀x (x ∈ s ↔ x = a).  Closed final theorem:
+# ∀a∀s∀t (Singleton(a,s) → (Singleton(a,t) → s = t)).
+theory zf
+
+term Single = λa. λs. ((λx. ((x s ∈) (x a =) =)) ∀)
+term Ext = λa. λb. ((λx. ((x a ∈) (x b ∈) =)) ∀)
+term Single_a = (a $Single)
+term ExtP = λx. ((x s ∈) (x t ∈) =)
+term Ext_st = (s t $Ext)
+term Ext_nf = ($ExtP ∀)
+
+hs = assume((s $Single_a))
+ht = assume((t $Single_a))
+us = unfold_pred(@hs, $Single_a, s)
+ut = unfold_pred(@ht, $Single_a, t)
+ps = inst(@us, x)
+pt = inst(@ut, x)
+sym_ax = ax_eq_sym((x t ∈), (x a =))
+pt_sym = mp(@pt, @sym_ax)
+tr_ax = ax_eq_trans((x s ∈), (x a =), (x t ∈))
+tr1 = mp(@ps, @tr_ax)
+eq_st = mp(@pt_sym, @tr1)
+forall_ext = generalize_as($ExtP, x, @eq_st)
+norm = normalize_term_eq($Ext_st)
+sym2_ax = ax_eq_sym($Ext_st, $Ext_nf)
+sym2 = mp(@norm, @sym2_ax)
+ext_proof = rewrite(@sym2, @forall_ext)
+ext_ax = ax_ext(s, t)
+eq = mp(@ext_proof, @ext_ax)
+dt = deduct(@eq, (t $Single_a))
+ds = deduct(@dt, (s $Single_a))
+gt = generalize(t, @ds)
+gs = generalize(s, @gt)
+singleton_unique = generalize(a, @gs)
+check ((λa. ((λs. ((λt. ((a s $Single) ((a t $Single) (s t =) →) →)) ∀)) ∀)) ∀)

@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = ROOT / "library"
 NUMBER_THEORY_ROOT = LIBRARY / "nat" / "number_theory"
+SET_ROOT = LIBRARY / "set"
 
 PA_CORE_RELEASE = {
     "schema": "zeta-pa-catalog-1",
@@ -52,7 +53,7 @@ class CatalogScope:
 PA_CORE = CatalogScope(
     name="pa-core",
     source_root=LIBRARY,
-    excluded_roots=(NUMBER_THEORY_ROOT,),
+    excluded_roots=(NUMBER_THEORY_ROOT, SET_ROOT),
     catalog_path=LIBRARY / "catalog.json",
     index_path=ROOT / "docs" / "pa-library.md",
     release=PA_CORE_RELEASE,

@@ -171,6 +171,39 @@ the Set domain (for example `∀x ∃y (y = x)`), and ZF/ZFC remain incomplete u
 extensionality, empty set, pairing and the later milestones are implemented;
 all set-specific axioms remain future trusted work reviewed under this model.
 
+### Set-theory axioms (v0.19.0, ZFC Z1)
+
+Three fixed-template set axioms are added to the trusted kernel, available only
+in ZF/ZFC:
+
+* `ax_ext(a,b)` proves `(∀x (x ∈ a = x ∈ b)) → a = b`.  Here `x ∈ a = x ∈ b`
+  is proposition equality (`↔` at the surface), so the antecedent is the
+  definitional extensionality formula.  If two sets have the same members they
+  are equal in the intended set-theoretic model.
+* `ax_empty()` proves `∃e ∀x (x ∈ e → False)`: the empty set exists.
+* `ax_pair(a,b)` proves `∃p ∀x (x ∈ p = (x = a ∨ x = b))`: the unordered pair
+  exists.
+
+Each constructor accepts only the table parameters (`a,b` or none) and builds
+the conclusion from a fixed I/K/B/C/S combinator template; callers never supply
+a formula or conclusion.  The templates are structurally identical to the
+untrusted bracket abstraction of the natural lambda abbreviations in set mode
+(`λe. ∀x (x ∈ e → False)`, `λa.λb.∀x (x ∈ a = x ∈ b)`, and
+`λa.λb.λp.∀x (x ∈ p = (x = a ∨ x = b))`) and contain no `Φ`.  The kernel tests
+unfold the templates at fresh atoms with the combinator axioms, checking the
+membership orientation (`x ∈ a`), parameter order (swapping `a,b` swaps sides
+or disjuncts), quantifier scope and sort rollback on failure.  Because `∈` is
+an ordinary parameter in PA, the three constructors explicitly reject PA with
+`IllSorted` before sort inference; in ZF/ZFC the sort gate requires `Set`
+arguments.  These axioms are standard ZF axioms and add no rule beyond the
+intended set model.
+
+`library/set/` builds the first checked consequences from those three axioms
+(`or_idem`, empty uniqueness and existence-uniqueness, pair uniqueness,
+singleton existence/uniqueness, subset antisymmetry), and `examples/set/`
+clients use them through imports.  Z1 still lacks separation, replacement,
+union, power set, infinity, foundation and choice; full ZF/ZFC is not claimed.
+
 ### Value numbering (v0.17.0)
 
 `Kernel::enable_gvn()` adds an opt-in derivation store keyed by value number.
@@ -681,10 +714,10 @@ reported.
 * **Quantifier domain is fixed by the theory.**  `∀` and `∃` have signature
   `(D → Prop) → Prop` with `D = Nat` in PA and `D = Set` in ZF/ZFC.  There is no
   quantification over `Prop`, over function spaces or over multiple sorts in one
-  kernel.  ZF/ZFC currently implement only Z0 (domain switching and membership);
-  set-specific axioms (extensionality, empty set, pairing, separation,
-  replacement, foundation, choice) are not yet implemented and ZFC is not
-  claimed complete.
+  kernel.  ZF/ZFC currently implement Z0 and Z1: domain switching, membership,
+  extensionality, empty set and pairing.  Separation, replacement, union, power
+  set, infinity, foundation and choice are not yet implemented and full ZF/ZFC
+  is not claimed.
 * **The order theory covers `Nat` only.**  `≤` is a linear order with
   totality, trichotomy, decidability and the `x ≤ y ↔ ∃k. x + k = y`
   characterization (`library/nat/order/`), all derived from the fixed order

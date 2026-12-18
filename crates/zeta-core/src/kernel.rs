@@ -73,6 +73,9 @@
 //! * disjunction: `p → (p ∨ q)`, `q → (p ∨ q)`,
 //!   `(p ∨ q) → (p → r) → (q → r) → r`
 //! * weakening / Hilbert A1: `p → (q → p)`
+//! * set theory (ZF/ZFC only): extensionality `ax_ext(a,b)`,
+//!   empty set existence `ax_empty()`, and pairing `ax_pair(a,b)`, each
+//!   instantiated from a fixed I/K/B/C/S combinator template
 //! * classical: excluded middle `p ∨ ¬p` — the only classical axiom; the script
 //!   executor only admits it in files that declare `classical`
 //!
@@ -921,6 +924,91 @@ impl Kernel {
 
     fn app2(&mut self, f: TermId, x: TermId, y: TermId) -> TermId {
         self.arena.app(f, &[x, y])
+    }
+
+    /// Rejects the set-theory axioms outside ZF/ZFC.
+    ///
+    /// `∈` is an ordinary free parameter in PA, so the conclusion of a set
+    /// axiom can be assigned a `Nat`-based sort there; the theory check is
+    /// what keeps these axioms unavailable in PA.  It runs before any sort
+    /// inference, so a failed call cannot bind any parameter or sort variable.
+    fn require_set_theory(&self, axiom: &str) -> Result<(), Error> {
+        if self.theory == Theory::Pa {
+            Err(Error::new(
+                ErrorKind::IllSorted,
+                format!("set axiom `{axiom}` is not available in theory pa"),
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // fixed set-theory combinator templates
+    // ------------------------------------------------------------------
+    //
+    // These are the exact terms produced by the untrusted bracket
+    // abstraction in crates/zeta-syntax/src/bracket.rs for set theory
+    // (where Φ is disabled), written in the point-free I/K/B/C/S vocabulary:
+    //
+    //   Empty = λe. ∀x. (x ∈ e → False)
+    //         = (∀ ((C ((→ B) (∈ C) B) B) False C) B)
+    //   Ext   = λa. λb. ∀x. (x ∈ a = x ∈ b)
+    //         = ((∀ B) ((B (S ((= B) (∈ C) B) B) B) (∈ C) C) B)
+    //   Pair  = λa. λb. λp. ∀x. (x ∈ p = (x = a ∨ x = b))
+    //         = (((∀ B) B) ((((S ((= B) (∈ C) B) B) C) B)
+    //            ((B (S ((∨ B) (= C) B) B) B) (= C) C) B) B)
+    //
+    // They are rebuilt from the kernel's own constants and hash-consed by the
+    // arena, so repeated calls yield identical `TermId`s and agree with the
+    // terms an untrusted script produces for the natural λ abbreviations.
+
+    /// The fixed `Empty` predicate `λe. ∀x. x ∈ e → False`.
+    fn set_empty_template(&mut self) -> TermId {
+        let c = self.consts;
+        let b_imp = self.app1(c.comb_b, c.imp);
+        let c_mem = self.app1(c.comb_c, c.mem);
+        let b_b_imp_c_mem = self.app2(c.comb_b, b_imp, c_mem);
+        let b_c_prev = self.app2(c.comb_b, c.comb_c, b_b_imp_c_mem);
+        let c_prev_false = self.app2(c.comb_c, b_c_prev, c.falsity);
+        self.app2(c.comb_b, c.forall, c_prev_false)
+    }
+
+    /// The fixed `Ext` predicate `λa. λb. ∀x. (x ∈ a = x ∈ b)`.
+    fn set_ext_template(&mut self) -> TermId {
+        let c = self.consts;
+        let b_forall = self.app1(c.comb_b, c.forall);
+        let b_eq = self.app1(c.comb_b, c.eq);
+        let c_mem = self.app1(c.comb_c, c.mem);
+        let b_b_eq_c_mem = self.app2(c.comb_b, b_eq, c_mem);
+        let b_s_prev = self.app2(c.comb_b, c.comb_s, b_b_eq_c_mem);
+        let b_b_prev = self.app2(c.comb_b, c.comb_b, b_s_prev);
+        let c_mem_2 = self.app1(c.comb_c, c.mem);
+        let c_prev_c_mem = self.app2(c.comb_c, b_b_prev, c_mem_2);
+        self.app2(c.comb_b, b_forall, c_prev_c_mem)
+    }
+
+    /// The fixed `Pair` predicate
+    /// `λa. λb. λp. ∀x. (x ∈ p = (x = a ∨ x = b))`.
+    fn set_pair_template(&mut self) -> TermId {
+        let c = self.consts;
+        let b_forall = self.app1(c.comb_b, c.forall);
+        let b_b_forall = self.app1(c.comb_b, b_forall);
+        let b_eq = self.app1(c.comb_b, c.eq);
+        let c_mem = self.app1(c.comb_c, c.mem);
+        let b_b_eq_c_mem = self.app2(c.comb_b, b_eq, c_mem);
+        let b_s_eq_mem = self.app2(c.comb_b, c.comb_s, b_b_eq_c_mem);
+        let c_b_s_eq_mem = self.app1(c.comb_c, b_s_eq_mem);
+        let b_c_prev = self.app1(c.comb_b, c_b_s_eq_mem);
+        let b_or = self.app1(c.comb_b, c.or);
+        let c_eq = self.app1(c.comb_c, c.eq);
+        let b_b_or_c_eq = self.app2(c.comb_b, b_or, c_eq);
+        let b_s_or_eq = self.app2(c.comb_b, c.comb_s, b_b_or_c_eq);
+        let b_b_s_or_eq = self.app2(c.comb_b, c.comb_b, b_s_or_eq);
+        let c_eq_2 = self.app1(c.comb_c, c.eq);
+        let c_prev_c_eq = self.app2(c.comb_c, b_b_s_or_eq, c_eq_2);
+        let b_pref_tail = self.app2(c.comb_b, b_c_prev, c_prev_c_eq);
+        self.app2(c.comb_b, b_b_forall, b_pref_tail)
     }
 
     fn eq_parts(&self, prop: TermId) -> Result<(TermId, TermId), Error> {
@@ -2005,6 +2093,63 @@ impl Kernel {
         let exists = self.exists(pred);
         let prop = self.imp(instance, exists);
         self.make_with_domain(prop, 0, x)
+    }
+
+    // ------------------------------------------------------------------
+    // set theory axioms (ZF/ZFC only)
+    // ------------------------------------------------------------------
+
+    /// Extensionality, instantiated at the two set parameters `a` and `b`:
+    ///
+    /// ```text
+    /// ⊢ (∀x. (x ∈ a = x ∈ b)) → a = b
+    /// ```
+    ///
+    /// The antecedent is the fixed point-free predicate template applied to
+    /// `a` and `b`; callers supply only the parameters, never a formula.  The
+    /// equality of propositions `x ∈ a = x ∈ b` is the kernel's `=` on `Prop`.
+    /// Rejected in PA and for non-`Set` arguments by the sort gate (with all
+    /// sort bindings rolled back on failure).
+    pub fn ax_ext(&mut self, a: TermId, b: TermId) -> Result<Thm, Error> {
+        self.require_set_theory("ax_ext")?;
+        let template = self.set_ext_template();
+        let antecedent = self.app(template, &[a, b]);
+        let equality = self.eq_term(a, b);
+        let prop = self.imp(antecedent, equality);
+        self.make(prop)
+    }
+
+    /// Empty set existence:
+    ///
+    /// ```text
+    /// ⊢ ∃e Empty(e),   Empty(e) := ∀x. (x ∈ e → False)
+    /// ```
+    ///
+    /// The predicate is the fixed point-free template, not a caller-supplied
+    /// formula.  Rejected in PA; available in both ZF and ZFC.
+    pub fn ax_empty(&mut self) -> Result<Thm, Error> {
+        self.require_set_theory("ax_empty")?;
+        let pred = self.set_empty_template();
+        let prop = self.exists(pred);
+        self.make(prop)
+    }
+
+    /// Pairing, instantiated at the two set parameters `a` and `b`:
+    ///
+    /// ```text
+    /// ⊢ ∃p Pair(a,b,p),
+    ///   Pair(a,b,p) := ∀x. (x ∈ p = (x = a ∨ x = b))
+    /// ```
+    ///
+    /// The predicate `Pair(a,b)` is the fixed point-free template applied to
+    /// `a` and `b`; callers never provide a formula.  Rejected in PA and for
+    /// non-`Set` arguments by the sort gate (with rollback on failure).
+    pub fn ax_pair(&mut self, a: TermId, b: TermId) -> Result<Thm, Error> {
+        self.require_set_theory("ax_pair")?;
+        let template = self.set_pair_template();
+        let pred = self.app(template, &[a, b]);
+        let prop = self.exists(pred);
+        self.make(prop)
     }
 
     // ------------------------------------------------------------------

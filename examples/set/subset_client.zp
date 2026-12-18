@@ -1,0 +1,8 @@
+# ZFC Z1 client — instantiates imported subset antisymmetry at schematic sets.
+theory zf
+import sa = "../../library/set/subset_antisym.zp"
+
+term Subset = λa. λb. ((λx. ((x a ∈) (x b ∈) →)) ∀)
+u1 = inst(@sa, a)
+u2 = inst(@u1, b)
+check ((a b $Subset) ((b a $Subset) (a b =) →) →)

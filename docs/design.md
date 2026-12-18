@@ -23,6 +23,7 @@ Status (later milestones marked in the table):
 | multiplication `*` | implemented | `Kernel::ax_mul_0`, `Kernel::ax_mul_succ`, `Kernel::ax_natp_mul` |
 | classical opt-in | implemented as one axiom + `classical` file declaration (default in ZF/ZFC) | `Kernel::ax_lem`, `is_classical_axiom` in `rules.rs` |
 | theory-scoped domains (v0.18.0, ZFC Z0) | implemented (`Theory`, `Ty::Set`, `∈`, `theory pa\|zf\|zfc`) | `crates/zeta-core/src/{kernel,sort}.rs`, `crates/zeta-syntax/src/script_parser.rs` |
+| set-theory axioms and first library (v0.19.0, ZFC Z1) | implemented (`ax_ext`, `ax_empty`, `ax_pair`; `library/set/`) | `crates/zeta-core/src/kernel.rs`, `library/set/` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
@@ -941,7 +942,7 @@ accepted); PA preserves its classical gate and import propagation.  Set-script
 JSON adds `theory` and a stable, deduplicated `used_axioms` conservative
 dependency list covering direct calls, macro primitive traces, beta-import
 traces and transitive/cached imports; GVN hits do not lose entries.  `rules`
-accepts `--theory pa|zf|zfc` (default PA) and reports the Z0 stage explicitly.
+accepts `--theory pa|zf|zfc` (default PA) and reports the implemented stage explicitly.
 
 Z0 adds no set-specific axioms.  The checked set-domain examples
 (`examples/set/forall_exists_refl.zp`, `forall_exists_imp_mem.zp`,
@@ -949,3 +950,53 @@ Z0 adds no set-specific axioms.  The checked set-domain examples
 chosen witness, and explicit existential elimination followed by
 re-introduction.  ZF/ZFC remain incomplete; extensionality, empty set and pairing
 (Z1) and the later modes are separate trusted-milestone work.
+## 13. ZFC Z1: fixed set axioms and the first set library (v0.19.0)
+
+Z1 adds exactly three trusted set axioms, each constructed by the kernel from
+a fixed I/K/B/C/S combinator template (no Φ in set mode, no caller-supplied
+formula, no new public constants or `Consts` fields):
+
+```text
+ax_ext(a, b)   ⊢ (∀x (x ∈ a = x ∈ b)) → a = b
+ax_empty()     ⊢ ∃e (∀x (x ∈ e → False))
+ax_pair(a, b)  ⊢ ∃p (∀x (x ∈ p = (x = a ∨ x = b)))
+```
+
+`=` between propositions is the existing propositional equality, so the
+surface `↔` in the handoff formulas is the kernel's `=` on `Prop`.  The
+specialized construction follows the untrusted bracket abstraction of the
+natural λ abbreviations in set mode, so scripts can define the same
+abbreviations (`Empty`, `Ext`, `Pair`, ...) and their terms hash-cons to the
+kernel's template terms.  Because `∈` is an ordinary PA parameter, the three
+constructors have an explicit PA guard (`require_set_theory`) before sort
+inference; in ZF/ZFC the sort gate checks `Set` arguments and rolls back all
+sort bindings on failure.  Kernel tests unfold each template at fresh atoms
+through the combinator axioms, checking membership orientation, parameter
+order and quantifier scope.
+
+`library/set/` contains the first checked consequences and notes for Z2:
+
+```text
+logic/or_idem.zp      (P ∨ P) = P                              12 steps
+empty_unique.zp       Empty uniqueness via ext                118 steps
+empty_exists_unique.zp  existence + uniqueness, imports 1    223 total (105 local + 118 imported)
+pair_unique.zp        pair uniqueness                         244 steps
+singleton_exists.zp   singleton from ax_pair(a,a), imports 1 112 total (100 local + 12 imported)
+singleton_unique.zp   singleton uniqueness                    153 steps
+subset_antisym.zp     subset antisymmetry                     142 steps
+```
+
+`examples/set/` clients import these closed theorems and instantiate them (or,
+for `empty_chain_client.zp`, eliminate the imported existence-uniqueness
+statement to re-derive `∃e Empty(e)`) instead of copying proof bodies.
+
+The hardest authoring steps in Z1 were: (1) recognizing that a kernel fixed
+template is a closed lambda applied to arguments, while a script's `λx. ...`
+predicate is the specialized beta-normal form; bridging the two takes a
+`normalize_term_eq` equation (20 primitive steps for the `Ext` template),
+symmetry, MP and rewrite; (2) writing exact normalized proposition terms for
+conjunction/predicate arguments (`EmptyE_nf`, `PredB`, `ForallB` in
+`empty_exists_unique.zp`) so `ax_and_intro`, `generalize_as` and `exists_intro`
+match syntactically; and (3) choosing explicit compact predicates when
+generalizing over set variables.  These observations are inputs for a possible
+untrusted author helper in Z2; no new macro or kernel rule was added in Z1.

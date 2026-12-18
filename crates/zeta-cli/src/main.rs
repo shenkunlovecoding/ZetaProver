@@ -394,9 +394,9 @@ fn read_source(file: &str) -> io::Result<String> {
 fn stage_summary(theory: Theory) -> &'static str {
     match theory {
         Theory::Pa => "PA arithmetic theory",
-        Theory::Zf => "implemented through Z0: Set quantifiers/membership only; no set axioms yet",
+        Theory::Zf => "implemented through Z1: extensionality, empty set, pairing; later set axioms not yet implemented",
         Theory::Zfc => {
-            "implemented through Z0: Set quantifiers/membership only; no set axioms yet; ZFC incomplete"
+            "implemented through Z1: extensionality, empty set, pairing; later set axioms not yet implemented; ZFC incomplete"
         }
     }
 }
@@ -627,7 +627,7 @@ fn emit_json_success(file: &str, kernel: &Kernel, execution: &zeta_syntax::Execu
     println!("  \"file\": \"{}\",", json_escape(file));
     if kernel.theory() != Theory::Pa {
         println!("  \"theory\": \"{}\",", kernel.theory().name());
-        println!("  \"stage\": \"Z0\",");
+        println!("  \"stage\": \"Z1\",");
         println!(
             "  \"stage_note\": \"{}\",",
             json_escape(stage_summary(kernel.theory()))

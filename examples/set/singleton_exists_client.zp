@@ -1,0 +1,7 @@
+# ZFC Z1 client — instantiates imported singleton existence at a schematic set.
+theory zf
+import se = "../../library/set/singleton_exists.zp"
+
+term Single = λa. λs. ((λx. ((x s ∈) (x a =) =)) ∀)
+exists_a = inst(@se, a)
+check ((a $Single) ∃)

@@ -6,7 +6,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.18.0 — PA-Core 1.0 released; PA-NumberTheory 1.0 in progress; ZFC Z0 implemented.** The PA kernel/vocabulary, PA scripts, RPN and primitive step counts are unchanged.  v0.18.0 adds a theory-scoped kernel switch (`theory pa|zf|zfc`, `Theory::{Pa,Zf,Zfc}`, `Ty::Set`), set-theory quantifiers over `Set` and membership `∈ : Set → Set → Prop`.  Z0 adds **no set-specific axioms** and does not claim complete ZF/ZFC. PA-Core has 123 modules, 145 closed exports and 118 clients. B1 NumberTheory families are checked and listed in [docs/pa-number-theory.md](docs/pa-number-theory.md); B2 existence and uniqueness are checked, while B2 remainder properties and B3-B5 remain open. The scoped catalog is separate from the frozen PA-Core catalog.
+> **Status: v0.19.0 — PA-Core 1.0 released; PA-NumberTheory 1.0 in progress; ZFC Z0/Z1 implemented.** The PA kernel/vocabulary, PA scripts, RPN and primitive step counts are unchanged.  v0.18.0 added a theory-scoped kernel switch (`theory pa|zf|zfc`, `Theory::{Pa,Zf,Zfc}`, `Ty::Set`), set-theory quantifiers over `Set` and membership `∈ : Set → Set → Prop`.  v0.19.0 (ZFC Z1) adds fixed-template extensionality `ax_ext`, empty set `ax_empty` and pairing `ax_pair`, plus the first `library/set/` theorems and importing clients.  Z1 still lacks separation, replacement, union, power set, infinity, foundation and choice and does not claim complete ZF/ZFC. PA-Core has 123 modules, 145 closed exports and 118 clients. B1 NumberTheory families are checked and listed in [docs/pa-number-theory.md](docs/pa-number-theory.md); B2 existence and uniqueness are checked, while B2 remainder properties and B3-B5 remain open. The scoped catalog is separate from the frozen PA-Core catalog.
 >
 > ```text
 > ∀n. natp n → natp n
@@ -84,6 +84,8 @@ cargo run -q -- check examples/order_basics.zp               # x < succ x
 cargo run -q -- check examples/order_sugar.zp                # 1 ≥ 0 via surface sugar
 cargo run -q -- check examples/set/forall_exists_refl.zp     # ZFC Z0: ∀x ∃y (y=x)
 cargo run -q -- check examples/set/ex_elim_mem.zp --json     # ZFC Z0 with theory/used_axioms JSON
+cargo run -q -- check library/set/empty_unique.zp            # ZFC Z1: empty-set uniqueness
+cargo run -q -- check examples/set/empty_chain_client.zp     # ZFC Z1: import + ∃e Empty(e)
 cargo run -q -- check examples/plus_0_0.zp --json           # machine-readable trace
 cargo run -q -- rules                                       # the rule/action vocabulary
 cargo run -q -- rules --theory zf                            # theory-filtered vocabulary
@@ -148,10 +150,25 @@ allow `ax_lem` by default; PA keeps the opt-in `classical` gate.
 Set-script JSON adds `theory`, `stage` and a sorted/deduplicated conservative
 `used_axioms` list; PA JSON stays in its old schema.  `zetaprover batch` pools
 sessions by theory, and `zetaprover rules --theory pa|zf|zfc` filters the
-advertised vocabulary and marks the Z0 stage.  Three checked examples live in
-[`examples/set/`](examples/set/): `forall_exists_refl.zp`,
-`forall_exists_imp_mem.zp` and `ex_elim_mem.zp`.  No set-specific axiom is used;
-Z1 (extensionality, empty set, pairing) and later trusted milestones remain open.
+advertised vocabulary and marks the implemented stage.  Z0 examples live in
+[`examples/set/`](examples/set/) (`forall_exists_refl.zp`,
+`forall_exists_imp_mem.zp`, `ex_elim_mem.zp`) and use no set-specific axiom.
+
+ZFC Z1 adds three fixed-template axioms available only in ZF/ZFC:
+
+```text
+ax_ext(a, b)   ⊢ (∀x (x ∈ a = x ∈ b)) → a = b
+ax_empty()     ⊢ ∃e ∀x (x ∈ e → False)
+ax_pair(a, b)  ⊢ ∃p ∀x (x ∈ p = (x = a ∨ x = b))
+```
+
+`library/set/` builds the first closed consequences (`logic/or_idem.zp`,
+`empty_unique.zp`, `empty_exists_unique.zp`, `pair_unique.zp`,
+`singleton_exists.zp`, `singleton_unique.zp`, `subset_antisym.zp`), and
+`examples/set/` clients import and instantiate those theorems instead of
+copying proofs.  `library/set/` is outside the PA catalog scopes; the set
+catalog/verifier is planned for Z5.  Separation/replacement and later ZF/ZFC
+axioms remain open.
 
 ---
 
@@ -1069,8 +1086,9 @@ private parameters and import-time substitution.  The limits are:
 * **quantifiers range over one theory-fixed domain** — Nat in PA, Set in
   ZF/ZFC; there is no higher-order or many-sorted quantification within one
   kernel; a predicate reaches a library module as an import parameter, not as a
-  quantified value; Z0 set theories have membership and common logic but no
-  extensionality/empty-set/pairing or other set axioms yet;
+  quantified value; Z1 set theories have membership, extensionality, empty set
+  and pairing plus a small library, but not separation/replacement/union/power
+  set/infinity/foundation/choice;
 * **normalization is beta-only** — saturated `I/K/B/C/S/Φ` prefixes reduce with
   proof-producing witnesses; there is no η or function extensionality;
 * **imports replay per process** — the cache is per run; a cross-run cache
@@ -1092,10 +1110,11 @@ crates/zeta-syntax/    untrusted parsing, display, bracket abstraction, macros, 
   src/bracket.rs       λx. body  →  I/K/B/C/S/Φ
 crates/zeta-cli/       untrusted `zetaprover` binary
 library/               PA-Core 1.0: Peano arithmetic modules (logic, nat/*)
+library/set/           ZFC Z1 set-theory library (outside PA catalog scopes)
 library/catalog.json   machine-readable public interface of the library
 examples/              checked proof scripts (M0-M3, tooling, library imports)
 examples/library/      client proofs that import library modules
-examples/set/          ZFC Z0 set-domain clients (no set-specific axioms yet)
+examples/set/          ZFC Z0/Z1 set-domain clients (including imported library uses)
 tools/                 catalog builder/verifier and full-corpus replay
 docs/trust.md          trust model, soundness argument, limitations
 docs/design.md         parameters, generalization, deduction, induction
@@ -1127,8 +1146,9 @@ Near term:
    `hypotheses` field introduced in v0.3.0 and the `proof_dag` block.
 
 Longer term: full first-order logic, full ZF/ZFC set axioms and a type-theory
-foundation, and import/export bridges.  The ZFC route starts from Z0
-(theory-scoped Set domain/membership) and continues with Z1–Z5 (extensionality,
-empty set, pairing, separation/replacement, remaining ZF axioms, ZF/ZFC choice
-split and a set-theory catalog).  The prover is intentionally not Gentzen-style: there is
+foundation, and import/export bridges.  The ZFC route has completed Z0
+(theory-scoped Set domain/membership) and Z1 (extensionality, empty set,
+pairing, first set library) and continues with Z2–Z5 (separation/replacement
+trusted mode checking, remaining ZF axioms, ZF/ZFC choice split and a
+set-theory catalog).  The prover is intentionally not Gentzen-style: there is
 no context, no goal, no tactic language and no elaborator to fight.

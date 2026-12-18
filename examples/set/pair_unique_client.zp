@@ -1,0 +1,11 @@
+# ZFC Z1 client — instantiates the imported closed pair-uniqueness theorem
+# at four schematic parameters; the proof itself is not copied.
+theory zf
+import pu = "../../library/set/pair_unique.zp"
+
+term Pair = λa. λb. λp. ((λx. ((x p ∈) ((x a =) (x b =) ∨) =)) ∀)
+u1 = inst(@pu, a)
+u2 = inst(@u1, b)
+u3 = inst(@u2, c)
+u4 = inst(@u3, d)
+check ((a b c $Pair) ((a b d $Pair) (c d =) →) →)
