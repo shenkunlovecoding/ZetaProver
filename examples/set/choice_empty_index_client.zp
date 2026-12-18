@@ -1,0 +1,10 @@
+# ZFC Z4 empty-index client: FamilyRel allows the empty index set, and
+# choice_function_exists is instantiated for a schematic family; when idx
+# is empty all universal clauses are vacuous; the nonempty clause explicitly
+# asserts unique selected elements for every index.
+theory zfc
+import cf = "../../library/set/choice_function.zp"
+
+e1 = inst(@cf::choice_function_exists, fam)
+e2 = inst(@e1, empty_idx)
+e3 = inst(@e2, cod)

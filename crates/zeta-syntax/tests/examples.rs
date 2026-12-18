@@ -843,11 +843,13 @@ fn every_advertised_axiom_is_dispatchable() {
             "ax_repl" => "a, (λx. λy. (x y =))",
             "ax_union" | "ax_power" | "ax_foundation" => "a",
             "ax_infinity" => "",
+            "ax_choice" => "a",
             other => panic!("no sample arguments for {other}"),
         }
     }
 
     for axiom in AXIOMS {
+        let zfc_only = axiom.name == "ax_choice";
         let set_axiom = matches!(
             axiom.name,
             "ax_ext"
@@ -861,7 +863,9 @@ fn every_advertised_axiom_is_dispatchable() {
                 | "ax_foundation"
         );
         // Classical axioms are gated behind a top-of-file declaration.
-        let prefix = if set_axiom {
+        let prefix = if zfc_only {
+            "theory zfc\n"
+        } else if set_axiom {
             "theory zf\n"
         } else if is_classical_axiom(axiom.name) {
             "classical\n"
@@ -871,7 +875,9 @@ fn every_advertised_axiom_is_dispatchable() {
         let source = format!("{prefix}p = {}({})\n", axiom.name, sample(axiom.name));
         let script = parse_script(&source)
             .unwrap_or_else(|err| panic!("{}: parse failed: {err}", axiom.name));
-        let mut kernel = if set_axiom {
+        let mut kernel = if zfc_only {
+            Kernel::with_theory(Theory::Zfc)
+        } else if set_axiom {
             Kernel::with_theory(Theory::Zf)
         } else {
             Kernel::new()

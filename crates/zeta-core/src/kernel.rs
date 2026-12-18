@@ -78,6 +78,9 @@
 //!   `ax_union(a)`, power set `ax_power(a)`, infinity `ax_infinity()`, and
 //!   foundation `ax_foundation(a)`, each instantiated from a fixed
 //!   I/K/B/C/S combinator template
+//! * choice (ZFC only): `ax_choice(f)`, instantiated from a fixed
+//!   I/K/B/C/S combinator template; rejected in PA and ZF before sort
+//!   inference
 //! * classical: excluded middle `p ∨ ¬p` — the only classical axiom; the script
 //!   executor only admits it in files that declare `classical`
 //!
@@ -112,8 +115,8 @@ pub enum Theory {
     Pa,
     /// Zermelo–Fraenkel set theory.
     Zf,
-    /// Zermelo–Fraenkel set theory with choice (choice is not yet exposed as an
-    /// axiom in Z0).
+    /// Zermelo–Fraenkel set theory with choice; the only theory exposing
+    /// [`Kernel::ax_choice`].
     Zfc,
 }
 
@@ -946,6 +949,24 @@ impl Kernel {
         }
     }
 
+    /// Rejects ZFC-only axioms outside `Theory::Zfc`.
+    ///
+    /// Like [`Kernel::require_set_theory`], this runs before any sort inference
+    /// so a rejected call cannot bind a parameter or sort variable.
+    fn require_zfc(&self, axiom: &str) -> Result<(), Error> {
+        if self.theory == Theory::Zfc {
+            Ok(())
+        } else {
+            Err(Error::new(
+                ErrorKind::IllSorted,
+                format!(
+                    "choice axiom `{axiom}` is only available in theory zfc (current theory: {})",
+                    self.theory
+                ),
+            ))
+        }
+    }
+
     // ------------------------------------------------------------------
     // fixed set-theory combinator templates
     // ------------------------------------------------------------------
@@ -1215,6 +1236,75 @@ impl Kernel {
         let t19 = self.app2(c.comb_b, t8, t18);
         let t20 = self.app2(c.comb_b, t2, t19);
         self.app2(c.comb_b, t0, t20)
+    }
+
+    /// The fixed choice-axiom templates `Prem` and `Sel`:
+    ///
+    /// ```text
+    /// NonEmpty = λf. ∀a. (a ∈ f → ∃x. x ∈ a)
+    /// DisjPair = λa. λb. (a = b ∨ (∃x. (x ∈ a ∧ x ∈ b)) → False)
+    /// Disjoint = λf. ∀a. (a ∈ f → ∀b. (b ∈ f → DisjPair a b))
+    /// Prem     = λf. NonEmpty f ∧ Disjoint f
+    /// Sel      = λf. λc. ∀a. (a ∈ f → ∃x. (x ∈ a ∧ x ∈ c ∧
+    ///                                  ∀y. ((y ∈ a ∧ y ∈ c) → y = x)))
+    /// ```
+    ///
+    /// All five templates are hardcoded I/K/B/C/S-only combinator trees; the
+    /// shared subtrees are built once and hash-consed by the arena.  Returns
+    /// `(Prem, Sel)`.
+    fn choice_axiom_templates(&mut self) -> (TermId, TermId) {
+        let c = self.consts();
+        let t0 = self.app(c.comb_b, &[c.imp]);
+        let t1 = self.app(c.comb_c, &[c.mem]);
+        let t2 = self.app(c.comb_b, &[t0, t1]);
+        let t3 = self.app(c.comb_b, &[c.comb_s, t2]);
+        let t4 = self.app(c.comb_b, &[c.exists, t1]);
+        let t5 = self.app(c.comb_c, &[t3, t4]);
+        let t6 = self.app(c.comb_b, &[c.forall, t5]);
+        let t7 = self.app(c.comb_b, &[c.or]);
+        let t8 = self.app(c.comb_b, &[t7, c.eq]);
+        let t9 = self.app(c.comb_b, &[c.comb_s, t8]);
+        let t10 = self.app(c.comb_b, &[c.exists]);
+        let t11 = self.app(c.comb_b, &[c.and]);
+        let t12 = self.app(c.comb_b, &[t11, t1]);
+        let t13 = self.app(c.comb_b, &[c.comb_s, t12]);
+        let t14 = self.app(c.comb_b, &[c.comb_b, t13]);
+        let t15 = self.app(c.comb_c, &[t14, t1]);
+        let t16 = self.app(c.comb_b, &[t10, t15]);
+        let t17 = self.app(c.comb_b, &[t0, t16]);
+        let t18 = self.app(c.comb_b, &[c.comb_c, t17]);
+        let t19 = self.app(c.comb_c, &[t18, c.falsity]);
+        let t20 = self.app(c.comb_s, &[t9, t19]);
+        let t21 = self.app(c.comb_b, &[c.forall]);
+        let t22 = self.app(c.comb_b, &[c.comb_b, t3]);
+        let t23 = self.app(c.comb_c, &[t22, t20]);
+        let t24 = self.app(c.comb_b, &[t21, t23]);
+        let t25 = self.app(c.comb_s, &[t3, t24]);
+        let t26 = self.app(c.comb_b, &[c.forall, t25]);
+        let t27 = self.app(c.comb_b, &[c.and, t6]);
+        let t28 = self.app(c.comb_s, &[t27, t26]);
+        let t29 = self.app(c.comb_b, &[c.comb_s]);
+        let t30 = self.app(c.comb_b, &[t11]);
+        let t31 = self.app(c.comb_c, &[t13]);
+        let t32 = self.app(c.comb_b, &[t31, t1]);
+        let t33 = self.app(c.comb_b, &[t30, t32]);
+        let t34 = self.app(c.comb_b, &[t29, t33]);
+        let t35 = self.app(c.comb_b, &[c.comb_s, t34]);
+        let t36 = self.app(c.comb_b, &[t21]);
+        let t37 = self.app(c.comb_b, &[c.comb_b]);
+        let t38 = self.app(c.comb_b, &[t0]);
+        let t39 = self.app(c.comb_b, &[t38, t32]);
+        let t40 = self.app(c.comb_b, &[t29, t39]);
+        let t41 = self.app(c.comb_b, &[t37, t40]);
+        let t42 = self.app(c.comb_b, &[c.comb_c, t41]);
+        let t43 = self.app(c.comb_c, &[c.eq]);
+        let t44 = self.app(c.comb_c, &[t42, t43]);
+        let t45 = self.app(c.comb_b, &[t36, t44]);
+        let t46 = self.app(c.comb_s, &[t35, t45]);
+        let t47 = self.app(c.comb_b, &[t10, t46]);
+        let t48 = self.app(c.comb_c, &[t22, t47]);
+        let t49 = self.app(c.comb_b, &[t21, t48]);
+        (t28, t49)
     }
 
     /// Checks that `term` has the given sort, reporting a mismatch as
@@ -2649,6 +2739,35 @@ impl Kernel {
         let nonempty = self.app(nonempty_template, &[a]);
         let regular = self.app(regular_template, &[a]);
         let prop = self.imp(nonempty, regular);
+        self.make(prop)
+    }
+
+    /// Choice, instantiated at a set `f` (ZFC only):
+    ///
+    /// ```text
+    /// ⊢ Prem(f) → ∃c. Sel(f, c),
+    ///   Prem(f) := NonEmpty(f) ∧ Disjoint(f),
+    ///   NonEmpty(f) := ∀a. (a ∈ f → ∃x. x ∈ a),
+    ///   Disjoint(f) := ∀a. (a ∈ f → ∀b. (b ∈ f →
+    ///                    (a = b ∨ (∃x. (x ∈ a ∧ x ∈ b)) → False))),
+    ///   Sel(f, c) := ∀a. (a ∈ f → ∃x. (x ∈ a ∧ x ∈ c ∧
+    ///                   ∀y. ((y ∈ a ∧ y ∈ c) → y = x)))
+    /// ```
+    ///
+    /// The premise and selector are fixed point-free templates applied to the
+    /// original `f`; the conclusion is their top-level implication.  `c` is
+    /// bound by the selector existential, so callers never supply it.  `f`
+    /// must be a `Set`; non-`Set` or ill-sorted arguments are rejected by the
+    /// sort gate with all sort bindings rolled back on failure.  Both PA and ZF
+    /// reject the call before any sort inference, so it can never pin a
+    /// parameter or sort variable.
+    pub fn ax_choice(&mut self, f: TermId) -> Result<Thm, Error> {
+        self.require_zfc("ax_choice")?;
+        let (prem_template, sel_template) = self.choice_axiom_templates();
+        let premise = self.app(prem_template, &[f]);
+        let selector = self.app(sel_template, &[f]);
+        let conclusion = self.exists(selector);
+        let prop = self.imp(premise, conclusion);
         self.make(prop)
     }
 

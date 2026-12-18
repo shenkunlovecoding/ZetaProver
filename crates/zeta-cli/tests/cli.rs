@@ -630,7 +630,7 @@ fn set_theory_check_marks_stage_and_reports_axioms() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         stdout.contains(
-            "  theory: zf (implemented through Z3: extensionality, empty set, pairing, separation, replacement, union, power set, infinity and foundation; choice not yet implemented)"
+            "  theory: zf (implemented through Z4: ZF axioms complete (extensionality, empty set, pairing, separation, replacement, union, power set, infinity and foundation); choice unavailable in ZF)"
         ),
         "{stdout}"
     );
@@ -639,10 +639,10 @@ fn set_theory_check_marks_stage_and_reports_axioms() {
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("\"theory\": \"zf\""), "{stdout}");
-    assert!(stdout.contains("\"stage\": \"Z3\""), "{stdout}");
+    assert!(stdout.contains("\"stage\": \"Z4\""), "{stdout}");
     assert!(
         stdout.contains(
-            "\"stage_note\": \"implemented through Z3: extensionality, empty set, pairing, separation, replacement, union, power set, infinity and foundation; choice not yet implemented\""
+            "\"stage_note\": \"implemented through Z4: ZF axioms complete (extensionality, empty set, pairing, separation, replacement, union, power set, infinity and foundation); choice unavailable in ZF\""
         ),
         "{stdout}"
     );
@@ -657,7 +657,7 @@ fn set_theory_check_marks_stage_and_reports_axioms() {
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("\"theory\": \"zfc\""), "{stdout}");
-    assert!(stdout.contains("ZFC incomplete"), "{stdout}");
+    assert!(stdout.contains("ZFC axiom list complete"), "{stdout}");
     assert!(
         stdout.contains("\"used_axioms\": [\"ax_eq_refl\"],"),
         "{stdout}"
@@ -751,6 +751,7 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
         "ax_power(",
         "ax_infinity(",
         "ax_foundation(",
+        "ax_choice(",
     ] {
         assert!(
             !pa_stdout.contains(hidden),
@@ -766,9 +767,10 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
     let stdout = String::from_utf8_lossy(&zf.stdout);
     for needle in [
         "Theory: zf",
-        "Z3",
-        "extensionality, empty set, pairing",
+        "Z4",
+        "ZF axioms complete",
         "separation, replacement, union, power set, infinity and foundation",
+        "choice unavailable in ZF",
         "ax_ext(a, b)",
         "ax_empty()",
         "ax_pair(a, b)",
@@ -812,10 +814,10 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
     let stdout = String::from_utf8_lossy(&zfc.stdout);
     for needle in [
         "Theory: zfc",
-        "Z3",
-        "extensionality, empty set, pairing",
-        "separation, replacement, union, power set, infinity and foundation",
-        "ZFC incomplete",
+        "Z4",
+        "all ZF axioms plus choice",
+        "ZFC axiom list complete",
+        "ax_choice(f)",
         "ax_ext(a, b)",
         "ax_pair(a, b)",
         "ax_sep(a, P)",
@@ -828,7 +830,7 @@ fn rules_theory_filtering_marks_stage_and_rejects_unknown_theory() {
     ] {
         assert!(stdout.contains(needle), "missing {needle} in:\n{stdout}");
     }
-    for hidden in ["ax_plus_0", "ax_Phi", "nat_ind", "natp", "Φ", "ax_choice"] {
+    for hidden in ["ax_plus_0", "ax_Phi", "nat_ind", "natp", "Φ"] {
         assert!(
             !stdout.contains(hidden),
             "unexpected {hidden} in:\n{stdout}"

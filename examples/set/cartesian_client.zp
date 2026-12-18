@@ -1,0 +1,8 @@
+# Cartesian-product client: imports cartesian_exists and instantiates it.
+theory zf
+import cart = "../../library/set/cartesian.zp"
+term CartBody = λa. λb. λp. ((λx. ((x a ∈) ((λy. ((y b ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z x =) =)) ∀) ((λz. ((z w ∈) ((z x =) (z y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃)
+term Cartesian = λa. λb. λc. ((λp. ((p c ∈) (a b p $CartBody) =)) ∀)
+i1 = inst(@cart::cartesian_exists, a)
+i2 = inst(@i1, b)
+check ((a b $Cartesian) ∃)

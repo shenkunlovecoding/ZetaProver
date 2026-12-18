@@ -176,6 +176,36 @@ v0.21.0 implements Z3 of the ZFC route: the remaining ZF axioms and omega.
 Z3 stops after completing the ZF axiom list and the omega construction; Z4 will
 add only-ZFC choice and the ZF/ZFC split.
 
+## ZFC Z4 worktree milestone
+
+v0.22.0 implements Z4: the ZFC-only choice axiom and the ZF/ZFC split.
+
+- **Kernel axiom.** `ax_choice(f)` has a fixed I/K/B/C/S template (no global
+  choice symbol, no caller formula): `(NonEmpty(f) ∧ Disjoint(f)) →
+  ∃c ∀a (a∈f → ∃!x (x∈a ∧ x∈c))`.  A trusted `require_zfc` guard rejects PA and
+  ZF direct calls before sort inference; originally supplied `f` is retained;
+  sort rollback applies.  Syntax rules classify it ZFC-only with required-ZFC
+  diagnostics; the import table keeps ZFC→ZF allowed and ZF→ZFC forbidden.
+- **ZF library.** `ordered_pair.zp` (4051 steps) defines Kuratowski pairs and
+  proves existence/injectivity; `cartesian.zp` (8023) constructs Cartesian
+  products via power set+separation; `relation.zp` (9127) defines PairIn/Rel/
+  Function/Dom/Range/Surjection with lemmas; `cantor.zp` (11801) proves no
+  surjection A→P(A) by diagonal separation, with ZF and ZFC importing clients.
+- **Choice library.** `choice.zp` (992) proves selector existence and trims a
+  selector to the union; `choice_function.zp` (26281) constructs tagged
+  pairwise-disjoint fibers, applies `ax_choice(T)`, and recovers a choice
+  function selecting a unique element per nonempty family value (with explicit
+  uniqueness).  `examples/set/` choice clients report `ax_choice` in ZFC and
+  fail in ZF by rule/import permissions; duplicate/empty-index schemas are
+  checked as ZFC clients.
+- **Verification.** `cargo test` passes (394 tests), clippy/fmt clean; PA-Core
+  145/145 and PA-NumberTheory 31/31 verify after v0.22.0 fingerprint
+  regeneration; `tools/replay_all.py` replays 389 scripts with 0 failures;
+  `tools/verify_session.py` reports 389 scripts × 4 modes with 0 mismatches.
+
+Z4 stops after the axiom-list and rule split; Z5 remains set-library
+catalog/index publication.
+
 ## Checked classical opt-in milestone
 
 v0.15.0 adds an opt-in classical layer.  The kernel gains exactly one classical
@@ -308,13 +338,13 @@ distributivity landed later in [library/nat/add/](library/nat/add/) and
 
 ## Current Objective
 
-**Current version: v0.21.0.**  v0.18.0 added ZFC Z0 (theory-scoped domains,
+**Current version: v0.22.0.**  v0.18.0 added ZFC Z0 (theory-scoped domains,
 `∈`, script declarations/import permissions and set-script JSON metadata);
-v0.19.0 added ZFC Z1 (fixed-template `ax_ext`/`ax_empty`/`ax_pair`); v0.20.0
-added ZFC Z2 (mode-checked `ax_sep`/`ax_repl`); v0.21.0 adds ZFC Z3 (remaining
-fixed-template ZF axioms `ax_union`/`ax_power`/`ax_infinity`/`ax_foundation`,
-omega and induction proofs/clients).  The PA library, PA syntax and PA RPN/step
-baseline are unchanged.
+v0.19.0 added ZFC Z1 (`ax_ext`/`ax_empty`/`ax_pair`); v0.20.0 added ZFC Z2
+(mode-checked `ax_sep`/`ax_repl`); v0.21.0 added ZFC Z3 (remaining ZF axioms +
+omega); v0.22.0 adds ZFC Z4 (ZFC-only `ax_choice`, ordered pairs/cartesian
+products/functions, ZF Cantor proof and tagged-fiber choice functions).  The PA
+library, PA syntax and PA RPN/step baseline are unchanged.
 
 The Rust baseline, the two universal milestones of
 v0.2.0 and the first genuine induction proof are complete.  That phase added the
@@ -821,3 +851,25 @@ PA unchanged as the default theory.
 
 Z3 stops after completing the ZF axiom list; only ZFC choice and the ZF/ZFC
 split (Z4), then Z5 publication, remain.
+## Status (v0.22.0)
+
+v0.22.0 adds ZFC Z4 on top of Z0–Z3, completing the ZF/ZFC axiom split.
+
+1. **Choice axiom.**  `ax_choice(f)` is ZFC-only at the kernel (PA and ZF direct
+   calls fail IllSorted before sort inference), syntax rule table and import
+   permissions.  It uses the fixed conditional selector template with no global
+   choice; selector trimming to the union is proved by separation.
+2. **ZF/ZFC libraries.**  Kuratowski ordered pair existence/injectivity,
+   Cartesian products via power set+separation, relation/function/domain/range/
+   surjection definitions and lemmas, ZF diagonal Cantor theorem with ZF and
+   ZFC-import clients, choice selector, and genuine tagged pairwise-disjoint
+   fiber construction recovering a unique-element choice function via
+   `ax_choice`; duplicate/empty-index clients are ZFC and report `ax_choice`.
+3. **Verification.**  `cargo test` passes (394 tests), clippy/fmt clean;
+   PA-Core 145/145 and PA-NumberTheory 31/31 catalogs verify after v0.22.0
+   fingerprint regeneration; `tools/replay_all.py` replays 389 scripts with 0
+   failures; `tools/verify_session.py` reports 389 scripts × 4 modes with 0
+   mismatches.
+
+Z4 stops after the axiom-list/rule split; Z5 set-library catalog and theorem
+index publication remain.

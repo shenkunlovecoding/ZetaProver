@@ -394,9 +394,9 @@ fn read_source(file: &str) -> io::Result<String> {
 fn stage_summary(theory: Theory) -> &'static str {
     match theory {
         Theory::Pa => "PA arithmetic theory",
-        Theory::Zf => "implemented through Z3: extensionality, empty set, pairing, separation, replacement, union, power set, infinity and foundation; choice not yet implemented",
+        Theory::Zf => "implemented through Z4: ZF axioms complete (extensionality, empty set, pairing, separation, replacement, union, power set, infinity and foundation); choice unavailable in ZF",
         Theory::Zfc => {
-            "implemented through Z3: extensionality, empty set, pairing, separation, replacement, union, power set, infinity and foundation; choice not yet implemented; ZFC incomplete"
+            "implemented through Z4: all ZF axioms plus choice (ZFC axiom list complete; ZFC may import ZF proofs)"
         }
     }
 }
@@ -627,7 +627,7 @@ fn emit_json_success(file: &str, kernel: &Kernel, execution: &zeta_syntax::Execu
     println!("  \"file\": \"{}\",", json_escape(file));
     if kernel.theory() != Theory::Pa {
         println!("  \"theory\": \"{}\",", kernel.theory().name());
-        println!("  \"stage\": \"Z3\",");
+        println!("  \"stage\": \"Z4\",");
         println!(
             "  \"stage_note\": \"{}\",",
             json_escape(stage_summary(kernel.theory()))

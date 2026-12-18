@@ -1,0 +1,18 @@
+# Relation client: imports endpoints and function-value uniqueness and instantiates them.
+theory zf
+import rel = "../../library/set/relation.zp"
+term PairIn = λr. λx. λy. ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃)
+term Rel = λr. λa. λb. ((λrp. ((rp r ∈) ((λrx. ((rx a ∈) ((λry. ((ry b ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀)
+term Function = λr. λa. λb. (((λrp. ((rp r ∈) ((λrx. ((rx a ∈) ((λry. ((ry b ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λux. ((ux a ∈) ((λuy. (((uy b ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uy =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) ((λuz. (((uz b ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uz =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) (uz uy =) →)) ∀) ∧)) ∃) →)) ∀) ∧)
+pe1 = inst(@rel::pairin_endpoints, r)
+pe2 = inst(@pe1, a)
+pe3 = inst(@pe2, b)
+pe4 = inst(@pe3, x)
+pe5 = inst(@pe4, y)
+fv1 = inst(@rel::function_value_unique, r)
+fv2 = inst(@fv1, a)
+fv3 = inst(@fv2, b)
+fv4 = inst(@fv3, x)
+fv5 = inst(@fv4, y)
+fv6 = inst(@fv5, z)
+check ((r a b $Function) ((r x y $PairIn) ((r x z $PairIn) ((y b ∈) ((z b ∈) (y z =) →) →) →) →) →)

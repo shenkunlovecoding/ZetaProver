@@ -14,12 +14,13 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 当前版本：`v0.21.0`（未发布工作树）；PA-Core 1.0 的库与语句集、PA 语法与 PA RPN/步数基线不变。当前工作树实现 ZFC 路线 Z0、Z1、Z2 与 Z3，并保留 PA-NumberTheory 工作树内容。
+- 当前版本：`v0.22.0`（未发布工作树）；PA-Core 1.0 的库与语句集、PA 语法与 PA RPN/步数基线不变。当前工作树实现 ZFC 路线 Z0、Z1、Z2、Z3 与 Z4，并保留 PA-NumberTheory 工作树内容。
 - 当前分支：`main`。
 - ZFC Z0 已实现：`Theory::{Pa,Zf,Zfc}`、`Kernel::with_theory`/`Kernel::theory`、`Session::with_theory`、`Ty::Set`、`∈ : Set → Set → Prop`、脚本头 `theory pa|zf|zfc`（缺省 PA）、量词域随理论切换（PA=Nat，ZF/ZFC=Set）、集合模式禁用算术/`Φ` 并在内核显式约束量词参数/见证的域、导入理论权限表与缓存键、集合脚本 JSON 的 `theory`/`used_axioms`。
 - ZFC Z1 已实现：固定组合子模板的 `ax_ext(a,b)`、`ax_empty()`、`ax_pair(a,b)`（仅 ZF/ZFC；PA 直接调用被内核拒绝），以及 `library/set/` 下的外延/空集/配对/单集/子集定理与 `examples/set/` 独立客户端。
 - ZFC Z2 已实现：`ax_sep(a,P)` 与 `ax_repl(a,R)`，带可信一阶模式检查器（`crates/zeta-core/src/mode.rs`：受控 I/K/B/C/S 头归约、公式白名单、新鲜内部 Set 原子、节点/归约预算、专用错误、单次 sort 事务回滚）；`library/set/` 新增交集存在、Russell 无全集、Pair 存在唯一与单集像替换，`examples/set/` 增加对应客户端。
-- ZFC Z3 已实现：固定模板 `ax_union(a)`、`ax_power(a)`、`ax_infinity()`、`ax_foundation(a)`（仅 ZF/ZFC，PA 拒绝）；`library/set/` 新增二元并、幂集自身成员、正则与 `∀x x∉x`、无穷归纳集、ω 存在/归纳/最小/唯一/独立及基于再次分离的归纳原理，`examples/set/` 增加对应客户端。ZF 公理表已补齐；ZFC 仅剩 choice 公理（Z4），不宣称完整 ZF/ZFC。
+- ZFC Z3 已实现：固定模板 `ax_union(a)`、`ax_power(a)`、`ax_infinity()`、`ax_foundation(a)`（仅 ZF/ZFC，PA 拒绝）；`library/set/` 新增二元并、幂集自身成员、正则与 `∀x x∉x`、无穷归纳集、ω 存在/归纳/最小/唯一/独立及基于再次分离的归纳原理，`examples/set/` 增加对应客户端。
+- ZFC Z4 已实现：仅 ZFC 的 `ax_choice(f)`（内核 `require_zfc` 拒绝 PA/ZF，规则表仅 ZFC，导入权限禁止 ZF 导入 ZFC 选择证明）；`library/set/` 新增 Kuratowski 有序对与坐标唯一、幂集+分离的笛卡尔积、关系/函数/定义域/值域/满射、ZF 对角 Cantor 无满射、选择子与并集裁剪、标记两两不交纤维构造选择函数；ZF/ZFC 公理表齐全，但未声称 AC 独立性元定理。
 - PA-Core `library/` 仍是 123 模块、145 个闭导出、118 个独立客户端（`examples/library/`）；`library/catalog.json` 仅登记 PA-Core，`docs/pa-library.md` 为其生成索引。
 - PA-NumberTheory 位于 `library/nat/number_theory/`，使用独立的 `library/nat/number_theory/catalog.json` 与 `docs/pa-number-theory.md`；B1 在当前工作树已验收，整体 catalog 必须保持 `in-progress`，直到 B0-B5 完成。
 - 各版本里程碑（baseline、M1–M3、tooling、v0.10.0–v0.15.0 的规则扩展）记录在 `GOAL.md`。当前能力：
@@ -27,15 +28,15 @@ Lean / Gentzen 风格：
   | 层 | 内容 |
   |---|---|
   | 逻辑 | `mp` / `congr` / `rewrite*`、`assume` / `deduct` / `close`、`∧` / `∨`、`∀` / `∃`、`ax_lem`（opt-in） |
-  | 理论 | `theory pa\|zf\|zfc`；PA 量词域 Nat，ZF/ZFC 量词域 Set 且启用 `∈`；集合模式默认古典；导入权限 PA→PA、ZF→ZF、ZFC→ZF/ZFC；Z1 固定模板集合公理 ax_ext / ax_empty / ax_pair；Z2 模式检查的 ax_sep / ax_repl；Z3 固定模板 ax_union / ax_power / ax_infinity / ax_foundation |
+  | 理论 | `theory pa\|zf\|zfc`；PA 量词域 Nat，ZF/ZFC 量词域 Set 且启用 `∈`；集合模式默认古典；导入权限 PA→PA、ZF→ZF、ZFC→ZF/ZFC；Z1 ax_ext / ax_empty / ax_pair；Z2 模式检查 ax_sep / ax_repl；Z3 ax_union / ax_power / ax_infinity / ax_foundation；Z4 仅 ZFC 的 ax_choice |
   | 算术 | `+`、`*`、`-`、`≤`、`<` 的 Peano 公理与 `natp` 闭包 |
   | 宏 | `nat_ind`、`inst`、`generalize` / `generalize_as`、`normalize`、`unfold_pred` / `fold_pred`、`exists_intro` / `assume_exists` / `unfold_exists` / `deduct_hyp` / `ex_elim_infer`、`exfalso`、`weaken` 等，全部展开为 primitive step |
   | 库 | import 多定理导出、私有参数、导入时替换、单次运行缓存 |
   | 复用 | opt-in GVN（`--gvn`，值 = `(prop, hyps)`，按脚本隔离）；`zetaprover batch` 用一个 kernel + 一个 import cache 跨脚本复用；replay world 让导入重放逐 term 确定 |
   | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py`、`tools/verify_session.py` |
 
-- 当前工作树验证：`cargo test` 与 `cargo clippy --all-targets` 通过（382 tests）；PA-Core catalog 145/145、PA-NumberTheory catalog 31/31（v0.21.0 后重新生成 toolchain fingerprint，`library/set` 已从 PA scope 排除）；`tools/replay_all.py` 374 脚本全部通过；`tools/verify_session.py` 374 脚本 × 4 模式无结论/步数差异。
-- `v0.17.0` 性能基线仍为 289 个原版脚本；新脚本与 Z0–Z3 工作树未重新测性能，不把该基线当作当前 374 脚本的数据。
+- 当前工作树验证：`cargo test` 与 `cargo clippy --all-targets` 通过（394 tests）；PA-Core catalog 145/145、PA-NumberTheory catalog 31/31（v0.22.0 后重新生成 toolchain fingerprint，`library/set` 已从 PA scope 排除）；`tools/replay_all.py` 389 脚本全部通过；`tools/verify_session.py` 389 脚本 × 4 模式无结论/步数差异。
+- `v0.17.0` 性能基线仍为 289 个原版脚本；新脚本与 Z0–Z4 工作树未重新测性能，不把该基线当作当前 389 脚本的数据。
 
 ## 架构
 
@@ -47,9 +48,9 @@ crates/zeta-cli/      不可信：zetaprover 命令行与 JSON 输出
 library/              PA-Core 1.0 算术库：逻辑、nat/{basic,add,order,sub,mul,induction}
 library/catalog.json  PA-Core 公开接口清单（由 tools/build_pa_catalog.py 重放生成）
 library/nat/number_theory/  PA-NumberTheory B0-B5 modules 与 scoped catalog
-library/set/          ZFC Z1–Z3 集合论库（logic/or_idem、empty、pair、singleton、subset、separation/replacement、union/power/infinity/omega/foundation）
+library/set/          ZFC Z1–Z4 集合论库（logic/or_idem、empty、pair、singleton、subset、separation/replacement、union/power/infinity/omega/foundation、ordered_pair/cartesian/relation/cantor/choice）
 examples/             已检查的 .zp 证明脚本与库客户端（examples/library/）
-examples/set/          ZFC Z0–Z3 独立客户端（含通过 import 使用 library/set 定理的客户端）
+examples/set/          ZFC Z0–Z4 独立客户端（含通过 import 使用 library/set 定理的客户端）
 tools/                catalog 生成/校验、全量重放
 docs/                 trust / design 文档与 PA 库文档（PA-Core 和 PA-NumberTheory 分开生成）
 ```
@@ -71,6 +72,8 @@ docs/                 trust / design 文档与 PA 库文档（PA-Core 和 PA-Num
   正反模式、K 擦除预扫描、预算、回滚与 GVN 测试。
 - `crates/zeta-core/tests/zf_axioms.rs` — Z3 union/power/infinity/foundation
   模板精确 RPN、PA 拒绝与 sort 回滚测试。
+- `crates/zeta-core/tests/choice.rs` — Z4 `ax_choice` 模板、仅 ZFC guard、
+  PA/ZF 拒绝与 sort 回滚测试。
 - `crates/zeta-syntax/src/script.rs` — flat script 的解析、执行与 closed gate。
 - `crates/zeta-syntax/src/macros.rs` — 不可信 derived-rule 宏，包括
   `unfold_pred` / `fold_pred` proof-producing normalizer、精确 existential
@@ -120,6 +123,9 @@ cargo run -q -- check library/set/power.zp                   # ZFC Z3: power set
 cargo run -q -- check library/set/foundation.zp              # ZFC Z3: foundation/x∉x
 cargo run -q -- check library/set/infinity.zp                # ZFC Z3: inductive sets
 cargo run -q -- check library/set/omega.zp                   # ZFC Z3: ω construction
+cargo run -q -- check library/set/cantor.zp                  # ZFC Z4: ZF Cantor theorem
+cargo run -q -- check examples/set/choice_client.zp          # ZFC Z4: choice client (ax_choice)
+cargo run -q -- check library/set/choice_function.zp         # ZFC Z4: tagged-fiber choice function
 cargo run -q -- rules
 cargo run -q -- rules --theory zf
 cargo run -q -- check examples/library/mul_expand_four.zp --gvn
@@ -129,8 +135,8 @@ python3 tools/build_pa_catalog.py --scope pa-core
 python3 tools/build_pa_catalog.py --scope pa-number-theory
 python3 tools/verify_pa_catalog.py library/catalog.json
 python3 tools/verify_pa_catalog.py library/nat/number_theory/catalog.json
-python3 tools/replay_all.py          # 当前工作树全量重放 374 个脚本
-python3 tools/verify_session.py      # 374 scripts × 4 session/GVN modes
+python3 tools/replay_all.py          # 当前工作树全量重放 389 个脚本
+python3 tools/verify_session.py      # 389 scripts × 4 session/GVN modes
 ```
 
 当前 M3 的预期输出：
@@ -189,7 +195,7 @@ python3 tools/verify_session.py      # 374 scripts × 4 session/GVN modes
 已知限制：
 
 - 否定定义为 `P → False`；PA 的经典排中律 `ax_lem` 仍需 `classical` opt-in，默认构造性；ZF/ZFC 脚本默认允许经典逻辑（显式 `classical` 冗余）。执行器门控是策略，不是内核限制；
-- `∀` / `∃` 的个体域由内核理论固定：PA 为 Nat，ZF/ZFC 为 Set；没有高阶量化、多类量词或 sorts 扩展；Z3 的 ZF 公理表已齐全（外延/空集/配对/分离/替换/并集/幂集/无穷/正则），ZFC 仍缺 choice 公理；
+- `∀` / `∃` 的个体域由内核理论固定：PA 为 Nat，ZF/ZFC 为 Set；没有高阶量化、多类量词或 sorts 扩展；Z4 的 ZF/ZFC 公理表齐全（choice 仅 ZFC），但未证明 AC 独立性元定理，也未做 ω 上的 PA 解释；
 - 深层 display 超过 128 层或 20000 节点时输出结构表示，不解释量词；
   其他 parser/kernel/normalizer 的全局资源上限尚未保证；
 - η 化简依赖只读 sort 查询；未知 sort 的参数的 `B M I` 不会自动简化；
@@ -203,7 +209,7 @@ python3 tools/verify_session.py      # 374 scripts × 4 session/GVN modes
 
 建议下一步（按优先级）：
 
-1. ZFC 路线 Z4：按交接计划加入 `ax_choice(f)`（仅 ZFC），构造带标签纤维与横截集/选择函数，并做 ZF 独立 Cantor 客户端；之后 Z5 发布集合库清单与索引；
+1. ZFC 路线 Z5：按交接计划发布独立 `library/set/catalog.json` 与生成式定理索引，登记 ZF/ZFC 条目、固定公理正反例与客户端；之后可做 ω 上递归/算术解释；
 2. PA-NumberTheory 1.0：整除、奇偶、同余、带余除法、gcd/lcm、素数、有限编码
    （计划见 `docs/pa-library-plan.md`）；
 3. 跨进程证明证书 / 信任缓存（olean 风格），以及把重复子推导抽成 lemma

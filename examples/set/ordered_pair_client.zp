@@ -1,0 +1,15 @@
+# Ordered-pair client: imports kpair_exists and kpair_injective and instantiates them.
+theory zf
+import op = "../../library/set/ordered_pair.zp"
+term Pair = λa. λb. λp. ((λx. ((x p ∈) ((x a =) (x b =) ∨) =)) ∀)
+term Single = λa. λs. ((λx. ((x s ∈) (x a =) =)) ∀)
+term KInner = λa. λb. λw. (((λx. ((x w ∈) (x a =) =)) ∀) ((λx. ((x w ∈) ((x a =) (x b =) ∨) =)) ∀) ∨)
+term KPair = λa. λb. λp. ((λw. ((w p ∈) (a b w $KInner) =)) ∀)
+i1 = inst(@op::kpair_injective, a)
+i2 = inst(@i1, b)
+i3 = inst(@i2, c)
+i4 = inst(@i3, d)
+i5 = inst(@i4, p)
+e1 = inst(@op::kpair_exists, a)
+e2 = inst(@e1, b)
+check ((a b $KPair) ∃)

@@ -440,6 +440,12 @@ pub const AXIOMS: &[AxiomInfo] = &[
         signature: "ax_foundation(a)",
         summary: "(∃x (x∈a)) → ∃x∈a ¬∃y (y∈x ∧ y∈a) (foundation/regularity)",
     },
+    AxiomInfo {
+        name: "ax_choice",
+        arity: 1,
+        signature: "ax_choice(f)",
+        summary: "(NonEmpty(f) ∧ PairwiseDisjoint(f)) → ∃c ∀a∈f ∃!x (x∈a ∧ x∈c) (choice; ZFC only)",
+    },
 ];
 
 /// The primitive inference rules.
@@ -721,7 +727,7 @@ fn is_set_only_rule(name: &str) -> bool {
     )
 }
 
-/// Future choice axiom reserved for ZFC only (Z4).
+/// Choice axiom reserved for ZFC only (Z4).
 fn is_zfc_only_rule(name: &str) -> bool {
     matches!(name, "ax_choice")
 }
@@ -730,7 +736,7 @@ fn is_zfc_only_rule(name: &str) -> bool {
 ///
 /// Common logic, combinator and quantifier rules are available in every
 /// theory.  PA arithmetic axioms, induction and the Nat-specific `Φ` fork are
-/// PA-only; future set axioms and choice are reserved for their theories.
+/// PA-only; set axioms are available in ZF/ZFC; choice is reserved for ZFC.
 pub fn rule_allowed_in(rule: &str, theory: Theory) -> bool {
     if is_pa_only_rule(rule) {
         return matches!(theory, Theory::Pa);

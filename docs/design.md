@@ -26,6 +26,7 @@ Status (later milestones marked in the table):
 | set-theory axioms and first library (v0.19.0, ZFC Z1) | implemented (`ax_ext`, `ax_empty`, `ax_pair`; `library/set/`) | `crates/zeta-core/src/kernel.rs`, `library/set/` |
 | separation/replacement mode checker (v0.20.0, ZFC Z2) | implemented (`ax_sep`, `ax_repl`; trusted first-order checker) | `crates/zeta-core/src/mode.rs`, `crates/zeta-core/src/kernel.rs`, `library/set/` |
 | remaining ZF axioms and omega (v0.21.0, ZFC Z3) | implemented (`ax_union`, `ax_power`, `ax_infinity`, `ax_foundation`; omega library) | `crates/zeta-core/src/kernel.rs`, `library/set/` |
+| choice and ZF/ZFC split (v0.22.0, ZFC Z4) | implemented (`ax_choice` ZFC-only; ordered pairs, functions, Cantor, choice functions) | `crates/zeta-core/src/kernel.rs`, `library/set/` |
 | Peano successor separation | implemented | `Kernel::ax_succ_ne_zero`, `Kernel::ax_succ_injective` |
 | propositional extensionality | implemented | `Kernel::ax_iff_intro`, `iff_intro` macro |
 | primitive `≤` / `<` order | implemented | `Kernel::ax_le_*`, `Kernel::ax_lt_*`, `ax_not_lt_zero` |
@@ -1008,55 +1009,59 @@ untrusted author helper in Z2; no new macro or kernel rule was added in Z1.
 proves `(∀x (x∈a → ∃!y r(x,y))) → ∃b ∀y (y∈b ↔ ∃x (x∈a ∧ r(x,y)))`.
 The conclusion RPN is built from the fixed I/K/B/C/S templates applied to the
 *original* `a` and `p`/`r`; the checker only validates that `p`/`r` are
-first-order definable and never rewrites the conclusion.
+## 16. ZFC Z4: choice and the ZF/ZFC split (v0.22.0)
 
-The trusted checker in `crates/zeta-core/src/mode.rs` is iterative (explicit
-`Vec` work stack) and budgeted (`MODE_NODE_BUDGET = 10_000`,
-## 15. ZFC Z3: remaining ZF axioms and omega (v0.21.0)
-
-Four fixed-template axioms complete the ZF axiom list (all ZF/ZFC only; PA
-rejected before sort inference; no mode checker needed because no caller-supplied
-predicate/relation is involved):
+`ax_choice(f)` is available only in `Theory::Zfc` (the kernel's `require_zfc`
+rejects PA and ZF before sort inference; the script rule table also marks it
+ZFC-only and the import edge table forbids ZF scripts from importing ZFC-only
+proofs).  Its fixed I/K/B/C/S template is
 
 ```text
-ax_union(a)       ⊢ ∃u ∀x (x∈u ↔ ∃y (y∈a ∧ x∈y))
-ax_power(a)       ⊢ ∃p ∀x (x∈p ↔ ∀t (t∈x → t∈a))
-ax_infinity()     ⊢ ∃i Ind(i)
-ax_foundation(a)  ⊢ (∃x (x∈a)) → ∃x (x∈a ∧ ¬∃y (y∈x ∧ y∈a))
+(NonEmpty(f) ∧ Disjoint(f)) → ∃c ∀a (a∈f → ∃!x (x∈a ∧ x∈c))
 ```
 
-`Ind(i)` is `(∃e (Empty(e) ∧ e∈i)) ∧ ∀x (x∈i → ∃s (s∈i ∧ Succ(x,s)))`
-with the Z1 `Empty` predicate and `Succ(x,s) := ∀t (t∈s ↔ (t∈x ∨ t=x))`.
-All templates use only I/K/B/C/S (no `Φ`), are built from fixed combinator
-trees, retain the original parameter `a`, and rely on the existing sort gate
-plus rollback.  The infinity axiom introduces only a relation-style inductive
-set; no PA `0`/`succ`/`nat_ind`, global functions or choice are brought in.
+with `NonEmpty(f) := ∀a (a∈f → ∃x(x∈a))`,
+`Disjoint(f) := ∀a (a∈f → ∀b (b∈f → (a=b ∨ ¬∃x(x∈a∧x∈b))))`,
+and `∃!x` expanded as `∃x(φ(x) ∧ ∀y(φ(y) → y=x))`.  The original `f` is
+retained in both sides; no global choice function or unconditional selector is
+introduced.  `choice.zp` first proves selector existence and shows how to trim a
+selector to the union of `f` by separation (`selector_restrict_union`, ...).
 
-The Z3 proof library and CLI total step counts (including import replay):
+Z4 proof library totals (including imports):
 
 ```text
-union.zp           binary union from pairing+union         479
-power.zp           power set and a∈P(a)                    154
-foundation.zp      foundation regularity and x∉x           315
-infinity.zp        Ind existence, succ uniqueness, projections 358
-omega.zp           omega existence/inductive/minimal/unique/independent 3763
-omega_induction.zp separation-based induction for definable membership 5357
+ordered_pair.zp   Kuratowski pair existence + injectivity        4051
+cartesian.zp      Cartesian product via power set/separation     8023
+relation.zp       Rel/PairIn/Function/Dom/Range/Surjection + lemmas 9127
+cantor.zp         diagonal set and no surjection A→P(A)          11801
+choice.zp         selector existence and union trimming            992
+choice_function.zp tagged disjoint fibers + recovered choice fn  26281
 ```
 
-`union.zp` exports `binary_union_exists` (and the closed intermediate
-`union_exists`), `power.zp` exports `power_self_mem` (with `power_exists`),
-`foundation.zp` exports `no_self_membership` (with `foundation_regular`), and
-`omega.zp` exports `omega_exists`, `omega_minimal`, `omega_inductive`,
-`omega_unique`, `omega_independent`.  `omega_induction.zp` again applies
-separation (to form `{x∈w : x∈a}`) and derives the induction principle for a
-definable membership property; its comments document the schema pattern for an
-arbitrary first-order formula φ(x) (substitute the φ term in the same
-separation proof).  `examples/set/` contains clients for each Z3 module.
+The ordered-pair module defines `KPair(a,b,p)` as the first-order membership
+expansion of `{{a},{a,b}}` using singleton/pair formulas; `cartesian.zp`
+constructs products inside `P(P(A∪B))`; `relation.zp` defines relations and
+functions by `PairIn`, and `cantor.zp` proves no surjection from `A` onto a
+power set using only ZF and separation (the diagonal set is formed from `A`).
+`cantor_client.zp` (theory zf) and `cantor_zfc_client.zp` (theory zfc importing
+the ZF proof) both pass without `ax_choice`.
 
-The main proof-authoring difficulties were normalization-shape bridges for the
-separation template (`omega_exists` uses `generalize_as` over the normalized
-body then `normalize`/`exists_intro`), repeated `inst` expansion of imported
-inductive definitions (hence the large step counts for omega and induction),
-and proving inductive successor closure using empty-set uniqueness and successor
-uniqueness.  No new kernel rule, mode-checker change or macro was added in Z3.
-ZF's axiom list is now complete; only ZFC choice (Z4) remains.
+For choice functions, `choice_function.zp` takes a family graph `F` mapping each
+`i∈I` to a unique nonempty set `s∈A`, forms `U=⋃A` and a bounding box `I×U`,
+separates each tagged fiber `T_i = {KPair(i,x) : x∈F(i)}` and the family `T`,
+proves `NonEmpty(T)` and `Disjoint(T)` using KPair injectivity, applies
+`ax_choice(T)` to obtain a selector, restricts it to valid tags by separation,
+and proves the recovered `G` selects a unique `x∈F(i)` for every `i∈I`
+(including the global membership clause).  The last uniqueness step uses the
+selector's uniqueness on each fiber plus KPair injectivity.  The clients
+`choice_client`, `choice_duplicate_fibers_client`, and
+`choice_empty_index_client` are ZFC scripts reporting `ax_choice`; they show the
+empty-index and duplicate-value schemas (schematic instantiations).  ZF replay
+of `choice.zp`/choice clients fails by the ZFC-only rule/import permissions.
+
+The hardest Z4 points were normal-form mismatches between generalized formulas
+and fixed-template predicates in the fiber/selector/Concl proofs (handled with
+exact normalized predicate terms and `fold_pred`/`normalize_term_eq`), the
+Kuratowski coordinate case analysis, Cartesian-product membership bounds, and
+the diagonal argument's function-value uniqueness.  No kernel mode-checker rule,
+eta rule or new macro was added.

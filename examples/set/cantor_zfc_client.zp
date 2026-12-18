@@ -1,0 +1,9 @@
+# ZFC client: imports the ZF Cantor theorem and instantiates it under ZFC.
+theory zfc
+import cantor = "../../library/set/cantor.zp"
+term Pow = λa. λq. ((λx. ((x q ∈) ((λt. ((t x ∈) (t a ∈) →)) ∀) =)) ∀)
+term Surjection = λr. λa. λb. ((((λrp. ((rp r ∈) ((λrx. ((rx a ∈) ((λry. ((ry b ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λux. ((ux a ∈) ((λuy. (((uy b ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uy =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) ((λuz. (((uz b ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uz =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) (uz uy =) →)) ∀) ∧)) ∃) →)) ∀) ∧) ((λsy. ((sy b ∈) ((λsx. ((sx a ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz sx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz sx =) (bz sy =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ∧)
+i1 = inst(@cantor::cantor_no_surjection, a)
+i2 = inst(@i1, q)
+i3 = inst(@i2, r)
+check (((a q $Pow) ((r a q $Surjection) False →) →))

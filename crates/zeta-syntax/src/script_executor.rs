@@ -431,6 +431,7 @@ fn run_axiom(kernel: &mut Kernel, rule: &str, terms: &[TermId]) -> Result<Thm, S
         "ax_power" => kernel.ax_power(terms[0]),
         "ax_infinity" => kernel.ax_infinity(),
         "ax_foundation" => kernel.ax_foundation(terms[0]),
+        "ax_choice" => kernel.ax_choice(terms[0]),
         _ => return Err(format!("unknown rule `{rule}`")),
     };
     result.map_err(|err| format!("{rule}: {err}"))

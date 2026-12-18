@@ -197,6 +197,7 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
                 | "ax_power"
                 | "ax_infinity"
                 | "ax_foundation"
+                | "ax_choice"
         ) {
             continue;
         }
@@ -230,6 +231,8 @@ fn rule_theory_table_classifies_rules_and_import_edges() {
     }
     assert!(!rule_allowed_in("ax_choice", Theory::Zf));
     assert!(rule_allowed_in("ax_choice", Theory::Zfc));
+    assert!(!rule_allowed_in("ax_choice", Theory::Pa));
+    assert_eq!(rule_required_theory("ax_choice"), Some("ZFC"));
 
     for caller in [Theory::Pa, Theory::Zf, Theory::Zfc] {
         for imported in [Theory::Pa, Theory::Zf, Theory::Zfc] {

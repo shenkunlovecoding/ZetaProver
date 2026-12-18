@@ -318,6 +318,38 @@ separation again to derive the induction principle for definable membership
 properties.  Z3 therefore completes the ZF axiom list; ZFC remains incomplete
 until Z4 adds `ax_choice`.
 
+
+### Choice (v0.22.0, ZFC Z4)
+
+Z4 adds one ZFC-only axiom with a fixed I/K/B/C/S template (no `Φ`, no
+caller-supplied formula and no global choice/select symbol):
+
+```text
+ax_choice(f) ⊢ (NonEmpty(f) ∧ Disjoint(f)) →
+                  ∃c ∀a (a∈f → ∃!x (x∈a ∧ x∈c))
+```
+
+with `NonEmpty(f) := ∀a (a∈f → ∃x (x∈a))` and `Disjoint(f) := ∀a (a∈f →
+∀b (b∈f → (a=b ∨ ¬∃x (x∈a ∧ x∈b))))`.  `ax_choice` calls a kernel guard
+that permits only `Theory::Zfc`: both PA and ZF direct Rust calls fail with
+`IllSorted` before sort inference (and the script rule table advertises it only
+for ZFC).  In ZFC the sort gate checks `f : Set` and rolls back on failure; the
+original `f` is retained in both the premise and conclusion.  The conclusion
+is conditional: the selector existence is not asserted without the nonempty
+and pairwise-disjoint premises.  The selector `c` is not required to contain no
+extra elements; a proof may restrict it to the union of `f` by separation.
+
+The ZF library proves Kuratowski ordered-pair existence/injectivity, Cartesian
+product existence via power set plus separation, relation/function/domain/range/
+surjection definitions, and Cantor's diagonal theorem that no surjection from
+`A` onto its power set exists using only ZF.  The ZFC side applies `ax_choice`
+to tagged pairwise-disjoint fibers of a set-indexed nonempty family and
+recovers a choice function; it also covers the empty-index and duplicate-fiber
+cases.  ZFC scripts may import the ZF Cantor proof (the import edge table allows
+ZFC→ZF); ZF scripts cannot import ZFC-only choice proofs or call `ax_choice`.
+This establishes the ZF/ZFC rule split; it does not claim a proof of AC
+independence.
+
 ### Value numbering (v0.17.0)
 
 `Kernel::enable_gvn()` adds an opt-in derivation store keyed by value number.
@@ -828,11 +860,11 @@ reported.
 * **Quantifier domain is fixed by the theory.**  `∀` and `∃` have signature
   `(D → Prop) → Prop` with `D = Nat` in PA and `D = Set` in ZF/ZFC.  There is no
   quantification over `Prop`, over function spaces or over multiple sorts in one
-  kernel.  ZF currently implements Z0–Z3: domain switching, membership,
-  extensionality, empty set, pairing, mode-checked separation/replacement and
-  the union, power set, infinity and foundation axioms (ZF is complete at the
-  axiom-list level).  ZFC additionally needs the choice axiom (Z4); full ZFC is
-  not claimed yet.
+  kernel.  ZF implements Z0–Z3 (all ZF axioms: domain switching, membership,
+  extensionality, empty set, pairing, mode-checked separation/replacement,
+  union, power set, infinity and foundation).  ZFC additionally implements
+  `ax_choice` (Z4), with the ZF/ZFC rule and import split enforced.  The
+  formal development does not claim a metatheoretic independence proof.
 * **The order theory covers `Nat` only.**  `≤` is a linear order with
   totality, trichotomy, decidability and the `x ≤ y ↔ ∃k. x + k = y`
   characterization (`library/nat/order/`), all derived from the fixed order

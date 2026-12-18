@@ -1,0 +1,9 @@
+# ZFC Z4 choice-function client: instantiates choice_function_exists for a
+# schematic index set idx, codomain cod, and tagged family fam; the
+# closed conclusion explicitly asserts a unique selected element x for each index.
+theory zfc
+import cf = "../../library/set/choice_function.zp"
+
+inst_fam = inst(@cf::choice_function_exists, fam)
+inst_idx = inst(@inst_fam, idx)
+inst_cod = inst(@inst_idx, cod)

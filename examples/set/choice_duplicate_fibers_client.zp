@@ -1,0 +1,12 @@
+# ZFC Z4 duplicate-fiber client: the indexed family below is the schematic
+# instance of choice_function_exists; duplicate value sets at distinct
+# indices are separated by their KPair tags in the theorem's FamilyRel.
+# Instantiating at three schematic parameters checks the full closed theorem
+# in ZFC (the duplicate-value case is covered universally by FamilyRel; the conclusion
+# explicitly asserts a unique selected element in each F(i)).
+theory zfc
+import cf = "../../library/set/choice_function.zp"
+
+d1 = inst(@cf::choice_function_exists, fam)
+d2 = inst(@d1, idx)
+d3 = inst(@d2, cod)

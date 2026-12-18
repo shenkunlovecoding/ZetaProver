@@ -1,0 +1,18 @@
+# ZFC Z4 client — imports the choice selector theorem and derives the
+# selector existence consequence for a schematic family f.
+theory zfc
+import choice = "../../library/set/choice.zp"
+
+term NonEmpty = λf. ((λa. ((a f ∈) ((λx. (x a ∈)) ∃) →)) ∀)
+term DisjPair = λa. λb. ((a b =) (((λx. ((x a ∈) (x b ∈) ∧)) ∃) False →) ∨)
+term Disjoint = λf. ((λa. ((a f ∈) ((λb. ((b f ∈) (a b $DisjPair) →)) ∀) →)) ∀)
+term Prem = λf. ((f $NonEmpty) (f $Disjoint) ∧)
+term Sel = λf. λc. ((λa. ((a f ∈) ((λx. (((x a ∈) (x c ∈) ∧) ((λy. (((y a ∈) (y c ∈) ∧) (y x =) →)) ∀) ∧)) ∃) →)) ∀)
+
+inst_f = inst(@choice::choice_selector_exists, f)
+h_prem = assume((f $Prem))
+h_prem_n = normalize(@h_prem)
+sel_ex = mp(@h_prem_n, @inst_f)
+imp = deduct(@sel_ex, (f $Prem))
+selector_consequence = generalize(f, @imp)
+check ((λf. ((f $Prem) ((f $Sel) ∃) →)) ∀)

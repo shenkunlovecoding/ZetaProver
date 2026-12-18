@@ -1,0 +1,217 @@
+# ZFC Z4 — the choice axiom and the selector existence theorem.
+#
+# NonEmpty(f): every member of f is nonempty.
+#   NonEmpty = λf. ∀a (a∈f → ∃x (x∈a))
+# DisjPair(a,b): a and b are equal or disjoint.
+#   DisjPair = λa. λb. (a = b ∨ (∃x (x∈a ∧ x∈b) → False))
+# Disjoint(f): every two members of f are DisjPair.
+#   Disjoint = λf. ∀a (a∈f → ∀b (b∈f → DisjPair(a,b)))
+# Prem(f): f is a family of pairwise disjoint nonempty sets.
+#   Prem = λf. (NonEmpty(f) ∧ Disjoint(f))
+# Sel(f,c): c selects exactly one element from each member of f.
+#   Sel = λf. λc. ∀a (a∈f → ∃x (x∈a ∧ x∈c ∧ ∀y ((y∈a ∧ y∈c) → y = x)))
+#
+# The five definitions are written in the exact kernel template spelling, so
+# ax_choice(f) is literally `Prem(f) → ∃c Sel(f,c)`.  Raw ax_choice may choose
+# extra elements outside the union of f; trimming is handled below.
+theory zfc
+
+term NonEmpty = λf. ((λa. ((a f ∈) ((λx. (x a ∈)) ∃) →)) ∀)
+term DisjPair = λa. λb. ((a b =) (((λx. ((x a ∈) (x b ∈) ∧)) ∃) False →) ∨)
+term Disjoint = λf. ((λa. ((a f ∈) ((λb. ((b f ∈) (a b $DisjPair) →)) ∀) →)) ∀)
+term Prem = λf. ((f $NonEmpty) (f $Disjoint) ∧)
+term Sel = λf. λc. ((λa. ((a f ∈) ((λx. (((x a ∈) (x c ∈) ∧) ((λy. (((y a ∈) (y c ∈) ∧) (y x =) →)) ∀) ∧)) ∃) →)) ∀)
+
+term NonEmptyP = λf. ((f $NonEmpty) (f $Disjoint) ∧)
+
+# Raw choice: from Prem(f), obtain a selector c, which may contain extra
+# elements outside the union of f.
+h_prem = assume((f $Prem))
+choice_ax = ax_choice(f)
+sel_ex = mp(@h_prem, @choice_ax)
+imp = deduct(@sel_ex, (f $Prem))
+choice_selector_exists = generalize(f, @imp)
+
+# ---------------------------------------------------------------------------
+# Trimming a selector inside the union of the family.
+# The raw choice axiom produces an arbitrary selector c, which need not be a
+# subset of the union of f: it may contain extra elements unrelated to f.
+# Separating c ∩ u removes those extras, and the restricted selector still
+# selects one element from every member of f because each selected element
+# belongs to a member of f and hence to u.
+# ---------------------------------------------------------------------------
+term Union = λa. λu. ((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) ∧)) ∃) =)) ∀)
+term Subset = λa. λb. ((λx. ((x a ∈) (x b ∈) →)) ∀)
+term UProp = λx. (x u ∈)
+term SelInner = λa. λx. (((x a ∈) (x d ∈) ∧) ((λy. (((y a ∈) (y d ∈) ∧) (y x =) →)) ∀) ∧)
+term SelPred_d = λa. ((a f ∈) ((λx. (((x a ∈) (x d ∈) ∧) ((λy. (((y a ∈) (y d ∈) ∧) (y x =) →)) ∀) ∧)) ∃) →)
+term Sel_d_nf = ($SelPred_d ∀)
+term SubsetPred_d = λx. ((x d ∈) (x u ∈) →)
+term Subset_d_nf = ($SubsetPred_d ∀)
+term RestrictP = λd. ((f d $Sel) (d u $Subset) ∧)
+term BodyUUF = λy. ((y f ∈) (x y ∈) ∧)
+term UniPred = λy. (((y a ∈) (y d ∈) ∧) (y x =) →)
+term UniQ = ((λy. (((y a ∈) (y d ∈) ∧) (y x =) →)) ∀)
+
+# Restriction lemma: from Union(f,u) and Sel(f,c), some d selects and d⊆u.
+hu = assume((f u $Union))
+hsel = assume((f c $Sel))
+sep_raw = ax_sep(c, $UProp)
+sep_n = normalize(@sep_raw)
+hd = assume_exists(@sep_n, d)
+hd_n = normalize(@hd)
+hu_n = normalize(@hu)
+hsel_n = normalize(@hsel)
+
+# Arbitrary member a of f and selected x ∈ a ∩ c.
+ha = assume((a f ∈))
+sel_a = inst(@hsel_n, a)
+ex_x = mp(@ha, @sel_a)
+hx = assume_exists(@ex_x, x)
+hx_n = normalize(@hx)
+hx_and_ax = ax_and_left(((x a ∈) (x c ∈) ∧), ((λy. (((y a ∈) (y c ∈) ∧) (y x =) →)) ∀))
+hx_uni_ax = ax_and_right(((x a ∈) (x c ∈) ∧), ((λy. (((y a ∈) (y c ∈) ∧) (y x =) →)) ∀))
+hx_pair = mp(@hx_n, @hx_and_ax)
+hx_uni = mp(@hx_n, @hx_uni_ax)
+xa_ax = ax_and_left((x a ∈), (x c ∈))
+xc_ax = ax_and_right((x a ∈), (x c ∈))
+x_a = mp(@hx_pair, @xa_ax)
+x_c = mp(@hx_pair, @xc_ax)
+
+# x ∈ u from x ∈ a and a ∈ f via the union characterization.
+and_a = ax_and_intro((a f ∈), (x a ∈))
+and_a1 = mp(@ha, @and_a)
+and_a2 = mp(@x_a, @and_a1)
+ex_in_u = exists_intro($BodyUUF, a, @and_a2)
+hu_x = inst(@hu_n, x)
+hu_x_iff = ax_iff_right((x u ∈), ($BodyUUF ∃))
+hu_x_imp = mp(@hu_x, @hu_x_iff)
+x_u = mp(@ex_in_u, @hu_x_imp)
+
+# x ∈ d via d = {x∈c : x∈u}.
+and_x_cu = ax_and_intro((x c ∈), (x u ∈))
+and_x_cu1 = mp(@x_c, @and_x_cu)
+and_x_cu2 = mp(@x_u, @and_x_cu1)
+hd_x = inst(@hd_n, x)
+hd_x_iff = ax_iff_right((x d ∈), ((x c ∈) (x u ∈) ∧))
+hd_x_rev = mp(@hd_x, @hd_x_iff)
+x_d = mp(@and_x_cu2, @hd_x_rev)
+
+# Uniqueness in d: any y ∈ a ∩ d lies in d ⊆ c, hence y = x.
+hyd = assume(((y a ∈) (y d ∈) ∧))
+ya_d_ax = ax_and_left((y a ∈), (y d ∈))
+yd_a_ax = ax_and_right((y a ∈), (y d ∈))
+y_a = mp(@hyd, @ya_d_ax)
+y_d = mp(@hyd, @yd_a_ax)
+hd_y = inst(@hd_n, y)
+hd_y_iff = ax_iff_left((y d ∈), ((y c ∈) (y u ∈) ∧))
+hd_y_fwd = mp(@hd_y, @hd_y_iff)
+y_cu = mp(@y_d, @hd_y_fwd)
+yc_cu_ax = ax_and_left((y c ∈), (y u ∈))
+y_c = mp(@y_cu, @yc_cu_ax)
+hx_uni_y = inst(@hx_uni, y)
+and_y_ac = ax_and_intro((y a ∈), (y c ∈))
+and_y_ac1 = mp(@y_a, @and_y_ac)
+and_y_ac2 = mp(@y_c, @and_y_ac1)
+y_x = mp(@and_y_ac2, @hx_uni_y)
+uni_y = deduct(@y_x, ((y a ∈) (y d ∈) ∧))
+uni_d = generalize_as($UniPred, y, @uni_y)
+
+# Assemble the existential body for d at this a.
+and_x_ad = ax_and_intro((x a ∈), (x d ∈))
+and_x_ad1 = mp(@x_a, @and_x_ad)
+and_x_ad2 = mp(@x_d, @and_x_ad1)
+sel_x_q_ax = ax_and_intro(((x a ∈) (x d ∈) ∧), $UniQ)
+sel_q = mp(@and_x_ad2, @sel_x_q_ax)
+sel_q2 = mp(@uni_d, @sel_q)
+ex_d_a = exists_intro((a $SelInner), x, @sel_q2)
+branch_a = deduct_hyp(@ex_d_a, @hx)
+ex_d_sel = ex_elim_infer(x, ((a $SelInner) ∃), @ex_x, @branch_a)
+
+# Generalize over a to obtain Sel(f,d).
+imp_sel_a = deduct(@ex_d_sel, (a f ∈))
+gen_sel_a = generalize_as($SelPred_d, a, @imp_sel_a)
+sel_eq = normalize_term_eq((f d $Sel))
+sel_sym_ax = ax_eq_sym((f d $Sel), $Sel_d_nf)
+sel_sym = mp(@sel_eq, @sel_sym_ax)
+sel_d = rewrite(@sel_sym, @gen_sel_a)
+
+# d ⊆ u.
+hz = assume((z d ∈))
+hd_z = inst(@hd_n, z)
+hd_z_iff = ax_iff_left((z d ∈), ((z c ∈) (z u ∈) ∧))
+hd_z_fwd = mp(@hd_z, @hd_z_iff)
+z_cu = mp(@hz, @hd_z_fwd)
+zu_ax = ax_and_right((z c ∈), (z u ∈))
+z_u = mp(@z_cu, @zu_ax)
+sub_d_imp = deduct(@z_u, (z d ∈))
+gen_sub_d = generalize_as($SubsetPred_d, z, @sub_d_imp)
+sub_eq = normalize_term_eq((d u $Subset))
+sub_sym_ax = ax_eq_sym((d u $Subset), $Subset_d_nf)
+sub_sym = mp(@sub_eq, @sub_sym_ax)
+sub_d = rewrite(@sub_sym, @gen_sub_d)
+
+# Combine and eliminate the separation witness.
+and_res = ax_and_intro((f d $Sel), (d u $Subset))
+and_res1 = mp(@sel_d, @and_res)
+and_res2 = mp(@sub_d, @and_res1)
+ex_d_res = exists_intro($RestrictP, d, @and_res2)
+branch_d = deduct_hyp(@ex_d_res, @hd)
+res_d = ex_elim_infer(d, ($RestrictP ∃), @sep_n, @branch_d)
+
+# Discharge assumptions and generalize.
+imp_sel_c = deduct(@res_d, (f c $Sel))
+imp_union = deduct(@imp_sel_c, (f u $Union))
+gen_c = generalize(c, @imp_union)
+gen_u = generalize(u, @gen_c)
+selector_restrict_union = generalize(f, @gen_u)
+
+
+# ---------------------------------------------------------------------------
+# The union-restricted selector, first for a given union u and then for the
+# union produced by ax_union.  Note that the raw choice selector may contain
+# extra elements outside the union; the c produced below is always a subset
+# of the union.
+# ---------------------------------------------------------------------------
+term UnionPred_u = λx. ((x u ∈) ((λy. ((y f ∈) (x y ∈) ∧)) ∃) =)
+term Union_nf = ($UnionPred_u ∀)
+term SelSubOf = λu. ((λc. (((f c $Sel) (c u $Subset) ∧)) ∃))
+term SelF_d = λd. ((λa. ((a f ∈) ((λx. (((x a ∈) (x d ∈) ∧) ((λy. (((y a ∈) (y d ∈) ∧) (y x =) →)) ∀) ∧)) ∃) →)) ∀)
+term SubF_d = λd. ((λx. ((x d ∈) (x u ∈) →)) ∀)
+term RestrictPnf = λd. ((d $SelF_d) (d $SubF_d) ∧)
+term Qnf = ($RestrictPnf ∃)
+term ChoiceSelUnion = ($SelSubOf ∃)
+
+# Given a union u: Prem(f) implies Union(f,u) implies an in-union selector.
+gh_prem = assume((f $Prem))
+gh_union = assume((f u $Union))
+gh_cax = ax_choice(f)
+gh_sel_ex = mp(@gh_prem, @gh_cax)
+gh_hc = assume_exists(@gh_sel_ex, c)
+gh_union_step = mp(@gh_union, @imp_union)
+gh_step2 = mp(@gh_hc, @gh_union_step)
+gh_branch_c = deduct_hyp(@gh_step2, @gh_hc)
+gh_sel_in_u = ex_elim_infer(c, ($RestrictP ∃), @gh_sel_ex, @gh_branch_c)
+gh_imp_union = deduct(@gh_sel_in_u, (f u $Union))
+gh_imp_prem = deduct(@gh_imp_union, (f $Prem))
+gh_gen_u = generalize(u, @gh_imp_prem)
+choice_selector_in_given_union = generalize(f, @gh_gen_u)
+# Unconditional union: choose u from ax_union(f), then restrict the selector.
+hprem = assume((f $Prem))
+union_ex_raw = ax_union(f)
+union_ex_n = normalize(@union_ex_raw)
+hu_u = assume_exists(@union_ex_n, u)
+hu_un = normalize(@hu_u)
+hu_eq = normalize_term_eq((f u $Union))
+hu_sym_ax = ax_eq_sym((f u $Union), $Union_nf)
+hu_sym = mp(@hu_eq, @hu_sym_ax)
+hu_folded = rewrite(@hu_sym, @hu_un)
+given_prem = mp(@hprem, @gh_imp_prem)
+sel_subset_u = mp(@hu_folded, @given_prem)
+sel_union_ex = exists_intro($SelSubOf, u, @sel_subset_u)
+branch_u = deduct_hyp(@sel_union_ex, @hu_u)
+sel_union = ex_elim_infer(u, $ChoiceSelUnion, @union_ex_n, @branch_u)
+union_imp = deduct(@sel_union, (f $Prem))
+choice_selector_in_union = generalize(f, @union_imp)
+
+check ((λf. ((f $Prem) ((λu. ((λc. ((f c $Sel) (c u $Subset) ∧)) ∃)) ∃) →)) ∀)
