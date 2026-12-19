@@ -93,11 +93,75 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use crate::error::{Error, ErrorKind};
 use crate::mode::{ModeBudget, ModeChecker};
 use crate::sort::{SortCtx, SortError, Ty};
 use crate::term::{Arena, AtomId, TermId};
+
+/// Per-kernel scratch only. No search result survives a new query.
+#[derive(Default)]
+struct DagSearch {
+    epoch: u32,
+    seen: Vec<u32>,
+    path: Vec<(TermId, usize)>,
+}
+
+impl DagSearch {
+    /// Preorder DFS. A repeated node cannot contain the first match: its
+    /// earlier occurrence was fully searched (arena edges point backwards).
+    fn find(&mut self, arena: &Arena, roots: &[TermId], matches: impl Fn(TermId) -> bool) -> bool {
+        self.epoch = self.epoch.wrapping_add(1);
+        if self.epoch == 0 {
+            self.seen.fill(0);
+            self.epoch = 1;
+        }
+        self.path.clear();
+        for &root in roots {
+            let mut term = root;
+            loop {
+                if term.index() >= self.seen.len() {
+                    self.seen.resize(term.index() + 1, 0);
+                }
+                if self.seen[term.index()] != self.epoch {
+                    self.seen[term.index()] = self.epoch;
+                    if matches(term) {
+                        return true;
+                    }
+                    if let Some((_, args)) = arena.as_app(term) {
+                        self.path.push((term, 0));
+                        term = args[0];
+                        continue;
+                    }
+                }
+                let Some(next) = self.next_sibling(arena) else {
+                    break;
+                };
+                term = next;
+            }
+        }
+        false
+    }
+
+    fn next_sibling(&mut self, arena: &Arena) -> Option<TermId> {
+        while let Some((parent, index)) = self.path.last_mut() {
+            *index += 1;
+            if let Some(&child) = arena.as_app(*parent).unwrap().1.get(*index) {
+                return Some(child);
+            }
+            self.path.pop();
+        }
+        None
+    }
+
+    fn occurs(&mut self, arena: &Arena, roots: &[TermId], atom: AtomId) -> bool {
+        self.find(arena, roots, |t| match arena.as_app(t) {
+            Some((head, _)) => head == atom,
+            None => arena.as_atom(t) == Some(atom),
+        })
+    }
+}
 
 static NEXT_KERNEL_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -291,10 +355,16 @@ pub struct Kernel {
     /// A rollback drops them, because it also undoes the parameter pins they
     /// may have been derived from.
     sort_cache_trail: Vec<TermId>,
+    /// Plain-mode, per-inference memo of ground sorts. A shared subterm can
+    /// otherwise be expanded once per path back to the root. Only ground
+    /// results are memoized: polymorphic returns may contain fresh variables.
+    infer_memo: HashMap<TermId, Ty>,
+    infer_depth: u32,
     /// Interned hypothesis sets; index `0` is the empty set.  Every set is
     /// stored sorted and deduplicated, so set equality is slice equality.
-    hyp_sets: Vec<Box<[TermId]>>,
-    hyp_index: HashMap<Vec<TermId>, HypSetId>,
+    hyp_sets: Vec<Arc<[TermId]>>,
+    hyp_index: HashMap<Arc<[TermId]>, HypSetId>,
+    search: DagSearch,
     /// Opt-in derivation store; `None` means GVN is off.  See [`crate::gvn`].
     gvn: Option<crate::gvn::Gvn>,
     /// GVN counters of frames that already ended.
@@ -417,7 +487,10 @@ impl Kernel {
             param_trail: Vec::new(),
             sort_depth: 0,
             sort_cache_trail: Vec::new(),
-            hyp_sets: vec![Box::new([])],
+            infer_memo: HashMap::new(),
+            infer_depth: 0,
+            hyp_sets: vec![Arc::from([])],
+            search: DagSearch::default(),
             hyp_index: HashMap::new(),
             gvn: None,
             gvn_finished: crate::GvnStats::default(),
@@ -538,11 +611,8 @@ impl Kernel {
 
     /// Turns on global value numbering for derivations.
     ///
-    /// With GVN on, every theorem-producing rule first looks up its value
-    /// `(prop, hyps)` and reuses an already-checked derivation when it finds
-    /// one.  The values are identical either way; the difference is that a
-    /// repeated derivation is not re-checked.  See [`crate::gvn`] for the two
-    /// diagnostics this relaxes.
+    /// Rules may reuse a live ground sort during validation, then look up
+    /// `(prop, hyps)` to reuse an already-checked derivation.
     pub fn enable_gvn(&mut self) {
         self.gvn = Some(crate::gvn::Gvn::default());
     }
@@ -585,13 +655,6 @@ impl Kernel {
             .as_mut()
             .map(|gvn| gvn.gate_passed(prop))
             .unwrap_or(false)
-    }
-
-    /// Records a successful sort-gate verdict (GVN only).
-    fn gvn_mark_gate(&mut self, prop: TermId) {
-        if let Some(gvn) = self.gvn.as_mut() {
-            gvn.mark_gate(prop);
-        }
     }
 
     /// Interns an atom name.
@@ -701,7 +764,7 @@ impl Kernel {
     /// gate can reject the result.
     pub fn term_is_function(&mut self, term: TermId) -> bool {
         self.sort_probe(|kernel| match kernel.infer(term) {
-            Ok(ty) => matches!(kernel.sort.resolve(&ty), Ty::Arrow(..)),
+            Ok(ty) => matches!(kernel.sort.resolve(&ty), Ty::Arrow(_)),
             Err(_) => false,
         })
     }
@@ -736,15 +799,14 @@ impl Kernel {
 
     /// Makes a derivation with an explicit interned hypothesis set.
     ///
-    /// With GVN enabled this is the single point where every rule reports its
-    /// value: a value that was checked earlier in the run is returned as-is,
-    /// which skips both this rule's sort gate and the rule's own work.
+    /// A value hit is not evidence of a sort. Check the gate first, just as
+    /// for explicit domain constraints and mode-gated axioms.
     fn make_with(&mut self, prop: TermId, hyps: HypSetId) -> Result<Thm, Error> {
-        if let Some(thm) = self.gvn_lookup(prop, hyps) {
-            return Ok(thm);
-        }
         if let Err(err) = self.check_sorted_prop(prop) {
             return Err(self.ill_sorted(prop, err));
+        }
+        if let Some(thm) = self.gvn_lookup(prop, hyps) {
+            return Ok(thm);
         }
         let thm = Thm {
             kernel: self.id,
@@ -781,7 +843,6 @@ impl Kernel {
         if let Err(err) = result {
             return Err(self.ill_sorted(prop, err));
         }
-        self.gvn_mark_gate(prop);
         if let Some(thm) = self.gvn_lookup(prop, hyps) {
             return Ok(thm);
         }
@@ -800,18 +861,17 @@ impl Kernel {
     }
 
     /// Interns a hypothesis set in canonical form.
-    fn intern_hyps(&mut self, mut terms: Vec<TermId>) -> HypSetId {
-        terms.sort_unstable();
-        terms.dedup();
+    fn intern_sorted_hyps(&mut self, terms: &[TermId]) -> HypSetId {
+        debug_assert!(terms.windows(2).all(|p| p[0] < p[1]));
         if terms.is_empty() {
             return 0;
         }
-        if let Some(&id) = self.hyp_index.get(terms.as_slice()) {
+        if let Some(&id) = self.hyp_index.get(terms) {
             return id;
         }
         let id = self.hyp_sets.len() as HypSetId;
-        let boxed: Box<[TermId]> = terms.clone().into_boxed_slice();
-        self.hyp_sets.push(boxed);
+        let terms: Arc<[TermId]> = Arc::from(terms);
+        self.hyp_sets.push(Arc::clone(&terms));
         self.hyp_index.insert(terms, id);
         id
     }
@@ -858,7 +918,7 @@ impl Kernel {
                 (None, None) => break,
             }
         }
-        self.intern_hyps(merged)
+        self.intern_sorted_hyps(&merged)
     }
 
     /// Returns the undischarged hypotheses of a derivation.
@@ -871,8 +931,9 @@ impl Kernel {
     }
 
     /// Whether `param` occurs in any hypothesis of `hyps`.
-    fn occurs_in_hyps(&self, hyps: HypSetId, atom: AtomId) -> bool {
-        self.hyps(hyps).iter().any(|hyp| self.occurs_in(*hyp, atom))
+    fn occurs_in_hyps(&mut self, hyps: HypSetId, atom: AtomId) -> bool {
+        self.search
+            .occurs(&self.arena, &self.hyp_sets[hyps as usize], atom)
     }
 
     fn ill_sorted(&self, term: TermId, err: SortError) -> Error {
@@ -1370,9 +1431,8 @@ impl Kernel {
             }
             budget.spend_node()?;
             if let Some((head, args)) = self.arena.as_app(term) {
-                let args = args.to_vec();
+                stack.extend_from_slice(args);
                 self.check_mode_atom(head, &mut seen_atoms, &mut set_atoms)?;
-                stack.extend(args);
             } else if let Some(atom) = self.arena.as_atom(term) {
                 self.check_mode_atom(atom, &mut seen_atoms, &mut set_atoms)?;
             } else {
@@ -1407,7 +1467,7 @@ impl Kernel {
                 format!(
                     "free parameter `{}` in a separation/replacement predicate must resolve to sort Set, found {}",
                     self.arena.atom_name(atom),
-                    resolved
+                    self.sort.diagnostic(&resolved, &mut Vec::new())
                 ),
             ));
         }
@@ -1432,7 +1492,6 @@ impl Kernel {
             }
         });
         result?;
-        self.gvn_mark_gate(prop);
         if let Some(thm) = self.gvn_lookup(prop, 0) {
             return Ok(thm);
         }
@@ -1494,8 +1553,8 @@ impl Kernel {
     /// to fall through into the parameter branch.
     fn atom_type(&mut self, atom: AtomId) -> Result<Ty, SortError> {
         if !self.is_builtin(atom) {
-            if let Some(stored) = self.param_sorts.get(&atom).cloned() {
-                return Ok(self.sort.resolve(&stored));
+            if let Some(stored) = self.param_sorts.get(&atom) {
+                return Ok(self.sort.resolve(stored));
             }
             let var = self.sort.fresh();
             self.param_sorts.insert(atom, var.clone());
@@ -1604,23 +1663,43 @@ impl Kernel {
 
     /// Infers the sort of a term.
     fn infer(&mut self, term: TermId) -> Result<Ty, SortError> {
+        if self.infer_depth == 0 {
+            self.infer_memo.clear();
+        }
+        self.infer_depth += 1;
+        let result = self.infer_inner(term);
+        self.infer_depth -= 1;
+        result
+    }
+
+    fn infer_inner(&mut self, term: TermId) -> Result<Ty, SortError> {
         if let Some(ty) = self.gvn_cached_sort(term) {
             return Ok(ty);
+        }
+        if self.gvn.is_none() {
+            if let Some(ty) = self.infer_memo.get(&term) {
+                return Ok(ty.clone());
+            }
         }
         let ty = self.infer_uncached(term)?;
         // Only ground sorts are values: a sort that still mentions a
         // unification variable can change when that variable is bound later.
         if self.sort_has_no_var(&ty) {
-            self.gvn_cache_sort(term, &ty);
+            if self.gvn.is_some() {
+                self.gvn_cache_sort(term, &self.sort.resolve(&ty));
+            } else {
+                let resolved = self.sort.resolve(&ty);
+                self.infer_memo.insert(term, resolved);
+            }
         }
         Ok(ty)
     }
 
     /// Whether `ty` mentions no unification variable.
     fn sort_has_no_var(&self, ty: &Ty) -> bool {
-        match self.sort.resolve(ty) {
+        match self.sort.resolve_ref(ty) {
             Ty::Var(_) => false,
-            Ty::Arrow(from, to) => self.sort_has_no_var(&from) && self.sort_has_no_var(&to),
+            Ty::Arrow(pair) => self.sort_has_no_var(&pair.0) && self.sort_has_no_var(&pair.1),
             Ty::Nat | Ty::Set | Ty::Prop => true,
         }
     }
@@ -1634,29 +1713,33 @@ impl Kernel {
     fn gvn_cache_sort(&mut self, term: TermId, ty: &Ty) {
         if let Some(gvn) = self.gvn.as_mut() {
             gvn.cache_sort(term, ty);
+            self.sort_cache_trail.push(term);
         }
-        self.sort_cache_trail.push(term);
     }
 
     fn infer_uncached(&mut self, term: TermId) -> Result<Ty, SortError> {
-        let parts = self
-            .arena
-            .as_app(term)
-            .map(|(head, args)| (head, args.to_vec()));
-
-        let Some((head, args)) = parts else {
+        let Some((head, args)) = self.arena.as_app(term) else {
             let atom = self.arena.as_atom(term).ok_or_else(|| SortError {
                 message: "internal error: term is neither atom nor application".to_owned(),
             })?;
             return self.atom_type(atom);
         };
 
+        let arity = args.len();
         let mut ty = self.atom_type(head)?;
-        for arg in args {
+        for i in 0..arity {
+            let arg = self.arena.as_app(term).unwrap().1[i];
             let arg_ty = self.infer(arg)?;
-            let rest = self.sort.fresh();
-            self.sort.unify(&ty, &Ty::arrow(arg_ty, rest.clone()))?;
-            ty = rest;
+            // Unifying (A -> B) with (arg -> fresh) needs only A = arg:
+            // the fresh result occurs nowhere else and can be replaced by B.
+            ty = if let Ty::Arrow(pair) = &ty {
+                self.sort.unify(&pair.0, &arg_ty)?;
+                pair.1.clone()
+            } else {
+                let rest = self.sort.fresh();
+                self.sort.unify(&ty, &Ty::arrow(arg_ty, rest.clone()))?;
+                rest
+            };
         }
         Ok(ty)
     }
@@ -1665,11 +1748,7 @@ impl Kernel {
         if self.gvn_gate_passed(prop) {
             return Ok(());
         }
-        let result = self.check_sorted_prop_uncached(prop);
-        if result.is_ok() {
-            self.gvn_mark_gate(prop);
-        }
-        result
+        self.check_sorted_prop_uncached(prop)
     }
 
     fn check_sorted_prop_uncached(&mut self, prop: TermId) -> Result<(), SortError> {
@@ -1787,11 +1866,8 @@ impl Kernel {
     }
 
     /// Returns whether `atom` occurs anywhere in `term`.
-    fn occurs_in(&self, term: TermId, atom: AtomId) -> bool {
-        match self.arena.as_app(term) {
-            None => self.arena.as_atom(term) == Some(atom),
-            Some((head, args)) => head == atom || args.iter().any(|arg| self.occurs_in(*arg, atom)),
-        }
+    fn occurs_in(&mut self, term: TermId, atom: AtomId) -> bool {
+        self.search.occurs(&self.arena, &[term], atom)
     }
 
     /// The shared eigenparameter condition of the quantifier rules.
@@ -1801,7 +1877,7 @@ impl Kernel {
     /// this helper (and [`Kernel::ensure_absent_from_hyps`]), so the rules
     /// cannot drift apart.
     fn ensure_absent_from_term(
-        &self,
+        &mut self,
         rule: &str,
         atom: AtomId,
         term: TermId,
@@ -1822,7 +1898,7 @@ impl Kernel {
 
     /// The open-derivation half of the eigenparameter condition.
     fn ensure_absent_from_hyps(
-        &self,
+        &mut self,
         rule: &str,
         atom: AtomId,
         hyps: HypSetId,
@@ -1854,12 +1930,7 @@ impl Kernel {
         self.check(antecedent)?;
         self.check(implication)?;
 
-        let parts = self
-            .arena
-            .as_app(implication.prop)
-            .map(|(head, args)| (head, args.to_vec()));
-
-        let Some((head, args)) = parts else {
+        let Some((head, args)) = self.arena.as_app(implication.prop) else {
             return Err(Error::new(
                 ErrorKind::NotImplication,
                 format!(
@@ -1890,8 +1961,9 @@ impl Kernel {
             ));
         }
 
+        let consequent = args[1];
         let hyps = self.union_hyps(antecedent.hyps, implication.hyps);
-        self.make_with(args[1], hyps)
+        self.make_with(consequent, hyps)
     }
 
     /// Congruence: from `⊢ a = b`, conclude `⊢ a x = b x`.
@@ -2127,20 +2199,8 @@ impl Kernel {
     /// cannot be used as a closed theorem until [`Kernel::deduct`] discharges
     /// it and [`Kernel::close`] confirms that no hypotheses remain.
     pub fn assume(&mut self, prop: TermId) -> Result<Thm, Error> {
-        let hyps = self.intern_hyps(vec![prop]);
-        if let Some(thm) = self.gvn_lookup(prop, hyps) {
-            return Ok(thm);
-        }
-        if let Err(err) = self.check_sorted_prop(prop) {
-            return Err(self.ill_sorted(prop, err));
-        }
-        let thm = Thm {
-            kernel: self.id,
-            prop,
-            hyps,
-        };
-        self.gvn_insert(prop, hyps, thm);
-        Ok(thm)
+        let hyps = self.intern_sorted_hyps(&[prop]);
+        self.make_with(prop, hyps)
     }
 
     /// Discharges one hypothesis: from `Γ ∪ {H} ⊢ P`, conclude
@@ -2153,7 +2213,7 @@ impl Kernel {
         self.check(thm)?;
 
         let hypotheses = self.hyps(thm.hyps);
-        if !hypotheses.contains(&hypothesis) {
+        let Ok(index) = hypotheses.binary_search(&hypothesis) else {
             let rendered = hypotheses
                 .iter()
                 .map(|hyp| self.arena.rpn(*hyp))
@@ -2166,14 +2226,12 @@ impl Kernel {
                     rendered.join(", ")
                 ),
             ));
-        }
+        };
 
-        let remaining = hypotheses
-            .iter()
-            .copied()
-            .filter(|hyp| *hyp != hypothesis)
-            .collect::<Vec<_>>();
-        let hyps = self.intern_hyps(remaining);
+        let mut remaining = Vec::with_capacity(hypotheses.len() - 1);
+        remaining.extend_from_slice(&hypotheses[..index]);
+        remaining.extend_from_slice(&hypotheses[index + 1..]);
+        let hyps = self.intern_sorted_hyps(&remaining);
         let prop = self.imp(hypothesis, thm.prop);
         self.make_with(prop, hyps)
     }
@@ -2199,25 +2257,14 @@ impl Kernel {
     }
 
     fn replace_first(&mut self, term: TermId, lhs: TermId, rhs: TermId) -> Option<TermId> {
-        if term == lhs {
-            return Some(rhs);
+        if !self.search.find(&self.arena, &[term], |t| t == lhs) {
+            return None;
         }
-
-        let parts = self
-            .arena
-            .as_app(term)
-            .map(|(head, args)| (head, args.to_vec()));
-        let (head, args) = parts?;
-
-        for (index, arg) in args.iter().enumerate() {
-            if let Some(replacement) = self.replace_first(*arg, lhs, rhs) {
-                let mut new_args = args;
-                new_args[index] = replacement;
-                return Some(self.arena.app_atom(head, &new_args));
-            }
+        let mut result = rhs;
+        for &(parent, index) in self.search.path.iter().rev() {
+            result = self.arena.replace_arg(parent, index, result);
         }
-
-        None
+        Some(result)
     }
 
     fn replace_at(
@@ -2242,11 +2289,7 @@ impl Kernel {
             ));
         };
 
-        let parts = self
-            .arena
-            .as_app(term)
-            .map(|(head, args)| (head, args.to_vec()));
-        let Some((head, mut args)) = parts else {
+        let Some((_, args)) = self.arena.as_app(term) else {
             return Err(Error::new(
                 ErrorKind::PathOutOfRange,
                 format!(
@@ -2271,8 +2314,7 @@ impl Kernel {
         }
 
         let replacement = self.replace_at(args[index], rest, lhs, rhs)?;
-        args[index] = replacement;
-        Ok(self.arena.app_atom(head, &args))
+        Ok(self.arena.replace_arg(term, index, replacement))
     }
 
     // ------------------------------------------------------------------
@@ -3127,6 +3169,42 @@ impl Kernel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_dag_search_is_linear_and_rewrites_only_the_first_occurrence() {
+        let mut k = Kernel::new();
+        let a = k.atom("a");
+        let b = k.atom("b");
+        let atom = k.arena.as_atom(b).unwrap();
+        let and = k.consts.and;
+        let mut tree = a;
+        for _ in 0..22 {
+            tree = k.app(and, &[tree, tree]);
+        }
+        assert!(!k.occurs_in(tree, atom));
+        assert_eq!(k.replace_first(tree, b, a), None);
+        let pair = k.app(and, &[b, b]);
+        let root = k.app(and, &[tree, pair]);
+        let expected_pair = k.app(and, &[a, b]);
+        let expected = k.app(and, &[tree, expected_pair]);
+        assert!(k.occurs_in(root, atom));
+        k.search.epoch = u32::MAX;
+        assert!(k.occurs_in(root, atom));
+        assert_eq!(k.replace_first(root, b, a), Some(expected));
+    }
+
+    #[test]
+    fn plain_inference_reuses_ground_sorts_within_one_check() {
+        let mut k = Kernel::new();
+        let mut p = k.atom("P");
+        for _ in 0..20 {
+            p = k.app(k.consts.and, &[p, p]);
+        }
+        let theorem = k.assume(p).expect("shared proposition is well-sorted");
+        assert_eq!(k.hypotheses(&theorem).expect("hypotheses"), &[p]);
+        k.assume(p)
+            .expect("repeated check with a pinned parameter sort");
+    }
 
     fn zero(k: &mut Kernel) -> TermId {
         k.consts().zero

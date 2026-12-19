@@ -5,9 +5,8 @@
 //! therefore a *value number*: two steps that produce the same pair produce the
 //! same theorem, so the proof DAG is value-numbered for free.
 //!
-//! [`Gvn`] stores `value -> Thm`.  On a hit the kernel returns the stored
-//! derivation instead of re-running the rule's sort gate, so a value that has
-//! already been checked is never checked twice.
+//! [`Gvn`] stores `value -> Thm`. Rules validate their constraints and the
+//! proposition's sort before consulting the derivation table.
 //!
 //! This is a cache, not a new rule, and it cannot enlarge the trusted core: the
 //! value it returns was produced by a kernel rule earlier in the same run.  It
@@ -22,16 +21,8 @@
 //! need their hypothesis set and go to a small hash map keyed by the packed
 //! `(prop, hyps)` pair.
 //!
-//! # Two behaviours that change
-//!
-//! Both are diagnostics, not soundness conditions:
-//!
-//! * A step that would be *rejected* only because an earlier, unrelated step
-//!   pinned a parameter to a conflicting sort is accepted, because the cached
-//!   value was checked before that pinning.  The derivation itself stays valid;
-//!   only the "one sort per parameter" diagnostic is weakened.
-//! * The sort gate is not re-run on a hit, so a parameter's sort is not pinned a
-//!   second time.
+//! The only fast path through the proposition gate is a live ground `Prop`
+//! entry. Its lifetime is tied to the parameter bindings that justified it.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -45,7 +36,7 @@ use crate::term::TermId;
 pub struct GvnStats {
     /// Theorem-producing rule calls that consulted the table.
     pub lookups: u64,
-    /// Calls answered from the table without re-checking.
+    /// Calls answered from the table after validation.
     pub hits: u64,
     /// Values inserted into the table.
     pub inserted: u64,
@@ -140,14 +131,6 @@ pub(crate) struct Gvn {
     /// pins the entry may have been derived from.
     sorts: Vec<Option<Ty>>,
 
-    /// Propositions that have already passed the sort gate.
-    ///
-    /// The gate's verdict is a function of the proposition (plus the current
-    /// parameter pins, which can only ever make it *stricter*), so only
-    /// successes are recorded.  A hit therefore never accepts something the
-    /// gate would reject on the proposition's own merits; it only skips
-    /// re-deriving a verdict that is already known.
-    gate_ok: Vec<bool>,
     stats: GvnStats,
 }
 
@@ -195,7 +178,6 @@ impl Gvn {
         self.closed_count = 0;
         self.open.clear();
         self.sorts.clear();
-        self.gate_ok.clear();
         self.stats = GvnStats {
             lookups: 0,
             hits: 0,
@@ -238,23 +220,14 @@ impl Gvn {
         }
     }
 
-    /// Whether `prop` already passed the sort gate.
+    /// Use the journaled sort itself, never a separate success bit.
     pub(crate) fn gate_passed(&mut self, prop: TermId) -> bool {
         self.stats.gate_lookups += 1;
-        let passed = self.gate_ok.get(prop.index()).copied().unwrap_or(false);
+        let passed = matches!(self.sorts.get(prop.index()), Some(Some(Ty::Prop)));
         if passed {
             self.stats.gate_hits += 1;
         }
         passed
-    }
-
-    /// Records that `prop` passed the sort gate.
-    pub(crate) fn mark_gate(&mut self, prop: TermId) {
-        let index = prop.index();
-        if self.gate_ok.len() <= index {
-            self.gate_ok.resize(index + 1, false);
-        }
-        self.gate_ok[index] = true;
     }
 
     /// Current counters.

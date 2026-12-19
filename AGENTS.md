@@ -17,6 +17,7 @@ Lean / Gentzen 风格：
 - 当前版本见 `Cargo.toml` 的 workspace.package.version。数学库 M2 起独立放入 `library/math/<scope>`，对应同路径 `examples/math/<scope>` 客户端。增改时先读 `docs/math.md`，用 `python3 tools/build_math_catalog.py <scope>` 单模式验收并生成索引；版本和各阶段结果见 `GOAL.md`。日常只运行 `python3 tools/replay_all.py <路径>`，仅会话回归时显式 `--all-modes`。
 - 数学库 M0：跨模块定义见 `docs/m0-definitions.md`，`specialize` 和局部见证见 `docs/m0-macros.md`。按 RPN 检索用 `python3 tools/search_library.py --help`。版本或前端变化后重建各独立 catalog 的 toolchain 指纹。
 - 数学库 M1：`library/foundation/` 是独立的 ZF 逻辑库，37 模块、127 个闭导出。增改时同步 `examples/foundation/` 同名客户端，运行 `python3 tools/build_foundation_catalog.py` 后加 `--verify` 校验；不要手改生成的索引 `docs/foundation-library.md`。
+- 数学库 M4：`library/math/order/` 是独立的 ZF 序与商库，20 模块、222 个闭导出（poset 8 模块 139 导出，quotient 12 模块 83 导出），客户端在 `examples/math/order/`。重新生成依次运行 `python3 tools/math_order.py`、`python3 tools/math_quotient.py`、`python3 tools/math_lift_graph.py`，再用 `python3 tools/build_math_catalog.py order` 发布；`docs/math-order.md` 是生成索引，勿手改。`examples/math/quotient_member.zp` 是额外的组合客户端。
 - 当前分支以 `git branch --show-current` 为准。保留 `zetaprover inline <FILE> [-o <OUTFILE>]` 导出无 import 脚本。
 - ZFC Z0 已实现：`Theory::{Pa,Zf,Zfc}`、`Kernel::with_theory`/`Kernel::theory`、`Session::with_theory`、`Ty::Set`、`∈ : Set → Set → Prop`、脚本头 `theory pa|zf|zfc`（缺省 PA）、量词域随理论切换（PA=Nat，ZF/ZFC=Set）、集合模式禁用算术/`Φ` 并在内核显式约束量词参数/见证的域、导入理论权限表与缓存键、集合脚本 JSON 的 `theory`/`used_axioms`。
 - ZFC Z1 已实现：固定组合子模板的 `ax_ext(a,b)`、`ax_empty()`、`ax_pair(a,b)`（仅 ZF/ZFC；PA 直接调用被内核拒绝），以及 `library/set/` 下的外延/空集/配对/单集/子集定理与 `examples/set/` 独立客户端。
@@ -36,10 +37,10 @@ Lean / Gentzen 风格：
   | 宏 | `nat_ind`、`inst`、`generalize` / `generalize_as`、`normalize`、`unfold_pred` / `fold_pred`、`exists_intro` / `assume_exists` / `unfold_exists` / `deduct_hyp` / `ex_elim_infer`、`exfalso`、`weaken` 等，全部展开为 primitive step |
   | 库 | import 多定理导出、私有参数、导入时替换、单次运行缓存 |
   | 复用 | opt-in GVN（`--gvn`，值 = `(prop, hyps)`，按脚本隔离）；`zetaprover batch` 跨脚本复用 kernel 和解析后的源码，检查结果仅在根脚本内复用；replay world 让导入重放逐 term 确定 |
-  | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py`、`tools/verify_session.py` |
+  | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py`、`tools/verify_session.py`；math scope 用 `tools/build_math_catalog.py <scope> --verify` |
 
-- v0.25.0 验证：420 项 Rust 测试、10 项 Python 测试与 clippy 通过，四个 catalog（145/31/39/127）通过，全库 466 脚本重放通过，四模式无差异。
-- `v0.17.0` 性能基线仍为 289 个原版脚本；新脚本与 Z0–Z5 工作树未重新测性能，不把该基线当作当前 389 脚本的数据。
+- v0.28.0 验证：420 项 Rust 测试、15 项 Python 测试与 clippy 通过，七个 catalog（145/31/39/127/256/283/222）通过，全库 661 脚本单批重放通过。
+- `v0.17.0` 性能基线仍为 289 个原版脚本；新脚本与 Z0–Z5、M0–M4 工作树未重新测性能，不把该基线当作当前 661 脚本的数据。
 
 ## 架构
 
@@ -54,6 +55,8 @@ library/nat/number_theory/  PA-NumberTheory B0-B5 modules 与 scoped catalog
 library/set/          ZFC Z1–Z4 集合论库（logic/or_idem、empty、pair、singleton、subset、separation/replacement、union/power/infinity/omega/foundation、ordered_pair/cartesian/relation/cantor/choice）+ catalog.json
 examples/             已检查的 .zp 证明脚本与库客户端（examples/library/）
 examples/set/          ZFC Z0–Z4 独立客户端（含通过 import 使用 library/set 定理的客户端）
+library/math/{set,function,order}/  独立 ZF 数学 scope（M2–M4），各自 catalog.json 与 docs/math-<scope>.md
+examples/math/{set,function,order}/ 同路径独立客户端
 docs/set-library.md    由 catalog 生成的 ZFC 集合库定理索引（勿手改）
 tools/                catalog 生成/校验、全量重放
 docs/                 trust / design 文档与 PA 库文档（PA-Core 和 PA-NumberTheory 分开生成）

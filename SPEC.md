@@ -843,7 +843,7 @@ Non-goals for this phase:
 - number theory and higher-order logic;
 - Lean/Metamath import/export;
 - RL training, beam search or model serving;
-- parallel checking;
+- parallel checking within a proof (independent root batches can run concurrently);
 - combinators beyond `I/K/B/C/S/Φ`;
 - aggressive proof compression;
 - classical reasoning outside the explicit `classical` opt-in.

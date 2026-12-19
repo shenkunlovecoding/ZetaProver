@@ -54,6 +54,7 @@
 //! schemas.
 
 use std::fmt;
+use std::sync::Arc;
 
 /// A simple type: base sorts (`Nat`, `Set`, `Prop`), arrows, and unification
 /// variables.
@@ -67,13 +68,14 @@ pub(crate) enum Ty {
     Prop,
     /// A unification variable.
     Var(u32),
-    /// A function type.
-    Arrow(Box<Ty>, Box<Ty>),
+    /// A function type. Shared so cloning a resolved sort does not rebuild a
+    /// type tree (a frequent operation for ground-sort cache hits).
+    Arrow(Arc<(Ty, Ty)>),
 }
 
 impl Ty {
     pub(crate) fn arrow(from: Ty, to: Ty) -> Self {
-        Ty::Arrow(Box::new(from), Box::new(to))
+        Ty::Arrow(Arc::new((from, to)))
     }
 }
 
@@ -84,7 +86,7 @@ impl fmt::Display for Ty {
             Ty::Set => f.write_str("Set"),
             Ty::Prop => f.write_str("Prop"),
             Ty::Var(v) => write!(f, "?{v}"),
-            Ty::Arrow(from, to) => write!(f, "({from} -> {to})"),
+            Ty::Arrow(pair) => write!(f, "({} -> {})", pair.0, pair.1),
         }
     }
 }
@@ -127,13 +129,12 @@ pub(crate) struct SortMark {
 /// Rollback is journaled rather than snapshot-by-copy.  Every binding written
 /// by [`SortCtx::unify`] pushes its previous value onto `trail`, so undoing a
 /// transaction costs *only the writes it made*, not a copy of the whole
-/// substitution.  This matters because the substitution grows by roughly one
-/// variable per application node in every checked proposition: cloning it on
-/// each rule application is quadratic in the size of the proof so far.
+/// substitution. Cloning it on each rule application would be quadratic in
+/// the number of variables allocated during the proof.
 #[derive(Debug, Default)]
 pub(crate) struct SortCtx {
     subst: Vec<Option<Ty>>,
-    trail: Vec<(u32, Option<Ty>)>,
+    trail: Vec<u32>,
 }
 
 impl SortCtx {
@@ -154,22 +155,51 @@ impl SortCtx {
     /// Follows the substitution until reaching a non-variable or an unbound
     /// variable.
     pub(crate) fn resolve(&self, ty: &Ty) -> Ty {
-        let mut current = ty.clone();
-        loop {
-            match current {
-                Ty::Var(var) => match self.subst[var as usize].clone() {
-                    Some(next) => current = next,
-                    None => return Ty::Var(var),
-                },
-                other => return other,
+        self.resolve_ref(ty).clone()
+    }
+
+    pub(crate) fn resolve_ref<'a>(&'a self, mut ty: &'a Ty) -> &'a Ty {
+        while let Ty::Var(var) = ty {
+            let Some(next) = self.subst[*var as usize].as_ref() else {
+                break;
+            };
+            ty = next;
+        }
+        ty
+    }
+
+    /// Allocation indices depend on cache hits. Resolve nested bindings and
+    /// number free variables by first occurrence within this diagnostic only.
+    pub(crate) fn diagnostic(&self, ty: &Ty, names: &mut Vec<u32>) -> String {
+        fn render(ctx: &SortCtx, ty: &Ty, names: &mut Vec<u32>, budget: &mut usize) -> String {
+            // A shared substitution DAG can unfold into an exponential tree.
+            if *budget == 0 {
+                return "…".to_owned();
+            }
+            *budget -= 1;
+            match ctx.resolve(ty) {
+                Ty::Var(v) => {
+                    let index = names.iter().position(|&x| x == v).unwrap_or_else(|| {
+                        names.push(v);
+                        names.len() - 1
+                    });
+                    format!("?{index}")
+                }
+                Ty::Arrow(pair) => format!(
+                    "({} -> {})",
+                    render(ctx, &pair.0, names, budget),
+                    render(ctx, &pair.1, names, budget)
+                ),
+                base => base.to_string(),
             }
         }
+        render(self, ty, names, &mut 128)
     }
 
     fn occurs(&self, var: u32, ty: &Ty) -> bool {
-        match self.resolve(ty) {
-            Ty::Var(other) => other == var,
-            Ty::Arrow(from, to) => self.occurs(var, &from) || self.occurs(var, &to),
+        match self.resolve_ref(ty) {
+            Ty::Var(other) => *other == var,
+            Ty::Arrow(pair) => self.occurs(var, &pair.0) || self.occurs(var, &pair.1),
             Ty::Nat | Ty::Set | Ty::Prop => false,
         }
     }
@@ -189,8 +219,8 @@ impl SortCtx {
     /// type can refer to a popped index.
     pub(crate) fn rollback(&mut self, mark: SortMark) {
         while self.trail.len() > mark.trail {
-            let (var, previous) = self.trail.pop().expect("trail length checked");
-            self.subst[var as usize] = previous;
+            let var = self.trail.pop().expect("trail length checked");
+            self.subst[var as usize] = None;
         }
         self.subst.truncate(mark.vars);
     }
@@ -203,41 +233,44 @@ impl SortCtx {
         self.trail.truncate(mark.trail);
     }
 
-    /// Binds a resolved, unbound variable, journaling the previous value.
+    /// Only unbound representatives can be written, so the undo value is None.
     fn bind(&mut self, var: u32, ty: Ty) {
-        let previous = self.subst[var as usize].take();
-        self.trail.push((var, previous));
+        assert!(self.subst[var as usize].is_none());
+        self.trail.push(var);
         self.subst[var as usize] = Some(ty);
     }
 
     /// Unifies two types, recording bindings.
     pub(crate) fn unify(&mut self, left: &Ty, right: &Ty) -> Result<(), SortError> {
+        if let (Ty::Arrow(a), Ty::Arrow(b)) = (left, right) {
+            self.unify(&a.0, &b.0)?;
+            return self.unify(&a.1, &b.1);
+        }
         let left = self.resolve(left);
         let right = self.resolve(right);
         match (&left, &right) {
             (Ty::Nat, Ty::Nat) | (Ty::Set, Ty::Set) | (Ty::Prop, Ty::Prop) => Ok(()),
             (Ty::Var(a), Ty::Var(b)) if a == b => Ok(()),
-            (Ty::Var(var), other) => {
+            (Ty::Var(var), other) | (other, Ty::Var(var)) => {
                 if self.occurs(*var, other) {
-                    return Err(SortError::new(format!("infinite sort: ?{var} = {other}")));
+                    let rhs = self.diagnostic(other, &mut vec![*var]);
+                    return Err(SortError::new(format!("infinite sort: ?0 = {rhs}")));
                 }
                 self.bind(*var, other.clone());
                 Ok(())
             }
-            (other, Ty::Var(var)) => {
-                if self.occurs(*var, other) {
-                    return Err(SortError::new(format!("infinite sort: ?{var} = {other}")));
-                }
-                self.bind(*var, other.clone());
-                Ok(())
+            (Ty::Arrow(a), Ty::Arrow(b)) => {
+                self.unify(&a.0, &b.0)?;
+                self.unify(&a.1, &b.1)
             }
-            (Ty::Arrow(a1, b1), Ty::Arrow(a2, b2)) => {
-                self.unify(a1, a2)?;
-                self.unify(b1, b2)
+            _ => {
+                let mut names = Vec::new();
+                let left = self.diagnostic(&left, &mut names);
+                let right = self.diagnostic(&right, &mut names);
+                Err(SortError::new(format!(
+                    "sort mismatch: {left} is not {right}"
+                )))
             }
-            _ => Err(SortError::new(format!(
-                "sort mismatch: {left} is not {right}"
-            ))),
         }
     }
 }

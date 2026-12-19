@@ -395,10 +395,10 @@ the kernel still has exactly one constructor (rule application).  Only
 successful gate verdicts and *ground* sorts are memoized, and a rolled-back sort
 transaction also drops the sorts it memoized.
 
-Two diagnostics weaken, both only about rejection and both documented in
-`docs/gvn.md`: a conflict with an earlier parameter pin is not re-reported, and
-a hit does not pin a parameter's sort a second time.  Neither can make an
-unchecked theorem appear.
+Derivation lookup follows validation. The gate may reuse a live ground `Prop`
+sort, never an independent verdict or the existence of a theorem. Explicit
+domain and mode checks still run. Free sort variables in errors are numbered
+locally so cache-dependent allocation counts do not affect diagnostics.
 
 A **session** (`zeta_syntax::Session`, `zetaprover batch`) shares a kernel and
 parsed imports keyed by exact source text. A cached theorem alone cannot

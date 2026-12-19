@@ -41,6 +41,7 @@ Status (later milestones marked in the table):
 | sort gate (`Signature validation`) | implemented, with rollback on failure | `crates/zeta-core/src/sort.rs` |
 | value numbering (GVN) + replay worlds | implemented, opt-in | `crates/zeta-core/src/gvn.rs`, `docs/gvn.md` |
 | long-lived session (one kernel, imports amortized) | implemented | `zeta_syntax::Session`, `zetaprover batch` |
+| independent root batches (separate processes, sequential steps) | implemented, opt-in | `tools/replay_all.py -j N` |
 | universal generalization | implemented | `Kernel::forall_intro` |
 | existential introduction / elimination | implemented | `Kernel::ax_ex_intro`, `Kernel::ex_elim` |
 | assumptions / deduction | implemented with interned hypothesis sets | `Kernel::assume`, `Kernel::deduct`, `Kernel::close` |
@@ -264,8 +265,9 @@ pub struct Thm {
 }
 ```
 
-The kernel owns a table `hyp_sets: Vec<Box<[TermId]>>` and a hash index from
-canonical set to id.  Index `0` is the empty set.  `Thm` stays `Copy`, and the
+The kernel owns a table `hyp_sets: Vec<Arc<[TermId]>>` and a hash index from
+canonical set to id.  The table and index share the same allocation.  Index
+`0` is the empty set.  `Thm` stays `Copy`, and the
 hypothesis set cannot be detached from the conclusion.  `Thm::is_closed()`
 reports `hyps == 0`.
 

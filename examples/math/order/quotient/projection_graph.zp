@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/order/quotient/projection_graph.zp" (a := a, q := q, r := r)
+term Goal0 = ((λt. (((λrp. ((rp t ∈) ((λrx. ((rx a ∈) ((λry. ((ry q ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λx. ((λy. (((λbp. ((bp t ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) (((x a ∈) (y q ∈) ∧) ((x a ∈) ((λj0. ((j0 y ∈) ((j0 a ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz j0 =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) =)) ∀) ∧) ∧) =)) ∀)) ∀) ∧)) ∃)
+h0 = assume($Goal0)
+id0 = deduct_hyp(@h0, @h0)
+use0 = mp(@lib::quot_projection_graph_exists, @id0)
+check $Goal0

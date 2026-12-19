@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/order/quotient/unary_graph.zp" (a := a, q := q, r := r, g := g)
+term Goal0 = ((λt. (((λrp. ((rp t ∈) ((λrx. ((rx q ∈) ((λry. ((ry q ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λx. ((λy. (((λbp. ((bp t ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) (((x q ∈) (y q ∈) ∧) ((λi. (((i a ∈) ((λj0. ((j0 x ∈) ((j0 a ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz i =) =)) ∀) ((λbz. ((bz bw ∈) ((bz i =) (bz j0 =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) =)) ∀) ∧) ((λj. (((λbp. ((bp g ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz i =) =)) ∀) ((λbz. ((bz bw ∈) ((bz i =) (bz j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ((j a ∈) ((λj0. ((j0 y ∈) ((j0 a ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz j =) =)) ∀) ((λbz. ((bz bw ∈) ((bz j =) (bz j0 =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) =)) ∀) ∧) ∧)) ∃) ∧)) ∃) ∧) =)) ∀)) ∀) ∧)) ∃)
+h0 = assume($Goal0)
+id0 = deduct_hyp(@h0, @h0)
+use0 = mp(@lib::quot_unary_graph_exists, @id0)
+check $Goal0

@@ -216,6 +216,16 @@ impl Arena {
         self.intern_app(head, args.to_vec())
     }
 
+    pub(crate) fn replace_arg(&mut self, parent: TermId, index: usize, child: TermId) -> TermId {
+        self.assert_term(child);
+        let (head, args) = self
+            .as_app(parent)
+            .expect("rewrite path through application");
+        let mut args = args.to_vec();
+        args[index] = child;
+        self.intern_app(head, args)
+    }
+
     fn intern_app(&mut self, head: AtomId, args: Vec<TermId>) -> TermId {
         self.intern(Node::App(head, args))
     }

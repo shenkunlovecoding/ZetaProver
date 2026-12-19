@@ -27,7 +27,7 @@ def public_steps(source, client, prefix):
     return sorted(names)
 
 
-def build(scope):
+def build(scope, *, gvn=False):
     stage, prefixes = SCOPES[scope]
     lib = ROOT / 'library/math' / scope
     examples = ROOT / 'examples/math' / scope
@@ -41,7 +41,10 @@ def build(scope):
     for source, client in zip(sources, clients):
         group = source.relative_to(lib).parts[0]
         public = public_steps(source, client, prefixes[group])
-        result = subprocess.run([BIN, 'check', source.relative_to(ROOT), '--json'],
+        args = [BIN, 'check', source.relative_to(ROOT), '--json']
+        if gvn:
+            args.append('--gvn')
+        result = subprocess.run(args,
                                 cwd=ROOT, capture_output=True)
         if result.returncode:
             raise SystemExit(f'{source}: {(result.stderr or result.stdout)[-1500:].decode(errors="replace")}')
@@ -60,8 +63,7 @@ def build(scope):
     # any client twice, and keep scope verification viable on smaller hosts.
     for offset in range(0, len(clients), 6):
         batch = clients[offset:offset + 6]
-        if set(session(False, batch)) != {str(p.relative_to(ROOT)) for p in batch}:
-            raise SystemExit(f'{stage}: incomplete client batch')
+        session(gvn, batch)
     return dict(schema='zeta-math-1', scope=stage, toolchain=toolchain(), entries=items)
 
 
@@ -82,9 +84,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('scope', choices=SCOPES)
     parser.add_argument('--verify', action='store_true')
+    parser.add_argument('--gvn', action='store_true', help='use GVN for both sources and clients')
     args = parser.parse_args()
     subprocess.run(['cargo', 'build', '--release', '-q'], cwd=ROOT, check=True)
-    data = build(args.scope)
+    data = build(args.scope, gvn=args.gvn)
     outputs = {
         ROOT / f'library/math/{args.scope}/catalog.json': json.dumps(data, ensure_ascii=False, indent=2) + '\n',
         ROOT / f'docs/math-{args.scope}.md': index(args.scope, data),

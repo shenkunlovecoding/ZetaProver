@@ -1,7 +1,6 @@
 # Global value numbering (GVN) and long-lived sessions
 
-v0.17.0 adds two things to the untrusted tooling layer, both opt-in and neither
-one enlarging the trusted core:
+The kernel supports optional value numbering, and the untrusted runner supports sessions:
 
 * **GVN** — every theorem-producing rule reuses an already-checked derivation
   when it can prove it has the same value, instead of checking it again;
@@ -23,16 +22,15 @@ So `(prop, hyps)` **is** a value number, and two steps that reach the same pair
 reach the same theorem.  Nothing had to be invented for this; the proof DAG was
 already value-numbered by construction.
 
-## The three tables
+## The two caches
 
-`Kernel::enable_gvn()` turns on `crate::gvn::Gvn`, which holds three tables.  All
-three are keyed by something the kernel already interns, so lookups are array
+`Kernel::enable_gvn()` turns on `crate::gvn::Gvn`. Both caches are keyed by
+something the kernel already interns, so lookups are array
 reads or one small hash.
 
 | table | key | value | what a hit skips |
 |---|---|---|---|
-| derivations | `(prop, hyps)` | `Thm` | the rule's sort gate |
-| gate verdicts | `prop` | "sorted" | the sort gate |
+| derivations | `(prop, hyps)` | `Thm` | constructing the same value after validation |
 | subterm sorts | subterm `TermId` | ground `Ty` | walking that subterm again |
 
 Closed derivations (`Γ = ∅`, the overwhelming majority) live in a vector indexed
@@ -56,16 +54,15 @@ multiplicative hasher instead of SipHash (the key is two dense integers).
   (`crates/zeta-core/tests/gvn.rs::a_rolled_back_probe_does_not_leak_a_cached_sort`
   fails if the invalidation is removed).
 
-### Two diagnostics that get weaker
+### Matching ordinary checking
 
-Both concern *rejecting* scripts, never theorem validity:
-
-1. If an earlier step pinned a parameter to a sort, and a later identical step
-   would now conflict with that pinning, the cached value is returned instead of
-   the conflict being reported.
-2. On a hit the sort gate is not re-run, so a parameter's sort is not pinned a
-   second time.  `param_sorts` only ever gets *more* restrictive, so this can only
-   accept more scripts, never reject a good one.
+The proposition gate runs before derivation lookup. A gate hit now means a
+live ground `Prop` in the transaction-aware sort cache, not an independent
+success bit. A previously unknown sort must still unify with `Prop`. Explicit
+domain and mode checks remain mandatory. Within a frame, successful constraints
+only refine earlier ones; rollback invalidates dependent entries. Diagnostics
+number unresolved variables locally in first-use order, not by allocation ID,
+because caching avoids allocations. Statistics and timings can still differ.
 
 ## Replay must be deterministic first
 
@@ -151,7 +148,14 @@ and reconstructs their sorts, even when none of the source texts changed.
 `path<TAB>steps<TAB>conclusion-rpn`, which `tools/verify_session.py` compares
 against one-process checking for every script.
 
-## Verification
+`python3 tools/replay_all.py --gvn -j 8` distributes roots across independent
+batch processes. The default `-j 1` retains a single session per theory. With
+more workers, up to four batches per worker are queued, with adjacent paths
+spread across batches. Each batch must return exactly one row per root. Results
+are gathered in input order. `--all-modes -j 4` also parallelizes standalone
+checks; omit `-j` to test session isolation across the entire corpus at once.
+
+## Historical verification (v0.17.0)
 
 ```
 cargo test                        280 passed
@@ -172,9 +176,6 @@ PA-Core 1.0; the catalog diff is the checker source fingerprints plus the new
   sort entry they create is dropped again; the observed hit rate is ~50% where
   the raw repeat rate of `infer` calls is ~94%.  A read-only sort context
   (fork/merge instead of rollback) would fix it.
-* **The derivation table is consulted after the rule body** (`make_with`), so a
-  hit saves only the gate.  Per-rule keys taken before the body would save the
-  body too.
 * **Nothing is cached across processes.**  A cross-run certificate or a trusted
   cache (`olean` style) is the next tier; it needs a proof-certificate format,
   an explicit adoption boundary for the resulting `Thm`, and a re-check mode.

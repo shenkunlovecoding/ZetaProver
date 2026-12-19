@@ -59,6 +59,27 @@ Regenerate in order with `tools/math_relation.py`, `tools/math_relation_laws.py`
 two directions of the graph specification; it does not bypass the first-order
 checker. Use `python3 tools/build_math_catalog.py function` to publish.
 
+## M4: order and quotients
+
+The [order index](math-order.md) covers 222 closed exports in 20 modules.
+Every statement is relative to an explicit carrier `A` and binary relation
+`R` (or `T` between two carriers); these are import parameters, not global
+order symbols. `poset/` contains 8 modules and 139 exports: order axioms and
+strict parts, upper/lower bounds, extrema, meet/join, lattices and complete
+lattices, well-founded/well-ordered induction, and monotone, antitone,
+embedding and isomorphism maps. `quotient/` contains 12 modules and 83
+exports: equivalence relations, classes, blocks and partitions, construction
+and projection of the quotient via separation, induction on quotient classes,
+representative-independent unary and binary lifts, and materialized
+projection/unary/binary graphs. The graph modules construct ZF relation sets
+from first-order formulas; representative independence is proved separately
+in the lift modules.
+
+Regenerate with `python3 tools/math_order.py`, `python3 tools/math_quotient.py`
+and `python3 tools/math_lift_graph.py`, then publish with
+`python3 tools/build_math_catalog.py order`. `examples/math/quotient_member.zp`
+is an additional client not listed by the per-module catalog.
+
 ## Publishing
 
 `python3 tools/build_math_catalog.py set` replays each source, checks closed

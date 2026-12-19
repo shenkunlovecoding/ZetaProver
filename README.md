@@ -1,5 +1,9 @@
 # ZetaProver (Rust)
 
+**M4 · [Order and quotients](docs/math-order.md)** — 222 checked ZF exports in
+20 modules: carrier-relative posets, complete lattices, well-founded induction,
+order maps and [equivalence-relation quotients](examples/math/quotient_member.zp).
+
 **M3 · [Relations and functions](docs/math-function.md)** — graph constructions,
 composition of bijections, function spaces and [preimages of unions](examples/math/preimage_union.zp).
 
@@ -40,7 +44,7 @@ kernel has no bound variables, no scopes, no unification-based proof search and
 no tactic state; a surface `λx. body` is compiled away by bracket abstraction
 before the kernel sees it.
 
-> **Status: v0.23.0 — PA-Core 1.0 released; PA-NumberTheory 1.0 in progress; ZFC Z0–Z5 implemented (ZF/ZFC axiom lists complete; independent set catalog/index released).** The PA kernel/vocabulary, PA scripts, RPN and primitive step counts are unchanged.  v0.18.0 added a theory-scoped kernel switch (`theory pa|zf|zfc`, `Theory::{Pa,Zf,Zfc}`, `Ty::Set`), set-theory quantifiers over `Set` and membership `∈ : Set → Set → Prop`.  v0.19.0 (ZFC Z1) added extensionality `ax_ext`, empty set `ax_empty` and pairing `ax_pair`; v0.20.0 (ZFC Z2) added mode-checked separation `ax_sep` and replacement `ax_repl`; v0.21.0 (ZFC Z3) added union, power set, infinity and foundation; v0.22.0 (ZFC Z4) added the ZFC-only choice axiom, ordered pairs/Cartesian products/functions, the ZF Cantor theorem and tagged-fiber choice functions; v0.23.0 (ZFC Z5) releases the independent set catalog and generated theorem index with fixed-axiom evidence.  ZF/ZFC axiom lists are complete; this is not a metatheoretic independence proof. PA-Core has 123 modules, 145 closed exports and 118 clients. B1 NumberTheory families are checked and listed in [docs/pa-number-theory.md](docs/pa-number-theory.md); B2 existence and uniqueness are checked, while B2 remainder properties and B3-B5 remain open. The scoped catalog is separate from the frozen PA-Core catalog.
+> **Status: v0.28.0 — PA-Core 1.0 released; PA-NumberTheory 1.0 in progress; ZFC Z0–Z5 implemented (ZF/ZFC axiom lists complete; independent set catalog/index released); ZF math libraries M0–M4 published (foundation M1 127, set M2 256, function M3 283 and order M4 222 exports).** The PA kernel/vocabulary, PA scripts, RPN and primitive step counts are unchanged.  v0.18.0 added a theory-scoped kernel switch (`theory pa|zf|zfc`, `Theory::{Pa,Zf,Zfc}`, `Ty::Set`), set-theory quantifiers over `Set` and membership `∈ : Set → Set → Prop`.  v0.19.0 (ZFC Z1) added extensionality `ax_ext`, empty set `ax_empty` and pairing `ax_pair`; v0.20.0 (ZFC Z2) added mode-checked separation `ax_sep` and replacement `ax_repl`; v0.21.0 (ZFC Z3) added union, power set, infinity and foundation; v0.22.0 (ZFC Z4) added the ZFC-only choice axiom, ordered pairs/Cartesian products/functions, the ZF Cantor theorem and tagged-fiber choice functions; v0.23.0 (ZFC Z5) releases the independent set catalog and generated theorem index with fixed-axiom evidence.  ZF/ZFC axiom lists are complete; this is not a metatheoretic independence proof. PA-Core has 123 modules, 145 closed exports and 118 clients. B1 NumberTheory families are checked and listed in [docs/pa-number-theory.md](docs/pa-number-theory.md); B2 existence and uniqueness are checked, while B2 remainder properties and B3-B5 remain open. The scoped catalog is separate from the frozen PA-Core catalog.
 >
 > ```text
 > ∀n. natp n → natp n
@@ -335,9 +339,15 @@ maintained by hand, and verification re-checks every entry:
 python3 tools/build_pa_catalog.py   # regenerate library/catalog.json + docs/pa-library.md
 python3 tools/verify_pa_catalog.py  # 145 entries: exact RPN, closed, digests, DAG footprint
 python3 tools/replay_all.py library/set/cantor.zp  # single batch, files or directories
-python3 tools/replay_all.py         # whole corpus once, no GVN comparison
+python3 tools/replay_all.py         # whole corpus once, plain checks
+python3 tools/replay_all.py --gvn   # faster single batch, no comparison with plain checks
+python3 tools/replay_all.py --gvn -j 8  # up to eight independent Rust batch processes
 python3 tools/verify_session.py --all-modes examples/m0  # optional session regression
 ```
+
+`-j N` also works with ordinary replay and `--all-modes`. Default `-j 1`
+preserves the single batch. Each process has its own arena and sort state;
+use fewer jobs on memory-limited machines, especially without GVN.
 
 For bulk migration, `python3 tools/rewrite_proofs.py library` previews changes.
 Add `--write` to stage the cataloged modules and require identical final RPN
@@ -1042,8 +1052,8 @@ ZetaProver is designed around a finite action space and immediate local feedback
 9. **Explicit hypothesis sets, not a context.**  `assume`/`deduct` attach an
    immutable set `Γ` to each derivation node; there is no mutable goal stack or
    tactic state.  The final step must be closed.
-10. **Sequential checking.**  Steps form an explicit DAG, so parallel checking is
-   possible, but the v0.16.0 checker replays them sequentially.
+10. **Sequential steps.** Each proof is checked in order. Independent root scripts
+    can be replayed in parallel with `tools/replay_all.py -j N`.
 
 ---
 
@@ -1068,8 +1078,8 @@ ZetaProver is designed around a finite action space and immediate local feedback
 * **Phase 5 — Mathematics: core arithmetic done.**
   PA-Core 1.0 ships a checked core arithmetic library: order, addition,
   multiplication, subtraction, induction schemas and a classical layer.
-  Number theory, set theory and a general first-order library are the next
-  steps.
+  Later milestones added PA-NumberTheory B1, ZFC Z0–Z5 and the ZF math
+  libraries M0–M4 (foundation, set algebra, functions, order and quotients).
 
 ### Checked addition associativity
 
@@ -1230,12 +1240,12 @@ private parameters and import-time substitution.  The limits are:
   proof-producing witnesses; there is no η or function extensionality;
 * **imports replay per process** — the cache is per run; a cross-run cache
   would need a proof-certificate format with its own checker;
-* **checking is sequential** and uncompressed — the dependency DAG is recorded
+* **checking within a proof is sequential** and uncompressed — the dependency DAG is recorded
   and value-numbered (GVN, opt-in), but not parallelized or factored into
   lemmas;
 * **GVN is per script.**  Its value tables are cleared at script boundaries
   because elaboration (η-reduction) depends on the sort state; across scripts
-  only whole import replays are shared.  Nothing is cached across processes.
+  only arena terms and parsed imports are shared. Nothing is cached across processes.
 
 ---
 
@@ -1249,8 +1259,13 @@ crates/zeta-cli/       untrusted `zetaprover` binary
 library/               PA-Core 1.0: Peano arithmetic modules (logic, nat/*)
 library/set/           ZFC Z1–Z4 set-theory library + generated catalog.json (outside PA scopes)
 docs/set-library.md    generated ZFC set-library theorem index (do not hand-edit)
+library/math/          independent ZF scopes: set (M2), function (M3), order (M4)
+examples/math/         independent clients for those scopes
+docs/math-set.md       generated M2 index (do not hand-edit)
+docs/math-function.md  generated M3 index (do not hand-edit)
+docs/math-order.md     generated M4 index (do not hand-edit)
 library/catalog.json   machine-readable public interface of the library
-examples/              checked proof scripts (M0-M3, tooling, library imports)
+examples/              checked proof scripts (M0-M4, tooling, library imports)
 examples/library/      client proofs that import library modules
 examples/set/          ZFC Z0–Z4 set-domain clients (including imported library uses)
 tools/                 catalog builder/verifier and full-corpus replay

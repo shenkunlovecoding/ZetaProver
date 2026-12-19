@@ -1,0 +1,14 @@
+# For a graph r and x∈a there is a quotient q containing the class of x.
+theory zf
+import build = "../../library/math/order/quotient/construction.zp" (a := a, r := r, x := x, q := q)
+term Goal = λq. ((q $build::GraphQuotient) ((λc. (q x c $build::Project)) ∃) ∧)
+hx = assume((x a ∈))
+hq = witness(@build::quot_graph_quotient_exists, q)
+projection = specialize(@build::quot_graph_project_total, @hq, @build::quot_graph_class_total, @hx)
+intro = ax_and_intro((q $build::GraphQuotient), ((λc. (q x c $build::Project)) ∃))
+nf = normalize(@intro)
+pair = specialize(@nf, @hq, @projection)
+ex = exists_intro($Goal, q, @pair)
+closed = finish_witness(@build::quot_graph_quotient_exists, q, @ex)
+result = deduct_hyp(@closed, @hx)
+check ((x a ∈) ($Goal ∃) →)

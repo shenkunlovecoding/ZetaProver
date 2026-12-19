@@ -6,6 +6,34 @@
 
 use zeta_core::Kernel;
 
+#[test]
+fn repeated_checks_preserve_constraints_and_diagnostics() {
+    fn errors(gvn: bool) -> Vec<String> {
+        let mut k = Kernel::new();
+        if gvn {
+            k.enable_gvn();
+        }
+        let x = k.atom("x");
+        let y = k.atom("y");
+        for _ in 0..3 {
+            k.ax_eq_refl(x).unwrap();
+        }
+        k.ax_le_refl(x).unwrap();
+        k.ax_eq_refl(x).unwrap();
+        let yy = k.app(y, &[y]);
+        let errors = vec![
+            k.assume(x).unwrap_err().to_string(),
+            k.assume(yy).unwrap_err().to_string(),
+            k.assume(k.consts().comb_i).unwrap_err().to_string(),
+        ];
+        k.assume(y).unwrap();
+        k.assume(y).unwrap();
+        assert!(k.ax_le_refl(y).is_err());
+        errors
+    }
+    assert_eq!(errors(false), errors(true));
+}
+
 /// Builds a short derivation chain and returns the RPN of every step.
 fn derivation_chain(gvn: bool) -> Vec<String> {
     let mut k = Kernel::new();
@@ -41,6 +69,21 @@ fn gvn_recomputes_nothing_that_it_already_has() {
     let plain = derivation_chain(false);
     let numbered = derivation_chain(true);
     assert_eq!(plain, numbered, "GVN must not change any value");
+}
+
+#[test]
+fn value_hits_still_consult_the_live_sort_gate() {
+    let mut k = Kernel::new();
+    k.enable_gvn();
+    let a = k.atom("a");
+    let p = k.app(k.consts().natp, &[a]);
+    k.assume(p).unwrap();
+    let before = k.gvn_stats().unwrap();
+    k.assume(p).unwrap();
+    let after = k.gvn_stats().unwrap();
+    assert_eq!(after.hits, before.hits + 1);
+    assert_eq!(after.gate_hits, before.gate_hits + 1);
+    assert!(k.assume(a).is_err());
 }
 
 #[test]
