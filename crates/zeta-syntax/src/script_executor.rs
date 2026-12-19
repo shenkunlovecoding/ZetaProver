@@ -6,12 +6,19 @@ use zeta_core::{Kernel, TermId, Theory, Thm};
 
 use crate::macros;
 use crate::rules::{axiom_arity, rule_allowed_in, rule_required_theory, theory_name};
-use crate::script_ast::Call;
+use crate::script_ast::{Call, SpecializeArg};
 use crate::term_text::{self, AtomScope, TermExpr};
+
+/// A traced macro may reference more than one external theorem.
+pub(super) enum Parent {
+    Local(usize),
+    Input,
+    Named(String),
+}
 
 pub(super) struct StepExecution {
     pub(super) parts: Vec<(String, Thm)>,
-    pub(super) parents: Option<Vec<Vec<Option<usize>>>>,
+    pub(super) parents: Option<Vec<Vec<Parent>>>,
 }
 
 pub(super) fn run_step(
@@ -30,6 +37,46 @@ pub(super) fn run_step(
             theory_name(theory)
         ));
     }
+    if let Call::Specialize { thm, args } = call {
+        let mut current = *lookup_thm(thm_env, thm)?;
+        let mut parts = Vec::new();
+        let mut parents = Vec::new();
+        if args.is_empty() {
+            return Err("specialize: missing argument".to_owned());
+        }
+        for (index, arg) in args.iter().enumerate() {
+            let at = |err: String| format!("specialize argument {}: {err}", index + 2);
+            let base = parts.len();
+            let previous = || base.checked_sub(1).map_or(Parent::Input, Parent::Local);
+            match arg {
+                SpecializeArg::Term(expr) => {
+                    // Intern in application order: preceding inst/mp may constrain sorts.
+                    let x = intern_term(kernel, term_env, scope, expr).map_err(at)?;
+                    let (expansion, local) =
+                        macros::inst_traced(kernel, &current, x).map_err(at)?;
+                    current = expansion.result();
+                    parts.extend(expansion_steps(expansion));
+                    parents.extend(local.into_iter().map(|row| {
+                        row.into_iter()
+                            .map(|p| p.map_or_else(previous, |i| Parent::Local(base + i)))
+                            .collect()
+                    }));
+                }
+                SpecializeArg::Proof(name) => {
+                    let premise = lookup_thm(thm_env, name).map_err(at)?;
+                    current = kernel
+                        .mp(premise, &current)
+                        .map_err(|err| at(format!("mp: {err}")))?;
+                    parts.push(("mp".to_owned(), current));
+                    parents.push(vec![Parent::Named(name.clone()), previous()]);
+                }
+            }
+        }
+        return Ok(StepExecution {
+            parts,
+            parents: Some(parents),
+        });
+    }
     if let Some(result) = run_traced_macro(kernel, term_env, scope, thm_env, call) {
         return result;
     }
@@ -47,6 +94,11 @@ fn run_traced_macro(
     call: &Call,
 ) -> Option<Result<StepExecution, String>> {
     let result = match call {
+        Call::Witness { exists, param } => (|| {
+            let exists = lookup_thm(thm_env, exists)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
+            macros::witness_traced(kernel, exists, param)
+        })(),
         Call::NormalizeTermEq { term } => (|| {
             let term = intern_term(kernel, term_env, scope, term)?;
             let (expansion, parents) = macros::normalize_term_eq_traced(kernel, term, 10_000)?;
@@ -110,9 +162,20 @@ fn run_traced_macro(
         })(),
         _ => return None,
     };
-    Some(result.map(|(expansion, parents)| StepExecution {
-        parts: expansion_steps(expansion),
-        parents: Some(parents),
+    Some(result.map(|(expansion, parents)| {
+        StepExecution {
+            parts: expansion_steps(expansion),
+            parents: Some(
+                parents
+                    .into_iter()
+                    .map(|row| {
+                        row.into_iter()
+                            .map(|p| p.map_or(Parent::Input, Parent::Local))
+                            .collect()
+                    })
+                    .collect(),
+            ),
+        }
     }))
 }
 
@@ -189,6 +252,16 @@ fn run_plain_step(
                 .ex_elim(pred, param, conclusion, exists, body)
                 .map_err(|err| format!("ex_elim: {err}"))?;
             Ok(vec![("ex_elim".to_owned(), result)])
+        }
+        Call::FinishWitness {
+            exists,
+            param,
+            body,
+        } => {
+            let exists = lookup_thm(thm_env, exists)?;
+            let body = lookup_thm(thm_env, body)?;
+            let param = intern_term(kernel, term_env, scope, param)?;
+            macros::finish_witness(kernel, exists, param, body).map(expansion_steps)
         }
         Call::AssumeExists { exists, param } => {
             let exists = lookup_thm(thm_env, exists)?;

@@ -3,7 +3,7 @@
 use std::fmt;
 
 use crate::rules::{axiom_arity, is_known_rule, rule_arity};
-use crate::script_ast::Call;
+use crate::script_ast::{Call, SpecializeArg};
 use crate::term_text::{self, TermExpr};
 
 /// A syntax error in a proof script.
@@ -165,6 +165,45 @@ pub(super) fn split_args(inner: &str, line: usize) -> Result<Vec<&str>, ParseErr
 fn build_call(rule: &str, args: &[&str], line: usize) -> Result<Call, ParseError> {
     let arity = rule_arity(rule).expect("known rule has an arity");
     match rule {
+        "specialize" => {
+            if args.len() < arity {
+                return Err(ParseError {
+                    line,
+                    message: format!(
+                        "`specialize` expects {arity} arguments or more, got {}",
+                        args.len()
+                    ),
+                });
+            }
+            Ok(Call::Specialize {
+                thm: step_reference(args[0], line)?,
+                args: args[1..]
+                    .iter()
+                    .map(|arg| {
+                        if arg.starts_with('@') {
+                            step_reference(arg, line).map(SpecializeArg::Proof)
+                        } else {
+                            parse_term_at(arg, line, "argument of `specialize`")
+                                .map(SpecializeArg::Term)
+                        }
+                    })
+                    .collect::<Result<_, _>>()?,
+            })
+        }
+        "witness" | "finish_witness" => {
+            require_arity(rule, args, arity, line)?;
+            let exists = step_reference(args[0], line)?;
+            let param = parse_term_at(args[1], line, "witness eigenparameter")?;
+            if rule == "witness" {
+                Ok(Call::Witness { exists, param })
+            } else {
+                Ok(Call::FinishWitness {
+                    exists,
+                    param,
+                    body: step_reference(args[2], line)?,
+                })
+            }
+        }
         "mp" => {
             require_arity(rule, args, arity, line)?;
             Ok(Call::Mp {

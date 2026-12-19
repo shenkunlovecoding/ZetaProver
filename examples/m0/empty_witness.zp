@@ -1,0 +1,12 @@
+# Extract existence from unique existence without repeating the set encoding.
+theory zf
+import em = "../../library/set/empty_exists_unique.zp"
+term Empty = $em::Empty
+private term Other = ((λb. ((b $Empty) (b e =) →)) ∀)
+term EmptyE = ((λx. ((x e ∈) False →)) ∀)
+pair = witness(@em, e)
+left = ax_and_left($EmptyE, $Other)
+h = specialize(@left, @pair)
+ex = exists_intro($Empty, e, @h)
+result = finish_witness(@em, e, @ex)
+check ($Empty ∃)

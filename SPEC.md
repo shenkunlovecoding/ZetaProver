@@ -296,8 +296,14 @@ library module, so one import exposes all of its named content:
 | `@NAME` | the file's final (closed) theorem |
 | `@NAME::step` | every named step of the file, including open derivations |
 | `@NAME::nested` | a nested import's conclusion, recursively qualified |
-| `$NAME::term` | every `term` definition of the file |
+| `$NAME::term` | public `term` definitions; `private term` is local |
 | `$NAME::param` | the file's parameter atom, see below |
+
+Imported aliases may occur inside local definitions; see [definition ordering](docs/m0-definitions.md).
+`specialize(@thm, arg, ...)` consumes one or more arguments, terms by `inst`
+and proof references by `mp`, in order. `witness(@exists, x)` opens an instance;
+`finish_witness(@exists, x, @body)` discharges it and eliminates the existential
+subject to kernel freshness. See [expansions](docs/m0-macros.md).
 
 A free atom of an imported file is *private to that import*: it is interned as a
 distinct kernel atom displayed as `param@NAME`, so importing a lemma cannot pin

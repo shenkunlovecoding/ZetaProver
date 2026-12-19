@@ -105,8 +105,17 @@ pub fn parse_script(source: &str) -> Result<Script, ParseError> {
                 }
                 script.imports.push(import);
             }
-            "term" => {
-                let def = parse_term_def(rest, line_no)?;
+            "term" | "private" if first == "term" || split_first_word(rest).0 == "term" => {
+                let private = first == "private";
+                let mut def = parse_term_def(
+                    if private {
+                        split_first_word(rest).1
+                    } else {
+                        rest
+                    },
+                    line_no,
+                )?;
+                def.private = private;
                 if !term_names.insert(def.name.clone()) {
                     return Err(ParseError {
                         line: line_no,
@@ -324,6 +333,7 @@ fn parse_term_def(rest: &str, line: usize) -> Result<TermDef, ParseError> {
     }
     let expr = parse_term_at(expr_src, line, &format!("in term `${name}`"))?;
     Ok(TermDef {
+        private: false,
         name: name.to_owned(),
         expr,
         line,

@@ -1,5 +1,10 @@
 # Calculus extension design: parameters, generalization, deduction, exists and order
 
+Math library M0 keeps name resolution and proof abbreviation separate:
+[definitions](m0-definitions.md) reuse terms across replay frames, while
+[macros](m0-macros.md) use explicit SSA edges for every premise. Catalog search
+operates offline on canonical postfix groups, never feeding display into replay.
+
 This document records the design decisions behind the three quantified milestone
 proofs.  It states what is implemented now, what is deliberately not, and the
 exact side conditions that keep the trusted core sound.

@@ -1,5 +1,11 @@
 # ZetaProver Goals
 
+## Math library M0 (v0.24.0)
+
+Compose imported definitions without copying bodies, specialize quantified or
+guarded theorems in one SSA call, and discharge local witnesses. Search checked
+catalogs by RPN tree with `tools/search_library.py`. No new kernel rule.
+
 ## PA-Core 1.0 release
 
 v0.16.0 ships PA-Core 1.0: `library/` is a 123-module Peano arithmetic library

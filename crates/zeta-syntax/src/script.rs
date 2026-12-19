@@ -212,23 +212,27 @@ fn run_script_inner(
     let mut uses_classical = false;
     let mut used_axioms: BTreeSet<String> = BTreeSet::new();
     let mut term_env: HashMap<String, TermId> = HashMap::new();
-    for def in &script.terms {
-        let term =
-            term_text::intern_scoped(kernel, &term_env, scope, &def.expr).map_err(|message| {
-                ExecError {
-                    line: def.line,
-                    step: Some(format!("term ${}", def.name)),
-                    message,
-                    completed: 0,
-                }
-            })?;
-        term_env.insert(def.name.clone(), term);
-    }
 
     let mut thm_env: HashMap<String, Thm> = HashMap::new();
     let mut executed = Vec::with_capacity(script.imports.len() + script.steps.len());
     let mut import_graphs = Vec::with_capacity(script.imports.len());
-    for import in &script.imports {
+    use crate::script_ast::Declaration;
+    for declaration in script.declarations() {
+        let import = match declaration {
+            Declaration::Term(def) => {
+                let term = term_text::intern_scoped(kernel, &term_env, scope, &def.expr).map_err(
+                    |message| ExecError {
+                        line: def.line,
+                        step: Some(format!("term ${}", def.name)),
+                        message,
+                        completed: executed.len(),
+                    },
+                )?;
+                term_env.insert(def.name.clone(), term);
+                continue;
+            }
+            Declaration::Import(index) => &script.imports[index],
+        };
         let classical_allowed = script.classical || !matches!(script.theory, Theory::Pa);
         let replayed = crate::import_replay::resolve(
             import,
@@ -365,12 +369,18 @@ fn run_script_inner(
     )?;
 
     let proof_dag = crate::proof_dag::build(script, &executed, &import_graphs, &dynamic_parents);
+    let mut atoms = scope.bindings().clone();
+    for def in script.terms.iter().filter(|d| d.private) {
+        term_env.remove(&def.name);
+        // Don't silently resolve a private alias to a same-named parameter.
+        atoms.remove(&def.name);
+    }
     Ok(RunResult {
         steps: executed,
         conclusion,
         thms: thm_env,
         terms: term_env,
-        atoms: scope.bindings().clone(),
+        atoms,
         uses_classical,
         proof_dag,
         used_axioms: used_axioms.into_iter().collect(),

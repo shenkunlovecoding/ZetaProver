@@ -14,7 +14,7 @@ use zeta_core::{Kernel, TermId, Theory};
 
 use crate::macros::normalize_term_eq_traced;
 use crate::rules::{import_allowed, is_classical_axiom, theory_name};
-use crate::script_ast::{Call, Check, ImportDef, Script, TermDef};
+use crate::script_ast::{Call, Check, ImportDef, Script, SpecializeArg, TermDef};
 use crate::term_text::{self, parse_term, AtomScope, TermExpr};
 
 const MAX_INLINE_DEPTH: usize = 32;
@@ -406,44 +406,7 @@ fn flatten_module(
         local_steps.insert(step.name.clone(), name);
     }
 
-    let mut terms_so_far: HashMap<String, TermExpr> = HashMap::new();
-    for def in &script.terms {
-        let fresh = local_terms[&def.name].clone();
-        let rewritten =
-            rewrite_expr(&def.expr, &atom_map, &terms_so_far, state).map_err(|message| {
-                InlineError {
-                    line: def.line,
-                    step: Some(format!("term ${}", def.name)),
-                    message,
-                }
-            })?;
-        let term_id = term_text::intern_scoped(
-            &mut state.kernel,
-            &state.term_env,
-            &mut AtomScope::top(),
-            &rewritten,
-        )
-        .map_err(|message| InlineError {
-            line: def.line,
-            step: Some(format!("term ${}", def.name)),
-            message,
-        })?;
-        state.term_env.insert(fresh.clone(), term_id);
-        let rpn = state.kernel.rpn(term_id);
-        let rendered = parse_term(&rpn).map_err(|err| InlineError {
-            line: def.line,
-            step: Some(format!("term ${}", def.name)),
-            message: format!("cannot render normalized term: {err}"),
-        })?;
-        state.terms.push(TermDef {
-            name: fresh.clone(),
-            expr: rendered,
-            line: def.line,
-        });
-        terms_so_far.insert(def.name.clone(), TermExpr::Ref(fresh));
-    }
-
-    let mut ref_map = terms_so_far;
+    let mut ref_map = HashMap::new();
     let mut exports_terms: HashMap<String, TermExpr> = HashMap::new();
     for atom in &module.free_atoms {
         let replacement = atom_map
@@ -452,16 +415,56 @@ fn flatten_module(
             .unwrap_or_else(|| TermExpr::Atom(atom.clone()));
         exports_terms.insert(atom.clone(), replacement);
     }
-    for def in &script.terms {
-        exports_terms.insert(
-            def.name.clone(),
-            TermExpr::Ref(local_terms[&def.name].clone()),
-        );
-    }
     let mut step_map = local_steps.clone();
     let mut uses_classical = false;
 
-    for child in &module.children {
+    use crate::script_ast::Declaration;
+    for declaration in script.declarations() {
+        let child = match declaration {
+            Declaration::Term(def) => {
+                let fresh = local_terms[&def.name].clone();
+                let rewritten =
+                    rewrite_expr(&def.expr, &atom_map, &ref_map, state).map_err(|message| {
+                        InlineError {
+                            line: def.line,
+                            step: Some(format!("term ${}", def.name)),
+                            message,
+                        }
+                    })?;
+                let term_id = term_text::intern_scoped(
+                    &mut state.kernel,
+                    &state.term_env,
+                    &mut AtomScope::top(),
+                    &rewritten,
+                )
+                .map_err(|message| InlineError {
+                    line: def.line,
+                    step: Some(format!("term ${}", def.name)),
+                    message,
+                })?;
+                state.term_env.insert(fresh.clone(), term_id);
+                let rpn = state.kernel.rpn(term_id);
+                let rendered = parse_term(&rpn).map_err(|err| InlineError {
+                    line: def.line,
+                    step: Some(format!("term ${}", def.name)),
+                    message: format!("cannot render normalized term: {err}"),
+                })?;
+                state.terms.push(TermDef {
+                    private: !is_root || def.private,
+                    name: fresh.clone(),
+                    expr: rendered,
+                    line: def.line,
+                });
+                ref_map.insert(def.name.clone(), TermExpr::Ref(fresh));
+                if def.private {
+                    exports_terms.remove(&def.name);
+                } else {
+                    exports_terms.insert(def.name.clone(), ref_map[&def.name].clone());
+                }
+                continue;
+            }
+            Declaration::Import(index) => &module.children[index],
+        };
         let import = &child.import;
         let mut unused: Vec<String> = import
             .bindings
@@ -1069,6 +1072,29 @@ fn rewrite_call(
             univ: step(univ)?,
             x: term(x, state)?,
         },
+        Call::Specialize { thm, args } => Call::Specialize {
+            thm: step(thm)?,
+            args: args
+                .iter()
+                .map(|arg| match arg {
+                    SpecializeArg::Term(x) => term(x, state).map(SpecializeArg::Term),
+                    SpecializeArg::Proof(p) => step(p).map(SpecializeArg::Proof),
+                })
+                .collect::<Result<_, _>>()?,
+        },
+        Call::Witness { exists, param } => Call::Witness {
+            exists: step(exists)?,
+            param: term(param, state)?,
+        },
+        Call::FinishWitness {
+            exists,
+            param,
+            body,
+        } => Call::FinishWitness {
+            exists: step(exists)?,
+            param: term(param, state)?,
+            body: step(body)?,
+        },
         Call::Normalize { target } => Call::Normalize {
             target: step(target)?,
         },
@@ -1260,6 +1286,29 @@ fn compact_call(call: &Call, state: &mut InlineState) -> Result<Call, String> {
             univ: univ.clone(),
             x: term(x, state)?,
         },
+        Call::Specialize { thm, args } => Call::Specialize {
+            thm: thm.clone(),
+            args: args
+                .iter()
+                .map(|arg| match arg {
+                    SpecializeArg::Term(x) => term(x, state).map(SpecializeArg::Term),
+                    SpecializeArg::Proof(p) => Ok(SpecializeArg::Proof(p.clone())),
+                })
+                .collect::<Result<_, String>>()?,
+        },
+        Call::Witness { exists, param } => Call::Witness {
+            exists: exists.clone(),
+            param: term(param, state)?,
+        },
+        Call::FinishWitness {
+            exists,
+            param,
+            body,
+        } => Call::FinishWitness {
+            exists: exists.clone(),
+            param: term(param, state)?,
+            body: body.clone(),
+        },
         Call::Normalize { target } => Call::Normalize {
             target: target.clone(),
         },
@@ -1345,6 +1394,14 @@ fn for_each_call_term<'a>(call: &'a Call, f: &mut dyn FnMut(&'a TermExpr)) {
             f(param);
         }
         Call::Inst { x, .. } => f(x),
+        Call::Specialize { args, .. } => {
+            for arg in args {
+                if let SpecializeArg::Term(x) = arg {
+                    f(x);
+                }
+            }
+        }
+        Call::Witness { param, .. } | Call::FinishWitness { param, .. } => f(param),
         Call::NormalizeTermEq { term } => f(term),
         Call::Axiom { terms, .. } => {
             for expr in terms {
@@ -1371,6 +1428,9 @@ fn render_output(
         out.push_str("classical\n");
     }
     for def in &state.terms {
+        if def.private {
+            out.push_str("private ");
+        }
         out.push_str(&format!("term {} = {}\n", def.name, def.expr));
     }
     for (name, call) in &state.steps {
@@ -1468,6 +1528,23 @@ fn render_call(call: &Call) -> String {
             format!("generalize_as({pred}, {param}, @{thm})")
         }
         Call::Inst { univ, x } => format!("inst(@{univ}, {x})"),
+        Call::Specialize { thm, args } => {
+            let args = args
+                .iter()
+                .map(|arg| match arg {
+                    SpecializeArg::Term(x) => x.to_string(),
+                    SpecializeArg::Proof(p) => format!("@{p}"),
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("specialize(@{thm}, {args})")
+        }
+        Call::Witness { exists, param } => format!("witness(@{exists}, {param})"),
+        Call::FinishWitness {
+            exists,
+            param,
+            body,
+        } => format!("finish_witness(@{exists}, {param}, @{body})"),
         Call::Normalize { target } => format!("normalize(@{target})"),
         Call::NormalizeTermEq { term } => format!("normalize_term_eq({term})"),
         Call::Axiom { rule, terms } => {

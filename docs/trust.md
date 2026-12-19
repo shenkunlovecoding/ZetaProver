@@ -1,5 +1,10 @@
 # Trust model and soundness
 
+M0 adds no trusted definitions, choice operator or search oracle. Qualified
+aliases elaborate to terms. `witness` produces an open derivation; only the
+ordinary deduction and existential elimination checks permit discharge.
+`specialize` does not infer missing guards. Catalog matches are hints only.
+
 This document describes what ZetaProver trusts, why the kernel rules are sound,
 and what is explicitly **not** claimed by the v0.18.0 implementation.
 

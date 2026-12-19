@@ -1,0 +1,20 @@
+# From the unique empty set, prove that any two empty sets agree.
+theory zf
+import unique = "../../library/set/empty_exists_unique.zp"
+term EmptyE = ((λx. ((x e ∈) False →)) ∀)
+term Uniqueness = ((λb. (((λx. ((x b ∈) False →)) ∀) (b e =) →)) ∀)
+term EmptyA = ((λx. ((x a ∈) False →)) ∀)
+term EmptyB = ((λx. ((x b ∈) False →)) ∀)
+spec = witness(@unique, e)
+right = ax_and_right($EmptyE, $Uniqueness)
+only = specialize(@right, @spec)
+ha = assume($EmptyA)
+hb = assume($EmptyB)
+ae = specialize(@only, a, @ha)
+be = specialize(@only, b, @hb)
+sym = ax_eq_sym(b, e)
+eb = mp(@be, @sym)
+ab = rewrite(@eb, @ae)
+result = finish_witness(@unique, e, @ab)
+closed = deduct2(@result, $EmptyB, $EmptyA)
+check ($EmptyA ($EmptyB (a b =) →) →)

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use crate::execution::{ExecutedStep, ProofDag, ProofDagNode};
 use crate::script_ast::{Call, Script};
+use crate::script_executor::Parent;
 
 /// One import's DAG contribution: alias, nested graph, trace length and the
 /// exported evidence steps with their parent lists.
@@ -18,7 +19,7 @@ pub(super) fn build(
     script: &Script,
     steps: &[ExecutedStep],
     imports: &[ImportDag],
-    dynamic: &[Option<Vec<Vec<Option<usize>>>>],
+    dynamic: &[Option<Vec<Vec<Parent>>>],
 ) -> Option<ProofDag> {
     if imports.len() != script.imports.len() || steps.is_empty() {
         return None;
@@ -82,6 +83,8 @@ pub(super) fn build(
                 | Call::UnfoldPred { .. }
                 | Call::UnfoldExists { .. }
                 | Call::Inst { .. }
+                | Call::Specialize { .. }
+                | Call::Witness { .. }
                 | Call::Generalize { .. }
                 | Call::GeneralizeAs { .. }
                 | Call::ExistsIntro { .. }
@@ -92,6 +95,7 @@ pub(super) fn build(
                 | Call::UnfoldPred { target, .. }
                 | Call::UnfoldExists { target, .. } => Some(*names.get(target)?),
                 Call::Inst { univ, .. } => Some(*names.get(univ)?),
+                Call::Specialize { thm, .. } => Some(*names.get(thm)?),
                 Call::Generalize { thm, .. } | Call::GeneralizeAs { thm, .. } => {
                     Some(*names.get(thm)?)
                 }
@@ -110,14 +114,15 @@ pub(super) fn build(
                 } else {
                     format!("{}#{}", source.name, index + 1)
                 };
-                if checked.name != expected || local.iter().flatten().any(|p| *p >= index) {
+                if checked.name != expected {
                     return None;
                 }
                 let resolved = local
                     .iter()
                     .map(|p| match p {
-                        Some(id) => Some(base + id),
-                        None => external,
+                        Parent::Local(id) => (*id < index).then(|| base + id),
+                        Parent::Input => external,
+                        Parent::Named(name) => names.get(name).copied(),
                     })
                     .collect::<Option<Vec<_>>>()?;
                 nodes.push(ProofDagNode {
@@ -171,6 +176,10 @@ pub(super) fn build(
                 Some(vec![("ax_false_elim", vec![]), ("mp", vec![input, base])])
             }
             Call::AssumeExists { .. } => Some(vec![("assume", vec![])]),
+            Call::FinishWitness { exists, body, .. } => Some(vec![
+                ("deduct", vec![*names.get(body)?]),
+                ("ex_elim", vec![*names.get(exists)?, nodes.len()]),
+            ]),
             Call::DeductHyp { thm, .. } => {
                 let input = *names.get(thm)?;
                 Some(vec![("deduct", vec![input])])

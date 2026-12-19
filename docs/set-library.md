@@ -133,7 +133,7 @@ Status: **released**; scope: **ZF/ZFC Z0-Z4**; extensions: **in-progress**.
 - canonical RPN: `(((∧ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) (∀ (((→ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) (= C) B) B) S) ∃)`
 - steps: 223
 - conservative axioms: `ax_B`, `ax_C`, `ax_S`, `ax_and_intro`, `ax_empty`, `ax_eq_refl`, `ax_eq_sym`, `ax_ex_intro`, `ax_ext`, `ax_false_elim`, `ax_forall_inst`, `ax_iff_intro`
-- independent clients: `examples/set/empty_chain_client.zp`
+- independent clients: `examples/m0/empty_witness.zp`, `examples/m0/unique_witness.zp`, `examples/set/empty_chain_client.zp`
 
 ### `set.empty_unique` (`empty_unique`, ZF)
 
@@ -142,7 +142,7 @@ Status: **released**; scope: **ZF/ZFC Z0-Z4**; extensions: **in-progress**.
 - canonical RPN: `((∀ ((B (→ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) B) (((→ (∀ ((C ((→ B) (∈ C) B) B) False C) B) B) S) = B) S) B) ∀)`
 - steps: 118
 - conservative axioms: `ax_B`, `ax_C`, `ax_S`, `ax_eq_refl`, `ax_eq_sym`, `ax_ext`, `ax_false_elim`, `ax_forall_inst`, `ax_iff_intro`
-- independent clients: `examples/set/empty_chain_client.zp`, `examples/set/omega_client.zp`, `examples/set/omega_induction_client.zp`
+- independent clients: `examples/m0/empty_witness.zp`, `examples/m0/unique_witness.zp`, `examples/set/empty_chain_client.zp`, `examples/set/omega_client.zp`, `examples/set/omega_induction_client.zp`
 
 ### `set.foundation.foundation_regular` (`foundation_regular`, ZF)
 

@@ -612,6 +612,48 @@ pub(crate) fn unfold_exists_traced(
     unfold_pred_traced(kernel, target, pred, param)
 }
 
+/// `witness(@e, x)` keeps the folded instance in Γ but returns its unfolded body.
+pub(crate) fn witness_traced(
+    kernel: &mut Kernel,
+    exists: &Thm,
+    param: TermId,
+) -> Result<(Expansion, ExpansionParents), String> {
+    if kernel.as_atom(param).is_none() {
+        return Err("witness: expected an atomic eigenparameter".to_owned());
+    }
+    let mut expansion = assume_exists(kernel, exists, param)?;
+    let (body, local) = unfold_exists_traced(kernel, &expansion.result(), exists, param)?;
+    let mut parents = vec![vec![]];
+    parents.extend(local.into_iter().map(|row| {
+        row.into_iter()
+            .map(|p| Some(p.map_or(0, |i| i + 1)))
+            .collect()
+    }));
+    expansion.calls.extend(body.calls);
+    Ok((expansion, parents))
+}
+
+/// `finish_witness(@e, x, @body)` does not rely on any ambient witness stack.
+pub fn finish_witness(
+    kernel: &mut Kernel,
+    exists: &Thm,
+    param: TermId,
+    body: &Thm,
+) -> Result<Expansion, String> {
+    let pred = existential_predicate(kernel, exists)?;
+    let instance = kernel.app(pred, &[param]);
+    let branch = kernel
+        .deduct(body, instance)
+        .map_err(|err| format!("deduct: {err}"))?;
+    let result = kernel
+        .ex_elim(pred, param, body.prop(), exists, &branch)
+        .map_err(|err| format!("ex_elim: {err}"))?;
+    let mut expansion = Expansion { calls: Vec::new() };
+    expansion.push("deduct", branch);
+    expansion.push("ex_elim", result);
+    Ok(expansion)
+}
+
 /// `deduct_hyp(@proof, @hypothesis)` discharges the exact proposition carried
 /// by a theorem produced with `assume`, without a second RPN spelling.
 pub fn deduct_hyp(kernel: &mut Kernel, proof: &Thm, hypothesis: &Thm) -> Result<Expansion, String> {

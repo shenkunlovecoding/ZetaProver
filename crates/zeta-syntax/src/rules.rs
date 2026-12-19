@@ -39,7 +39,7 @@ pub struct InferenceInfo {
 pub struct MacroInfo {
     /// Name used in proof scripts.
     pub name: &'static str,
-    /// Number of arguments in the script call.
+    /// Number of arguments in the script call (minimum for `specialize`).
     pub arity: usize,
     /// Full call signature.
     pub signature: &'static str,
@@ -519,6 +519,27 @@ pub const MACROS: &[MacroInfo] = &[
         summary: "introduce a guarded existential using its exact witness predicate",
     },
     MacroInfo {
+        name: "specialize",
+        arity: 2,
+        signature: "specialize(@thm, term_or_@proof, ...)",
+        expansion: "inst for each term, mp for each @proof",
+        summary: "Apply one or more explicit arguments from left to right",
+    },
+    MacroInfo {
+        name: "witness",
+        arity: 2,
+        signature: "witness(@exists, x)",
+        expansion: "assume_exists, unfold_exists",
+        summary: "Assume the exact existential instance and return its unfolded body",
+    },
+    MacroInfo {
+        name: "finish_witness",
+        arity: 3,
+        signature: "finish_witness(@exists, x, @body)",
+        expansion: "deduct, ex_elim",
+        summary: "Discharge a witness assumption and eliminate the existential",
+    },
+    MacroInfo {
         name: "assume_exists",
         arity: 2,
         signature: "assume_exists(@exists_p, x)",
@@ -785,7 +806,7 @@ pub fn rule_kind(name: &str) -> Option<RuleKind> {
     }
 }
 
-/// Returns the number of script arguments of any known rule.
+/// Returns the number of script arguments (minimum for `specialize`).
 ///
 /// This is the single arity table the parser checks against, so the advertised
 /// vocabulary and the executable vocabulary cannot drift apart silently.
@@ -880,7 +901,8 @@ mod tests {
             "forall_intro" => vec!["x", "x", "@a"],
             "ex_elim" => vec!["x", "x", "(0 natp)", "@a", "@b"],
             "exists_intro" => vec!["x", "0", "@a"],
-            "assume_exists" => vec!["@a", "x"],
+            "assume_exists" | "witness" | "specialize" => vec!["@a", "x"],
+            "finish_witness" => vec!["@a", "x", "@b"],
             "unfold_exists" => vec!["@a", "@b", "x"],
             "deduct_hyp" => vec!["@a", "@b"],
             "ex_elim_infer" => vec!["x", "(0 natp)", "@a", "@b"],

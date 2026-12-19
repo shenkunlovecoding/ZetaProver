@@ -1,5 +1,20 @@
 # ZetaProver (Rust)
 
+**Math library M0** — [composable definitions](docs/m0-definitions.md),
+[specialization and local witnesses](docs/m0-macros.md), and JSON search:
+
+```sh
+python3 tools/search_library.py --theory pa --premise '(?a ?b →)' --premise '(?b ?c →)' --conclusion '?c'
+python3 tools/search_library.py --name logic.imp_composition --parameters p q r --premise '((a b ∧) c →)' --conclusion d
+```
+
+Patterns match canonical RPN groups, not display text. `?` ignores one subtree;
+`?name` shares a capture across fields. Use `--statement` for the entire tree,
+or ordered `--premise` arguments and the final `--conclusion` after splitting
+the outer implication chain. `--parameters` reverses matching: the listed library
+atoms vary, and the query supplies concrete trees. This is syntactic search,
+not sort checking, quantifier elimination or proof. Check each use by replay.
+
 A formal theorem prover designed for **machine generation**, not human-facing
 tactics.  Proofs are flat SSA-style traces.  Propositions are RPN trees.  The
 kernel has no bound variables, no scopes, no unification-based proof search and

@@ -14,8 +14,8 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 当前版本：`v0.23.1`（未发布工作树）；PA-Core 1.0 的库与语句集、PA 语法与 PA RPN/步数基线不变。当前工作树实现 ZFC 路线 Z0–Z4 并发布 Z5 独立集合 catalog/索引，并保留 PA-NumberTheory 工作树内容；CLI 另有 `zetaprover inline <FILE> [-o <OUTFILE>]`，递归展开 import 并导出可独立检查的无 import `.zp` 证明（保留 beta 证据、重命名私有符号、验证各模块闭合性与断言后省略被导入模块的本地 `check`）。
-- 当前分支：`main`。
+- 当前版本：`v0.24.0`（工作树）。数学库 M0：跨模块定义见 `docs/m0-definitions.md`，`specialize` 和局部见证见 `docs/m0-macros.md`。按 RPN 检索用 `python3 tools/search_library.py --help`。版本或前端变化后重建各独立 catalog 的 toolchain 指纹。
+- 当前分支以 `git branch --show-current` 为准。保留 `zetaprover inline <FILE> [-o <OUTFILE>]` 导出无 import 脚本。
 - ZFC Z0 已实现：`Theory::{Pa,Zf,Zfc}`、`Kernel::with_theory`/`Kernel::theory`、`Session::with_theory`、`Ty::Set`、`∈ : Set → Set → Prop`、脚本头 `theory pa|zf|zfc`（缺省 PA）、量词域随理论切换（PA=Nat，ZF/ZFC=Set）、集合模式禁用算术/`Φ` 并在内核显式约束量词参数/见证的域、导入理论权限表与缓存键、集合脚本 JSON 的 `theory`/`used_axioms`。
 - ZFC Z1 已实现：固定组合子模板的 `ax_ext(a,b)`、`ax_empty()`、`ax_pair(a,b)`（仅 ZF/ZFC；PA 直接调用被内核拒绝），以及 `library/set/` 下的外延/空集/配对/单集/子集定理与 `examples/set/` 独立客户端。
 - ZFC Z2 已实现：`ax_sep(a,P)` 与 `ax_repl(a,R)`，带可信一阶模式检查器（`crates/zeta-core/src/mode.rs`：受控 I/K/B/C/S 头归约、公式白名单、新鲜内部 Set 原子、节点/归约预算、专用错误、单次 sort 事务回滚）；`library/set/` 新增交集存在、Russell 无全集、Pair 存在唯一与单集像替换，`examples/set/` 增加对应客户端。

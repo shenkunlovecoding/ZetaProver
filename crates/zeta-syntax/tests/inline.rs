@@ -42,6 +42,61 @@ fn assert_round_trip(rel: &str) {
 }
 
 #[test]
+fn documented_definition_example_round_trips() {
+    let dir = scratch("documented-definitions");
+    let mut examples = include_str!("../../../docs/m0-definitions.md")
+        .split("```text\n")
+        .skip(1)
+        .map(|block| block.split_once("```").unwrap().0);
+    fs::write(dir.join("membership.zp"), examples.next().unwrap()).unwrap();
+    let source = examples.next().unwrap();
+    let flat = inline_with_base(source, &dir).unwrap();
+    assert_eq!(execute(source, &dir), execute(&flat, Path::new(".")));
+}
+
+#[test]
+fn definitions_compose_across_imports_and_bindings() {
+    let dir = scratch("definitions");
+    fs::write(dir.join("leaf.zp"), "theory zf\nprivate term Hidden = x\nterm Value = $Hidden\np = ax_eq_refl($Value)\ncheck ($Hidden $Hidden =)\n").unwrap();
+    fs::write(dir.join("mid.zp"), "theory zf\nimport leaf = \"leaf.zp\" (x := t)\nterm Public = $leaf::Value\np = ax_eq_refl($Public)\n").unwrap();
+    let source = r#"theory zf
+import a = "mid.zp" (t := X)
+term Value = $a::Public
+term Pred = λX. (X $a::leaf::Value ∈)
+private term Actual = ($Value Y ∈)
+import b = "leaf.zp" (x := $Actual)
+term Final = $b::Value
+p = ax_eq_refl($Final)
+check ((X Y ∈) (X Y ∈) =)
+"#;
+    let original = execute(source, &dir);
+    let flat = inline_with_base(source, &dir).unwrap();
+    assert!(flat.contains("private term Actual"));
+    assert!(!flat.contains("::"));
+    assert_eq!(original, execute(&flat, Path::new(".")));
+}
+
+#[test]
+fn private_alias_cannot_be_imported_even_via_same_named_parameter() {
+    let dir = scratch("private-def");
+    fs::write(
+        dir.join("leaf.zp"),
+        "private term X = (X X =)\np = ax_eq_refl($X)\n",
+    )
+    .unwrap();
+    for source in [
+        "import a = \"leaf.zp\"\nterm Bad = $a::X\np = ax_eq_refl($Bad)",
+        "import a = \"leaf.zp\"\np = ax_eq_refl($a::X)",
+        "import a = \"leaf.zp\" (X := $Loop)\nterm Loop = $a::X",
+    ] {
+        let parsed = parse_script(source).unwrap();
+        assert!(execute_with_base(&parsed, &mut Kernel::new(), &dir).is_err());
+        assert!(inline_with_base(source, &dir).is_err());
+    }
+    assert!(parse_script("private term A = x\nterm A = y").is_err());
+}
+
+#[test]
 fn inlines_beta_imports_and_evidence() {
     assert_round_trip("examples/library/beta_import_lambda_transport.zp");
 }

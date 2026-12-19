@@ -4,6 +4,13 @@ use zeta_core::Theory;
 
 use crate::term_text::TermExpr;
 
+/// One explicit step of a left-to-right theorem specialization.
+#[derive(Debug, Clone)]
+pub enum SpecializeArg {
+    Term(TermExpr),
+    Proof(String),
+}
+
 /// A checked theorem-script import (`import NAME = "path.zp"`).
 ///
 /// Importing replays the file in the caller's kernel, exposes every named step
@@ -36,6 +43,8 @@ pub struct ImportBinding {
 /// A named term definition (`term NAME = ...`).
 #[derive(Debug, Clone)]
 pub struct TermDef {
+    /// Local alias only; never exported under an import namespace.
+    pub private: bool,
     /// Definition name, referenced as `$name`.
     pub name: String,
     /// Parsed right-hand side.
@@ -47,6 +56,19 @@ pub struct TermDef {
 /// One rule application in the parsed script.
 #[derive(Debug, Clone)]
 pub enum Call {
+    /// `specialize(@thm, x, @hx, ...)`
+    Specialize {
+        thm: String,
+        args: Vec<SpecializeArg>,
+    },
+    /// `witness(@exists, x)`
+    Witness { exists: String, param: TermExpr },
+    /// `finish_witness(@exists, x, @body)`
+    FinishWitness {
+        exists: String,
+        param: TermExpr,
+        body: String,
+    },
     /// `mp(@antecedent, @implication)`
     Mp { ante: String, imp: String },
     /// `congr(@a_eq_b, x)`
@@ -194,6 +216,9 @@ impl Call {
             Call::ExElim { .. } => "ex_elim",
             Call::ExistsIntro { .. } => "exists_intro",
             Call::AssumeExists { .. } => "assume_exists",
+            Call::Specialize { .. } => "specialize",
+            Call::Witness { .. } => "witness",
+            Call::FinishWitness { .. } => "finish_witness",
             Call::UnfoldExists { .. } => "unfold_exists",
             Call::DeductHyp { .. } => "deduct_hyp",
             Call::ExElimInfer { .. } => "ex_elim_infer",
@@ -266,4 +291,52 @@ pub struct Script {
     pub steps: Vec<Step>,
     /// Optional final-goal assertion.
     pub check: Option<Check>,
+}
+
+impl Script {
+    /// Stable merge of the two declaration streams. Keep the old terms-first
+    /// order until a qualified reference needs an import. Never reorder local
+    /// aliases (forward references and recursive definitions stay invalid).
+    pub(crate) fn declarations(&self) -> Vec<Declaration<'_>> {
+        fn visit(
+            expr: &TermExpr,
+            imports: &std::collections::HashMap<&str, usize>,
+            end: &mut usize,
+        ) {
+            match expr {
+                TermExpr::Ref(name) => {
+                    if let Some((ns, _)) = name.split_once("::") {
+                        if let Some(index) = imports.get(ns) {
+                            *end = (*end).max(*index + 1);
+                        }
+                    }
+                }
+                TermExpr::List(items) => items.iter().for_each(|item| visit(item, imports, end)),
+                TermExpr::Lambda { body, .. } => visit(body, imports, end),
+                TermExpr::Atom(_) => {}
+            }
+        }
+        let indices = self
+            .imports
+            .iter()
+            .enumerate()
+            .map(|(i, imp)| (imp.name.as_str(), i))
+            .collect();
+        let mut declarations = Vec::with_capacity(self.terms.len() + self.imports.len());
+        let mut next = 0;
+        for def in &self.terms {
+            let mut end = next;
+            visit(&def.expr, &indices, &mut end);
+            declarations.extend((next..end).map(Declaration::Import));
+            declarations.push(Declaration::Term(def));
+            next = end;
+        }
+        declarations.extend((next..self.imports.len()).map(Declaration::Import));
+        declarations
+    }
+}
+
+pub(crate) enum Declaration<'a> {
+    Import(usize),
+    Term(&'a TermDef),
 }
