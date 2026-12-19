@@ -1,0 +1,11 @@
+[package]
+name = "zp-gpu-export"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+zeta-core = { path = "../../../crates/zeta-core" }
+zeta-syntax = { path = "../../../crates/zeta-syntax" }
