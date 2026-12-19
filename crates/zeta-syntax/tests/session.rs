@@ -1,9 +1,6 @@
 //! A long-lived session must be indistinguishable from one process per script.
 //!
-//! A [`Session`] reuses one kernel and one import cache across scripts, and it
-//! mints private atoms canonically per replay world so that replaying a module
-//! twice produces the *same* terms.  These tests pin that property, because it
-//! is what makes sharing a cached replay across scripts legitimate.
+//! A session shares the term arena and parsed sources but rechecks each root.
 
 use std::path::Path;
 
@@ -40,7 +37,7 @@ fn a_session_checks_the_same_script_twice_to_the_same_terms() {
 }
 
 #[test]
-fn a_session_checks_an_import_once() {
+fn a_session_reuses_parsed_imports() {
     let base = library();
     let mut session = Session::new();
     check(&mut session, &base, BOUNDED_PREFIX_CLOSED_SPLIT);

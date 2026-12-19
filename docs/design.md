@@ -852,7 +852,7 @@ These are separate tasks, not hidden shortcuts in the milestone proofs:
    starting points.
 4. **Proof compression / GVN** over the flat DAG, without enlarging the trusted
    core.  v0.17.0 lands the value-numbering half: `--gvn` reuses checked
-   derivations within a script and `zetaprover batch` amortizes imports across
+   derivations within a script and `zetaprover batch` shares parsed imports across
    scripts in one process (`docs/gvn.md`).  The compression half — factoring a
    repeated sub-derivation into a lemma and importing it — is still open;
    `--gvn --gvn-report` lists the candidates.
@@ -935,7 +935,7 @@ source file's* declared theory before the cache is consulted:
 | ZF | reject | allow | reject |
 | ZFC | reject | allow | allow |
 
-The import cache key includes canonical path, source digest/text check,
+The frame-local replay key includes canonical parent, file name, source digest/text,
 bindings, declared theory, caller theory and effective classical permission so
 permission or source changes cannot reuse inapplicable results.  Set-theory
 scripts allow `ax_lem` by default (explicit `classical` is redundantly

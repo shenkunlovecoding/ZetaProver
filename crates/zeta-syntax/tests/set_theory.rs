@@ -600,57 +600,118 @@ fn import_cache_key_includes_declared_theory_and_caller_permission() {
         "theory zf\nimport leaf = \"leaf.zp\"\n",
     )
     .unwrap();
-    let direct = parse_script("theory zfc\nimport l = \"leaf.zp\"\n").unwrap();
-    let wrapped = parse_script("theory zfc\nimport w = \"wrapper.zp\"\n").unwrap();
-
+    let both = parse_script(
+        r#"theory zfc
+import l = "leaf.zp"
+import w = "wrapper.zp"
+import again = "wrapper.zp""#,
+    )
+    .unwrap();
     let mut session = Session::with_theory(Theory::Zfc);
-    session.check(&direct, &dir).unwrap();
-    assert_eq!(session.cached_imports(), 1);
-    // leaf is declared ZF, but here its caller is the ZF wrapper, while the
-    // cached entry above was created by a ZFC caller: different permission.
-    let second = session.check(&wrapped, &dir).unwrap();
-    assert_eq!(session.cached_imports(), 3);
-    assert!(
-        !second
+    for _ in 0..2 {
+        let execution = session.check(&both, &dir).unwrap();
+        assert_eq!(session.cached_imports(), 2);
+        let cached: Vec<_> = execution
             .steps
             .iter()
-            .any(|s| s.rule.starts_with("import/cached/")),
-        "leaf must miss when the caller theory changes"
-    );
-    // Repeating the same client hits both cached edges.
-    let third = session.check(&wrapped, &dir).unwrap();
-    assert_eq!(session.cached_imports(), 3);
-    assert!(third
-        .steps
-        .iter()
-        .any(|s| s.rule.starts_with("import/cached/")));
+            .filter(|s| s.rule.starts_with("import/cached/"))
+            .map(|s| s.name.as_str())
+            .collect();
+        // The ZF wrapper must replay the leaf under ZF permissions, even
+        // after the direct ZFC import. Only the duplicate wrapper can hit.
+        assert_eq!(cached, ["again::leaf::leaf"]);
+    }
 
-    // Classical permission is part of the effective permission key too.
     let dir_pa = temp_dir("classical-cache-key");
-    fs::write(dir_pa.join("leaf.zp"), "theory pa\nleaf = ax_eq_refl(0)\n").unwrap();
-    let plain = parse_script("import l = \"leaf.zp\"\n").unwrap();
-    let classical = parse_script("classical\nimport l = \"leaf.zp\"\n").unwrap();
-    let mut pa_session = Session::new();
-    pa_session.check(&plain, &dir_pa).unwrap();
-    assert_eq!(pa_session.cached_imports(), 1);
-    pa_session.check(&classical, &dir_pa).unwrap();
-    assert_eq!(pa_session.cached_imports(), 2);
+    let leaf = dir_pa.join("leaf.zp");
+    fs::write(&leaf, "classical\nleaf = ax_lem(P)").unwrap();
+    let mut pa = Session::new();
+    pa.check(
+        &parse_script(
+            r#"classical
+import l = "leaf.zp""#,
+        )
+        .unwrap(),
+        &dir_pa,
+    )
+    .unwrap();
+    let plain = parse_script(r#"import l = "leaf.zp""#).unwrap();
+    assert!(pa
+        .check(&plain, &dir_pa)
+        .unwrap_err()
+        .message
+        .contains("classical"));
+    fs::write(&leaf, "leaf = ax_eq_refl(P)").unwrap();
+    let bound = parse_script(
+        r#"import a = "leaf.zp" (P := 0)
+import b = "leaf.zp" (P := (0 succ))"#,
+    )
+    .unwrap();
+    let result = pa.check(&bound, &dir_pa).unwrap();
+    assert_ne!(result.steps[0].prop, result.steps[1].prop);
+    assert_eq!(pa.cached_imports(), 2);
+}
 
-    // Binding and source changes also miss.
-    let dir_binding = temp_dir("binding-cache-key");
-    let leaf_path = dir_binding.join("leaf.zp");
-    fs::write(&leaf_path, "theory pa\nleaf = ax_eq_refl(P)\n").unwrap();
-    let bind_zero = parse_script("import l = \"leaf.zp\" (P := 0)\n").unwrap();
-    let bind_one = parse_script("import l = \"leaf.zp\" (P := (0 succ))\n").unwrap();
-    let mut binding_session = Session::new();
-    binding_session.check(&bind_zero, &dir_binding).unwrap();
-    binding_session.check(&bind_zero, &dir_binding).unwrap();
-    assert_eq!(binding_session.cached_imports(), 1);
-    binding_session.check(&bind_one, &dir_binding).unwrap();
-    assert_eq!(binding_session.cached_imports(), 2);
-    fs::write(&leaf_path, "theory pa\nleaf = ax_eq_refl((P I))\n").unwrap();
-    binding_session.check(&bind_zero, &dir_binding).unwrap();
-    assert_eq!(binding_session.cached_imports(), 3);
+#[test]
+fn imports_restore_sorts_on_every_check_even_after_failure() {
+    let dir = temp_dir("session-sort");
+    fs::write(dir.join("nat.zp"), "h = ax_le_refl(x)").unwrap();
+    let warm = parse_script(r#"import m = "nat.zp""#).unwrap();
+    let invalid = parse_script(
+        r#"import m = "nat.zp"
+p = assume($m::x)
+q = deduct(@p, $m::x)"#,
+    )
+    .unwrap();
+    for mut session in [Session::new(), Session::with_gvn()] {
+        for _ in 0..2 {
+            let err = session.check(&invalid, &dir).unwrap_err();
+            assert!(err.message.contains("sort mismatch"), "{err}");
+            session.check(&warm, &dir).unwrap();
+        }
+    }
+}
+
+#[test]
+fn session_rereads_transitive_dependencies() {
+    let dir = temp_dir("session-transitive");
+    fs::write(dir.join("nat.zp"), r#"import l = "leaf.zp""#).unwrap();
+    let leaf = dir.join("leaf.zp");
+    let script = parse_script(
+        r#"import m = "nat.zp"
+check (0 0 =)"#,
+    )
+    .unwrap();
+    let mut session = Session::new();
+    fs::write(&leaf, "p = ax_eq_refl(0)").unwrap();
+    session.check(&script, &dir).unwrap();
+    fs::write(&leaf, "p = ax_eq_refl(I)").unwrap();
+    assert!(session
+        .check(&script, &dir)
+        .unwrap_err()
+        .message
+        .contains("check failed"));
+}
+
+#[cfg(unix)]
+#[test]
+fn linked_modules_resolve_dependencies_from_each_import_directory() {
+    let dir = temp_dir("links");
+    let a = dir.join("a");
+    let b = dir.join("b");
+    fs::create_dir_all(&a).unwrap();
+    fs::create_dir_all(&b).unwrap();
+    fs::write(a.join("m.zp"), r#"import l = "leaf.zp""#).unwrap();
+    std::os::unix::fs::symlink(a.join("m.zp"), b.join("m.zp")).unwrap();
+    fs::write(a.join("leaf.zp"), "p = ax_eq_refl(0)").unwrap();
+    fs::write(b.join("leaf.zp"), "p = ax_eq_refl(I)").unwrap();
+    let root = parse_script(
+        r#"import a = "a/m.zp"
+import b = "b/m.zp"
+check (I I =)"#,
+    )
+    .unwrap();
+    Session::new().check(&root, &dir).unwrap();
 }
 
 #[test]

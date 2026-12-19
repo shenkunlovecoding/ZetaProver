@@ -381,15 +381,14 @@ Two diagnostics weaken, both only about rejection and both documented in
 a hit does not pin a parameter's sort a second time.  Neither can make an
 unchecked theorem appear.
 
-A **session** (`zeta_syntax::Session`, `zetaprover batch`) reuses one kernel and
-one import cache across scripts.  This is not a cache of theorems with a trust
-claim: an import reused across scripts is a replay the same kernel already
-checked, keyed by path + content digest + substitution vector.  Replay is
-deterministic because private atoms are canonical per replay world (module
-digest) rather than per site, so the reused terms are *identical*, not merely
-equal as statements.  Per-script parameter frames keep one script's parameter
-sorts from leaking into the next.  `tools/verify_session.py` checks that a
-session proves exactly what one process per script proves.
+A **session** (`zeta_syntax::Session`, `zetaprover batch`) shares a kernel and
+parsed imports keyed by exact source text. A cached theorem alone cannot
+restore the type constraints of a replay. Checked imports and GVN values
+therefore never cross root checks, even on failure. Each new root reads
+its dependencies again. A parameter frame is an outer sort transaction:
+inner commits preserve the undo log until the frame rolls back, including
+bindings of variables allocated before it opened. `tools/verify_session.py`
+compares session conclusions and trace sizes with isolated checks.
 
 ## Falsity and negation
 
@@ -782,16 +781,16 @@ rule:
   parameter is rejected, and reserved constants cannot be bound.
 
 The per-run import cache stores `Thm` values that this kernel produced earlier in
-the same run, keyed by canonical path, source digest, source text and the
-substitution vector. It never deserializes a theorem and never skips a rule for
+the same root frame, keyed by resolved parent directory, file name, exact
+source, substitutions and permissions. It never deserializes a theorem or skips a rule for
 an instance it has not already checked, so a cache hit cannot introduce an
 unchecked derivation. Cache hits stay visible as `import/cached/` trace entries.
 
 `zetaprover inline` is untrusted source-to-source tooling: it recursively
 replaces imports with the imported proof code, applies parameter substitutions,
 renames private atoms/steps/terms to collision-free names, materializes beta
-normalization evidence, and drops imported modules' local `check` assertions
-(the root `check` is kept). It executes the flattened proof while building it,
+normalization evidence, and checks each module for closure and target agreement
+before omitting its local `check` (the root `check` is kept). It executes the proof,
 but the produced file carries no trust: it is a plain `.zp` script whose every
 step and final closure are rechecked by the ordinary checker. Renaming fresh
 atoms can change display names relative to the original scoped atoms; the

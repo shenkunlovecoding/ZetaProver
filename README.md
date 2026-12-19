@@ -615,8 +615,8 @@ parameter (or names a reserved constant) is rejected.
 [library_param_use.zp](examples/library_param_use.zp) imports the same file
 twice with different substitutions and gets two independent theorems.
 
-Within one run an import is checked at most once: the cache key is the canonical
-path, the source digest and text, and the substitution vector.  Reused steps
+Within a root check the replay key includes the resolved parent directory,
+file name, source text, substitutions and theory/classical permissions. Reused steps
 stay in the trace with an `import/cached/` rule prefix, so audit output is still
 complete.  The cache never serializes a theorem and never skips a rule for an
 instance it has not already checked; it is per process, because a cross-run
@@ -629,11 +629,10 @@ proof code itself, so the output contains no `import` lines and can be checked
 without the dependency files. Nested imports are expanded recursively, imported
 steps and terms are renamed to avoid collisions, private parameters get fresh
 shared atom names, `(param := term)` substitutions are applied (including
-`beta(...)` normal forms and their `__beta_param` evidence), and module-local
-`check` assertions are omitted while the root `check` is preserved. The command
-executes the flattened proof through the kernel while building it and emits the
-checked result; the inliner itself is untrusted tooling and the output still has
-to pass ordinary `check`.
+`beta(...)` normal forms and their `__beta_param` evidence). Each module must
+end in a closed theorem satisfying its own target before its local `check`
+is omitted. The root `check` is preserved. The inliner is untrusted tooling;
+the output still has to pass ordinary `check`.
 
 The `exfalso(@false, P)` macro packages False elimination, while
 `deduct_mp(@premise, @implication, H)` packages the common
@@ -946,8 +945,8 @@ ZetaProver is designed around a finite action space and immediate local feedback
 * **GVN-friendly.** Hash-consing shares every repeated subterm, and a theorem's
   value is just `(proposition, hypotheses)` — both interned, so the proof DAG is
   value-numbered for free.  `--gvn` reuses an already-checked derivation for a
-  repeated value, and `zetaprover batch` reuses imports across scripts in one
-  process (9.4x on the 289-script corpus, same output).  See
+  repeated value. `zetaprover batch` shares interned terms and parsed imports
+  but checks each root in a fresh sort frame. See
   [docs/gvn.md](docs/gvn.md).
 
 ---

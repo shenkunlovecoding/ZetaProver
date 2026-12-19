@@ -5,9 +5,8 @@ one enlarging the trusted core:
 
 * **GVN** — every theorem-producing rule reuses an already-checked derivation
   when it can prove it has the same value, instead of checking it again;
-* **sessions** — one `Kernel` plus one import cache reused across scripts, so an
-  import that a previous script in the same process already checked is replayed
-  from the cache instead of from source.
+* **sessions** — one `Kernel` and a cache of parsed imports across scripts.
+  Since v0.23.1 checked replay results are local to a single root.
 
 `zetaprover check` keeps the released behaviour (GVN off, one script per
 process).  `--gvn` turns GVN on and `zetaprover batch` uses a session.
@@ -92,10 +91,10 @@ from a differently elaborated *source* is the same theorem but a different term,
 and mixing them breaks `check` comparisons.  Therefore the GVN value tables are
 **scoped to a script frame** (`Kernel::begin_frame` / `end_frame`): within one
 script — one elaboration context — values are shared freely, but they never
-cross a script boundary.  Cross-script amortization is the import cache's job,
-where the shared object is a whole replay rather than an individual value.
+cross a script boundary. Import results have the same restriction: a `Thm`
+does not carry the sort constraints accumulated while deriving it.
 
-## Measured
+## Historical measurements (v0.17.0, before replay isolation)
 
 Corpus: 289 scripts (`library/` 123 modules + `examples/` 166 scripts),
 261 834 trace steps.
@@ -137,16 +136,16 @@ a lemma and import it).
 ```rust
 let mut session = Session::with_gvn();
 for (script, base) in scripts {
-    let execution = session.check(&script, base)?;   // imports amortize
+    let execution = session.check(&script, base)?;
 }
 ```
 
 Each script gets a fresh `AtomScope` and a parameter frame
 (`Kernel::begin_frame` / `end_frame`), so one script's `a : Nat` can never be seen
-by the next script's `a`.  The import cache key is path + content digest +
-substitution vector, so unbound imports (77% of the repository's 310 import
-edges) are shared across scripts; the 90 distinct unbound modules are replayed
-once instead of 239 times.
+by the next script’s `a`. `Session::cached_imports()` and the batch summary
+count distinct parsed source texts, not theorem hits. `import/cached/` in a
+trace means reuse within this root. Each new root re-reads all dependencies
+and reconstructs their sorts, even when none of the source texts changed.
 
 `zetaprover batch [--gvn] [--dump] FILE...` is the CLI form.  `--dump` emits
 `path<TAB>steps<TAB>conclusion-rpn`, which `tools/verify_session.py` compares

@@ -69,7 +69,9 @@ pub(super) fn equivalent(kernel: &mut Kernel, expected: TermId, proved: TermId) 
 }
 
 fn normal_form_term(kernel: &mut Kernel, term: TermId) -> Option<TermId> {
-    let (head, args) = kernel.as_app(term)?;
+    let Some((head, args)) = kernel.as_app(term) else {
+        return Some(term);
+    };
     let args = args.to_vec();
     let (last, prefix) = args.split_last()?;
     let head = kernel.atom_term(head);

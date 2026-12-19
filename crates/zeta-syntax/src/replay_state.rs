@@ -3,10 +3,13 @@
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use zeta_core::{TermId, Theory, Thm};
 
 use crate::execution::{ExecutedStep, ProofDag};
+use crate::script_ast::Script;
+use crate::script_call::ParseError;
 
 pub(super) const MAX_IMPORT_DEPTH: usize = 32;
 
@@ -68,12 +71,28 @@ struct CachedImport {
 
 #[derive(Default)]
 pub(super) struct ReplayCache {
+    // Only syntax survives a frame. Compare complete source, not a digest.
+    parsed: HashMap<String, Arc<Script>>,
     entries: HashMap<ImportKey, CachedImport>,
 }
 
 impl ReplayCache {
     pub(super) fn len(&self) -> usize {
-        self.entries.len()
+        self.parsed.len()
+    }
+
+    pub(super) fn parse(&mut self, source: &str) -> Result<Arc<Script>, ParseError> {
+        if let Some(script) = self.parsed.get(source) {
+            return Ok(Arc::clone(script));
+        }
+        let script = Arc::new(crate::script_parser::parse_script(source)?);
+        self.parsed.insert(source.to_owned(), Arc::clone(&script));
+        Ok(script)
+    }
+
+    pub(super) fn end_frame(&mut self) {
+        // RunResult depends on the sort constraints about to be rolled back.
+        self.entries.clear();
     }
 
     pub(super) fn get(

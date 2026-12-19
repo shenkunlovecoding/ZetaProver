@@ -445,7 +445,10 @@ fn intern_at(
             // applied form here keeps the elaborated term identical to the
             // primitive spelling (no combinator redex to reduce).
             if let TermExpr::Atom(name) = head {
-                if matches!(name.as_str(), "≥" | ">") && args.len() == 2 {
+                if matches!(name.as_str(), "≥" | ">")
+                    && args.len() == 2
+                    && !ctx.scopes.iter().any(|frame| frame.contains_key(name))
+                {
                     let first = intern_at(kernel, env, scope, &args[0], depth + 1, ctx)?;
                     let second = intern_at(kernel, env, scope, &args[1], depth + 1, ctx)?;
                     let c = kernel.consts();

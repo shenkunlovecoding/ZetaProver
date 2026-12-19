@@ -198,8 +198,11 @@ pub struct Consts {
 /// It restores what one script pinned about parameters.  Term interning and
 /// hypothesis sets are not touched; the GVN value tables are emptied instead of
 /// being restored (see [`Kernel::begin_frame`]).
+#[must_use = "pass this frame to Kernel::end_frame to restore the parameter state"]
 pub struct Frame {
-    parameters: HashMap<AtomId, Ty>,
+    kernel: u64,
+    depth: usize,
+    parameters: usize,
     sort: crate::sort::SortMark,
 }
 
@@ -455,8 +458,7 @@ impl Kernel {
     ///
     /// `key` identifies the module instance (its content digest), `display` is
     /// the name used in trace output.  Repeated imports of the same module get
-    /// the *same* atom, so their theorems are literally the same propositions —
-    /// which is what makes a cross-script import cache sound to share.
+    /// the *same* atom. This preserves identity, not the atom’s sort constraints.
     pub fn canonical_scoped_atom(&mut self, key: &str, name: &str, display: &str) -> TermId {
         self.canonical_atom(key, &format!("param:{name}"), &format!("{name}@{display}"))
     }
@@ -481,33 +483,44 @@ impl Kernel {
     ///
     /// A long-lived session reuses one kernel across scripts.  Free parameters
     /// are interned by name, so without a frame one script's `a : Nat` would be
-    /// visible to the next script's `a`.  Interned terms, canonical atoms and
-    /// the import cache do survive; only the parameter state and the value
-    /// tables are per script.
+    /// visible to the next script’s `a`. Interned terms and canonical atoms
+    /// survive; checked replays must not outlive their parameter frame.
     pub fn begin_frame(&mut self) -> Frame {
         // The value tables do not survive a script boundary.  Elaboration
         // consults the sort state (`term_is_function` decides η-reduction), and
         // a cached value would otherwise come from a differently elaborated
-        // *source* — same module, different term identity.  Cross-script
-        // amortization is the import cache's job, not the value tables'.
+        // *source* — same module, different term identity.
         self.gvn_close_frame();
+        // Keep successful inner transactions from discarding undo records for
+        // bindings of variables allocated before this frame.
+        self.sort_depth += 1;
         Frame {
-            parameters: self.param_sorts.clone(),
+            kernel: self.id,
+            depth: self.sort_depth,
+            parameters: self.param_trail.len(),
             sort: self.sort.mark(),
         }
     }
 
     /// Closes the frame opened by [`Kernel::begin_frame`].
+    ///
+    /// Panics if the frame is not this kernel's innermost open frame.
     pub fn end_frame(&mut self, frame: Frame) {
-        self.sort_cache_trail.clear();
+        assert_eq!(frame.kernel, self.id, "frame belongs to another kernel");
+        assert_eq!(
+            frame.depth, self.sort_depth,
+            "frames must close in LIFO order"
+        );
         self.gvn_close_frame();
-        self.sort.rollback(frame.sort);
-        self.param_sorts = frame.parameters;
+        self.sort_depth -= 1;
+        self.rollback_sorts(frame.sort, frame.parameters, 0);
     }
 
     /// Folds the current frame's GVN counters into the run total and empties
     /// every table.
     fn gvn_close_frame(&mut self) {
+        // Even nested frames flush the entire cache, including its undo log.
+        self.sort_cache_trail.clear();
         let Some(gvn) = self.gvn.as_mut() else {
             return;
         };

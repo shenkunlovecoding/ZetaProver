@@ -103,3 +103,40 @@ fn rejects_unused_import_parameter() {
     let err = inline_with_base(root, &dir).unwrap_err();
     assert!(err.message.contains("not a free parameter"), "{err}");
 }
+
+#[test]
+fn rejects_invalid_conclusions_at_root_and_in_imports() {
+    let dir = scratch("invalid-conclusions");
+    let root = "import c = \"child.zp\"\nq = ax_eq_refl(0)\ncheck (0 0 =)\n";
+    for (source, line, reason) in [
+        ("p = assume(P)\n", 1, "proof is not closed"),
+        ("p = ax_eq_refl(0)\ncheck False\n", 2, "check failed"),
+        ("p = ax_eq_refl(0)\ncheck 0\n", 2, "check target"),
+    ] {
+        let err = inline_with_base(source, &dir).unwrap_err();
+        assert_eq!(err.line, line);
+        assert!(err.message.contains(reason), "{err}");
+
+        fs::write(dir.join("child.zp"), source).unwrap();
+        let err = inline_with_base(root, &dir).unwrap_err();
+        assert_eq!(err.step.as_deref(), Some("import c"));
+        assert!(err.message.contains(reason), "{err}");
+    }
+}
+
+#[test]
+fn checks_import_only_modules_against_their_last_import() {
+    let dir = scratch("import-check");
+    fs::write(dir.join("leaf.zp"), "p = ax_eq_refl(x)\n").unwrap();
+    let imports = "import a = \"leaf.zp\" (x := I)\nimport b = \"leaf.zp\" (x := 0)\n";
+    let root = "import c = \"child.zp\"\ncheck (0 0 =)\n";
+    let child = dir.join("child.zp");
+    fs::write(&child, format!("{imports}check (I I =)\n")).unwrap();
+    let err = inline_with_base(root, &dir).unwrap_err();
+    assert!(err.message.contains("check failed"), "{err}");
+
+    fs::write(&child, format!("{imports}check ($b::x 0 =)\n")).unwrap();
+    let inlined = inline_with_base(root, &dir).unwrap();
+    assert_eq!(inlined.matches("check ").count(), 1);
+    assert_eq!(execute(root, &dir), execute(&inlined, Path::new(".")));
+}

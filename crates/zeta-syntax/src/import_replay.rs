@@ -60,7 +60,7 @@ pub(super) fn resolve(
         completed,
     })?;
 
-    let imported_script = crate::script_parser::parse_script(&source).map_err(|err| ExecError {
+    let imported_script = env.cache.parse(&source).map_err(|err| ExecError {
         line: import.line,
         step: Some(format!("import {}", import.name)),
         message: format!("cannot parse imported proof `{}`: {err}", import.path),
@@ -91,14 +91,23 @@ pub(super) fn resolve(
         })?;
     let bindings = prepared.terms;
     let beta_proofs = prepared.beta_proofs;
-    let canonical = std::fs::canonicalize(&import_path).unwrap_or_else(|_| import_path.clone());
+    // Nested imports are relative to the directory containing the link,
+    // not the directory of its target. Resolve only the parent in the key.
+    let imported_base = import_path.parent().unwrap_or(env.base_dir);
+    let cache_path = match (imported_base.canonicalize(), import_path.file_name()) {
+        (Ok(base), Some(name)) => base.join(name),
+        _ => import_path.clone(),
+    };
 
     let cache_context = ImportContext {
         declared_theory,
         caller_theory: policy.caller_theory,
         classical_allowed: policy.classical_allowed,
     };
-    if let Some(result) = env.cache.get(&canonical, &source, &bindings, cache_context) {
+    if let Some(result) = env
+        .cache
+        .get(&cache_path, &source, &bindings, cache_context)
+    {
         return Ok(ImportedModule {
             result,
             replayed: false,
@@ -119,7 +128,6 @@ pub(super) fn resolve(
     for (name, term) in &bindings {
         import_scope.substitute(name, *term);
     }
-    let imported_base = import_path.parent().unwrap_or(env.base_dir);
     let result = replay_script(
         &imported_script,
         env.kernel,
@@ -152,8 +160,13 @@ pub(super) fn resolve(
             completed,
         });
     }
-    env.cache
-        .insert(&canonical, source, &bindings, cache_context, result.clone());
+    env.cache.insert(
+        &cache_path,
+        source,
+        &bindings,
+        cache_context,
+        result.clone(),
+    );
     Ok(ImportedModule {
         result,
         replayed: true,

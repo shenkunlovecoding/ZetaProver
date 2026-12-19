@@ -745,8 +745,8 @@ sort semantics and every catalogued statement are unchanged: the regenerated
    same run; only successes are memoized, and rolled-back sort transactions drop
    the sorts they memoized.
 2. **Sessions.**  `zeta_syntax::Session` and `zetaprover batch` reuse one kernel
-   and one import cache across scripts, so an import already checked in the
-   process is replayed from the cache.  Replay is now deterministic: private
+   and a parsed-source cache across scripts. As of v0.23.1, checked imports
+   are reused only within a root frame. Replay is deterministic: private
    parameter and binder atoms are canonical per replay world (module content
    digest), so two replays produce identical terms rather than merely equal
    statements.  A per-script parameter frame keeps one script's sorts out of the

@@ -118,3 +118,52 @@ fn a_frame_resets_the_values_but_keeps_the_totals() {
     assert_eq!(stats.lookups, 3, "counters accumulate across frames");
     assert_eq!(stats.hits, 1, "the new frame started with empty tables");
 }
+
+#[test]
+fn frame_restores_existing_variables_bound_to_fresh_function_sorts() {
+    for gvn in [false, true] {
+        let mut k = Kernel::new();
+        if gvn {
+            k.enable_gvn();
+        }
+        let y = k.atom("y");
+        k.ax_eq_refl(y).unwrap();
+        let frame = k.begin_frame();
+        let applied = k.app(y, &[k.consts().zero]);
+        k.assume(applied).unwrap();
+        assert!(k.term_is_function(y));
+        k.end_frame(frame);
+
+        // The arrow bound to y mentioned a variable allocated inside the frame.
+        k.assume(y).unwrap();
+        assert!(k.assume(applied).is_err());
+    }
+}
+
+#[test]
+fn nested_frames_restore_each_level_of_parameter_constraints() {
+    for gvn in [false, true] {
+        let mut k = Kernel::new();
+        if gvn {
+            k.enable_gvn();
+        }
+        let x = k.atom("x");
+        let y = k.atom("y");
+        k.ax_eq_refl(x).unwrap();
+        let outer = k.begin_frame();
+        k.assume(x).unwrap();
+        k.ax_eq_refl(y).unwrap();
+        let inner = k.begin_frame();
+        k.ax_le_refl(y).unwrap();
+        assert!(k.assume(y).is_err());
+        k.end_frame(inner);
+
+        assert!(k.ax_le_refl(x).is_err());
+        k.assume(y).unwrap();
+        k.end_frame(outer);
+
+        k.ax_le_refl(x).unwrap();
+        k.ax_le_refl(y).unwrap();
+        assert!(k.assume(x).is_err());
+    }
+}

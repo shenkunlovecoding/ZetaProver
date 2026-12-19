@@ -936,7 +936,7 @@ fn mixed_theory_batch_aggregates_caches_and_gvn() {
     );
     // Both pools contribute their GVN lookups to the aggregate line.
     assert!(
-        lines[5].contains("gvn: 0 of 2 derivations reused"),
+        lines[5].contains("gvn: 0 of 4 derivations reused"),
         "{stdout}"
     );
     assert!(lines[5].contains("sort "), "{stdout}");

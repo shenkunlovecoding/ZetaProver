@@ -658,17 +658,18 @@ fn flatten_module(
         }
     }
 
-    let final_step = if let Some(last) = script.steps.last() {
-        local_steps[&last.name].clone()
+    let (final_step, line) = if let Some(last) = script.steps.last() {
+        (local_steps[&last.name].clone(), last.line)
     } else if let Some(last) = script.imports.last() {
-        step_map
+        let imported = step_map
             .get(&last.name)
             .cloned()
             .ok_or_else(|| InlineError {
                 line: last.line,
                 step: Some(format!("import {}", last.name)),
                 message: "imported proof has no conclusion".to_owned(),
-            })?
+            })?;
+        (imported, last.line)
     } else {
         return Err(InlineError {
             line: 1,
@@ -705,7 +706,7 @@ fn flatten_module(
         state.steps.push((fresh, compact));
     }
 
-    if let Some(check) = &script.check {
+    let check = if let Some(check) = &script.check {
         let rewritten =
             rewrite_expr(&check.expr, &atom_map, &ref_map, state).map_err(|message| {
                 InlineError {
@@ -719,12 +720,35 @@ fn flatten_module(
             step: None,
             message: format!("in `check` directive: {message}"),
         })?;
-        if is_root {
-            state.root_check = Some(Check {
-                expr: compact,
-                line: check.line,
-            });
-        }
+        Some(Check {
+            expr: compact,
+            line: check.line,
+        })
+    } else {
+        None
+    };
+
+    let conclusion = state.thm_env.get(&final_step).ok_or_else(|| InlineError {
+        line,
+        step: Some(final_step.clone()),
+        message: "final step has no conclusion".to_owned(),
+    })?;
+    crate::script::validate_conclusion(
+        &mut state.kernel,
+        &state.term_env,
+        &mut AtomScope::top(),
+        *conclusion,
+        line,
+        state.steps.len(),
+        check.as_ref(),
+    )
+    .map_err(|err| InlineError {
+        line: err.line,
+        step: err.step,
+        message: err.message,
+    })?;
+    if is_root {
+        state.root_check = check;
     }
 
     Ok(ModuleExports {
@@ -812,15 +836,6 @@ fn rewrite_term(
             .cloned()
             .ok_or_else(|| format!("unknown term reference `${name}`")),
         TermExpr::List(items) => {
-            if items.len() == 3 {
-                if let TermExpr::Atom(head) = &items[2] {
-                    if matches!(head.as_str(), "≥" | ">") {
-                        let first = rewrite_term(&items[0], atoms, refs, state, bound)?;
-                        let second = rewrite_term(&items[1], atoms, refs, state, bound)?;
-                        return Ok(TermExpr::List(vec![first, second, items[2].clone()]));
-                    }
-                }
-            }
             let mut out = Vec::with_capacity(items.len());
             for item in items {
                 out.push(rewrite_term(item, atoms, refs, state, bound)?);

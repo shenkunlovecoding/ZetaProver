@@ -308,8 +308,8 @@ substitution, which is how a schema file is instantiated without a
 hand-written specialization file.  A binding that matches no free parameter, or
 that names a reserved constant, is rejected.
 
-Within one run, an import is checked at most once: the cache key is the
-canonical path, the source digest, the source text and the substitution vector.
+Within one root check the replay key includes the canonical parent directory,
+file name, exact source text, substitutions, theory and classical permissions.
 Reused steps are still listed in the trace, with an `import/cached/` rule
 prefix.  The cache is per process - imports are source replay, never a
 serialized theorem - and the imported file's final derivation must still be
@@ -327,7 +327,8 @@ NAME = RULE(...)
 check TERM
 ```
 
-`TERM` may contain `λx. body`; it is bracket-abstracted before interning. A `$name`
+`TERM` may contain `λx. body`; it is bracket-abstracted before interning.
+A bound `≥` or `>` shadows the corresponding binary syntax sugar. A `$name`
 reference inserts its already elaborated term and does not rebind its free
 parameters under a later lambda. The source helpers `exists_intro`,
 `assume_exists`, `unfold_exists`, `deduct_hyp`, and `ex_elim_infer` reuse exact
@@ -716,7 +717,7 @@ redex is therefore never silently reported as a normal form.
 
 Repeated proof subgraphs may be factored into lemmas or compressed using GVN. Compression must preserve the original dependency DAG and must not enlarge the trusted core.
 
-v0.17.0 implements the value-numbering half: a derivation is keyed by its value `(prop, hyps)`, both already interned, and a repeated value reuses the already-checked derivation instead of re-checking it (`--gvn`).  A *session* (`zetaprover batch`) additionally reuses an import cache across scripts in one process; replay is deterministic because private parameter and binder atoms are canonical per module content digest.  Both are untrusted optimizations: they only reuse `Thm` values the kernel produced itself, and `tools/verify_session.py` pins that every script checks to the same theorem and trace size either way.
+v0.17.0 implements the value-numbering half: a derivation is keyed by its value `(prop, hyps)`, both already interned, and a repeated value reuses the already-checked derivation instead of re-checking it (`--gvn`).  A *session* (`zetaprover batch`) additionally shares parsed import sources across scripts but replays checked imports anew in each root frame; replay is deterministic because private parameter and binder atoms are canonical per module content digest.  Both are untrusted optimizations: they only reuse `Thm` values the kernel produced itself, and `tools/verify_session.py` pins that every script checks to the same theorem and trace size either way.
 
 ## 11. Trust and Limitations
 

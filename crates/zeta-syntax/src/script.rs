@@ -86,20 +86,9 @@ fn check_root_theory(script: &Script, kernel: &Kernel) -> Result<(), ExecError> 
 
 /// A long-lived checking session.
 ///
-/// A [`Session`] owns one [`Kernel`] plus one import cache, so the two things
-/// that make repeated checking expensive amortize across scripts:
-///
-/// * an import that a previous script already checked is copied into the trace
-///   instead of being replayed (the cache key is path + content digest +
-///   substitution vector + declared theory + effective caller permission, so
-///   *unbound* imports are shared only under compatible theory permissions).
-///
-/// Every script still gets a fresh [`AtomScope`] and a parameter frame, so one
-/// script's free parameters can never be pinned by another script's sorts.
-/// Replays are shared only because private atoms are canonical per module
-/// content digest, which makes the reused terms *identical* rather than merely
-/// equal statements.  Nothing about the trust model changes: a session produces
-/// theorems the kernel derived in this process.
+/// Sessions share the term arena and parsed imports, not checked results.
+/// Every root replays its dependency graph in a fresh parameter frame so
+/// even constraints from intermediate steps and checks are re-established.
 pub struct Session {
     kernel: Kernel,
     cache: ReplayCache,
@@ -168,6 +157,7 @@ impl Session {
             0,
             top,
         );
+        self.cache.end_frame();
         self.kernel.end_frame(frame);
         let result = outcome?;
         let proof_dag = result.proof_dag;
@@ -180,7 +170,7 @@ impl Session {
         })
     }
 
-    /// Number of imports cached in this session.
+    /// Number of distinct imported source texts parsed in this session.
     pub fn cached_imports(&self) -> usize {
         self.cache.len()
     }
@@ -364,36 +354,68 @@ fn run_script_inner(
         });
     };
 
+    validate_conclusion(
+        kernel,
+        &term_env,
+        scope,
+        conclusion,
+        executed.last().map(|step| step.line).unwrap_or(1),
+        executed.len(),
+        script.check.as_ref(),
+    )?;
+
+    let proof_dag = crate::proof_dag::build(script, &executed, &import_graphs, &dynamic_parents);
+    Ok(RunResult {
+        steps: executed,
+        conclusion,
+        thms: thm_env,
+        terms: term_env,
+        atoms: scope.bindings().clone(),
+        uses_classical,
+        proof_dag,
+        used_axioms: used_axioms.into_iter().collect(),
+    })
+}
+
+/// Check every module boundary, including those removed by import inlining.
+pub(crate) fn validate_conclusion(
+    kernel: &mut Kernel,
+    term_env: &HashMap<String, TermId>,
+    scope: &mut AtomScope,
+    conclusion: Thm,
+    line: usize,
+    completed: usize,
+    check: Option<&Check>,
+) -> Result<(), ExecError> {
     // A proof script may use `assume`/`deduct` internally, but the final
     // derivation must be closed.  Ask the kernel gate directly so the
     // executor and the trusted core agree on the condition.
     if let Err(err) = kernel.close(&conclusion) {
-        let line = executed.last().map(|step| step.line).unwrap_or(1);
         return Err(ExecError {
             line,
             step: None,
             message: format!(
                 "proof is not closed: {err}\n  use `deduct` to discharge the remaining hypotheses"
             ),
-            completed: executed.len(),
+            completed,
         });
     }
 
-    if let Some(check) = &script.check {
+    if let Some(check) = check {
         let expected =
-            term_text::intern_scoped(kernel, &term_env, scope, &check.expr).map_err(|message| {
+            term_text::intern_scoped(kernel, term_env, scope, &check.expr).map_err(|message| {
                 ExecError {
                     line: check.line,
                     step: None,
                     message,
-                    completed: executed.len(),
+                    completed,
                 }
             })?;
         kernel.ensure_prop(expected).map_err(|err| ExecError {
             line: check.line,
             step: None,
             message: format!("check target: {err}"),
-            completed: executed.len(),
+            completed,
         })?;
         if expected != conclusion.prop()
             && !crate::target_check::equivalent(kernel, expected, conclusion.prop())
@@ -413,20 +435,9 @@ fn run_script_inner(
                 line: check.line,
                 step: None,
                 message,
-                completed: executed.len(),
+                completed,
             });
         }
     }
-
-    let proof_dag = crate::proof_dag::build(script, &executed, &import_graphs, &dynamic_parents);
-    Ok(RunResult {
-        steps: executed,
-        conclusion,
-        thms: thm_env,
-        terms: term_env,
-        atoms: scope.bindings().clone(),
-        uses_classical,
-        proof_dag,
-        used_axioms: used_axioms.into_iter().collect(),
-    })
+    Ok(())
 }
