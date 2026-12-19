@@ -1,0 +1,11 @@
+# Apply a bounded universal without spelling out either its expansion or the MP chain.
+theory zf
+import defs = "../../library/foundation/bounded/defs.zp"
+import elim = "../../library/foundation/bounded/ball_elim.zp" (P := P)
+term All = (a P $defs::Ball)
+h = assume($All)
+all = normalize(@h)
+member = assume((x a ∈))
+value = specialize(@elim::ball_elim, a, x, @all, @member)
+result = deduct2(@value, (x a ∈), $All)
+check ($All ((x a ∈) (x P) →) →)

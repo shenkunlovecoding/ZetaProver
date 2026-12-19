@@ -1,0 +1,10 @@
+# Replay every named theorem in a new parameter scope.
+theory zf
+import lib = "../../../library/foundation/quant/distribution.zp" (P := λu. (u b ∈), Q := λu. (u c ∈))
+
+use_quant_forall_and_split = normalize(@lib::quant_forall_and_split)
+use_quant_forall_and_merge = normalize(@lib::quant_forall_and_merge)
+use_quant_forall_and_iff = normalize(@lib::quant_forall_and_iff)
+use_quant_exists_or_split = normalize(@lib::quant_exists_or_split)
+use_quant_exists_or_merge = normalize(@lib::quant_exists_or_merge)
+use_quant_exists_or_iff = normalize(@lib::quant_exists_or_iff)

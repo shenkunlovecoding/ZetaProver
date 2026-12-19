@@ -1,0 +1,5016 @@
+{
+  "schema": "zeta-foundation-1",
+  "scope": "M1",
+  "toolchain": {
+    "rules_sha256": "73c26ebc8efc5a2dbc3decfe26734cec3f14e55440109fbea7466dea34e33810",
+    "checker_source_sha256": {
+      "Cargo.lock": "2a44c71b8d93e0c7fd9cb9ad1fdc0ba4ef1b2c4350bc2d175d714f51bad6f110",
+      "Cargo.toml": "763087c7704be700ecd90f6663e75201784d84f04b0b3ad3a93bf611d402060b",
+      "crates/zeta-cli/Cargo.toml": "4e6a426a4f66d194e9a430eae3477b00f0fd0ce40b9a3eb6ab7ab600ef5ec6b8",
+      "crates/zeta-cli/src/main.rs": "4e41a8130243b76af6ed9124b5e0947d748b7e8c9f9af149efc17061c7df6aef",
+      "crates/zeta-core/Cargo.toml": "fc2b30d22028cbd2a366b8f5c7d4459234343871adf944cc4a5438edaa451277",
+      "crates/zeta-core/src/error.rs": "68c88722e8522d41afc8dd41b99ec7f9a4d2df60fb6aebc1f7f9cd2595879951",
+      "crates/zeta-core/src/gvn.rs": "38632da1ed16794a5ba57a1cb91b170d9d3172e957542bc374e6f973fbd57963",
+      "crates/zeta-core/src/kernel.rs": "ae515b6f5f632e761dd7b8884b745327d75f38a07ae7e3d1847fe4cc05864631",
+      "crates/zeta-core/src/lib.rs": "edb91db3eb7d8afaae7539982ee5734aecac70e02d4cbdb158905ba76c7d8b15",
+      "crates/zeta-core/src/mode.rs": "a7135fa525450df52da34e631bac71d7e51e547f67da9902f845ea440077dd34",
+      "crates/zeta-core/src/sort.rs": "60b862b7820c4d4482e24222b4aab83c7d1172ff37140bbc2728e9e2b9e295ec",
+      "crates/zeta-core/src/term.rs": "0d3cc7059a0651cd14b2c02859a626887c2f0c2f556ae9c8653f17f16e2a5540",
+      "crates/zeta-syntax/Cargo.toml": "90068c2bf500733c15620e4ccc9dd73377c347fbbdf83e6242ff3655437c6c34",
+      "crates/zeta-syntax/src/bracket.rs": "f438a74e0e93d303789a7e0432ffb4505269b7215b09b0cade89a3a85c5ff588",
+      "crates/zeta-syntax/src/display.rs": "56f322c6585ba8adb1512d06588b6a10e1238b60d66079ca0867b2c4fbb8dd18",
+      "crates/zeta-syntax/src/execution.rs": "bdb1b75fb8591c4927aade6ea69652dac467bfcc22b8d8c8da483eba2ebcc1e2",
+      "crates/zeta-syntax/src/import_bindings.rs": "e782532e2d50496a0f8a599bf7315796c3d4806cf07152e9f3148bf0293d7a76",
+      "crates/zeta-syntax/src/import_exports.rs": "a2384f087fd34e8b88749e8e082bd427ac61f77d1f9b58884ee01db9a6e0f9d0",
+      "crates/zeta-syntax/src/import_replay.rs": "22b618cfbdb58108f9d8f835e87142ed3c014148673f8ad163891a100873d91c",
+      "crates/zeta-syntax/src/inline.rs": "dd08db8c2b4a9449a4c7a532c232db0e842713cabc114d36cd190154f706b490",
+      "crates/zeta-syntax/src/lib.rs": "d9f718e10a6ad513b0a20e0d589b228a95ea80984eac677a46a8c600d6be6607",
+      "crates/zeta-syntax/src/macros.rs": "3372a7ef17dd06e57b64efe1862a83c2107986ce1e4c0a53eee8159a45940dd2",
+      "crates/zeta-syntax/src/proof_dag.rs": "b8dfa82ad054dc8273ff77dddadb9db5d329df8e450428c49b50da67719fa3cf",
+      "crates/zeta-syntax/src/replay_state.rs": "e1e79818ca40a2d00cec70cb428361312c5e7b0dfddb45cf8017b5cadf822f5a",
+      "crates/zeta-syntax/src/rules.rs": "7f82bb5f9844e0693078311da7dd4d4f9faab8f15fff49486afcb05a9363b062",
+      "crates/zeta-syntax/src/script.rs": "6be0d27df18d35e5cf4d4bcf3b310fef82af37601b044cea0d626b4b1544cfbc",
+      "crates/zeta-syntax/src/script_ast.rs": "593c1a9e13bb2f73c07afdedcdfbeda653bf21df390eb5c959a13463d392f14a",
+      "crates/zeta-syntax/src/script_call.rs": "a89dc48e05d73773e0639d88eeff54948e41b2b34505b69eca85d4ee37f6bf34",
+      "crates/zeta-syntax/src/script_executor.rs": "3f66e631defb575880ca4fc544a9b65a5311f266c5cfb4dd06de621135d6e50a",
+      "crates/zeta-syntax/src/script_parser.rs": "3271e400c7952872ac75ebdce5cf030637f4ce9f1f00f645c69c9b7f4b819fcb",
+      "crates/zeta-syntax/src/target_check.rs": "416efed6a9d71dad493a7c2a455dc2aab29df641d0958e0e57e8181916adb25e",
+      "crates/zeta-syntax/src/term_text.rs": "27ad1c634582ff8387a8566f5d5408759b6f55a4408813c35e121bc89621f6f2"
+    }
+  },
+  "entries": [
+    {
+      "id": "foundation.bounded.ball_and_intro",
+      "module": "library/foundation/bounded/ball_and_intro.zp",
+      "source": "library/foundation/bounded/ball_and_intro.zp",
+      "export": "ball_and_intro",
+      "step": "ball_and_intro",
+      "theory": "zf",
+      "proposition": "∀x. (∀y. ((y ∈ x) → P(y)) → (∀y. ((y ∈ x) → Q(y)) → ∀y. ((y ∈ x) → (P(y) ∧ Q(y)))))",
+      "expected_rpn": "(((→ (∀ ((S ((→ B) (∈ C) B) B) (P I B) C) B) B) ((→ (∀ ((S ((→ B) (∈ C) B) B) (Q I B) C) B) B) (∀ ((S ((→ B) (∈ C) B) B) ((∧ P B) Q S) C) B) S) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ball_and_intro.zp"
+      ],
+      "verification": {
+        "steps": 96,
+        "input_sha256": "9ef3e25e71af078b86d8726547f12c99b6a3265fe8d9324ac95a929c78ea79f7",
+        "dependency_sha256": {
+          "library/foundation/bounded/ball_and_intro.zp": "9ef3e25e71af078b86d8726547f12c99b6a3265fe8d9324ac95a929c78ea79f7"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 96,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ball_and_left",
+      "module": "library/foundation/bounded/ball_and_left.zp",
+      "source": "library/foundation/bounded/ball_and_left.zp",
+      "export": "ball_and_left",
+      "step": "ball_and_left",
+      "theory": "zf",
+      "proposition": "∀x. (∀y. ((y ∈ x) → (P(y) ∧ Q(y))) → ∀y. ((y ∈ x) → P(y)))",
+      "expected_rpn": "(((→ (∀ ((S ((→ B) (∈ C) B) B) ((∧ (P I B) B) (Q I B) S) C) B) B) (∀ ((S ((→ B) (∈ C) B) B) P C) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_left",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ball_and_left.zp"
+      ],
+      "verification": {
+        "steps": 69,
+        "input_sha256": "3582b770f04ad371ad649639d9a20dc3a1b41c3fb3a186076ad1600c361e4e3c",
+        "dependency_sha256": {
+          "library/foundation/bounded/ball_and_left.zp": "3582b770f04ad371ad649639d9a20dc3a1b41c3fb3a186076ad1600c361e4e3c"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 69,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_left",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ball_and_right",
+      "module": "library/foundation/bounded/ball_and_right.zp",
+      "source": "library/foundation/bounded/ball_and_right.zp",
+      "export": "ball_and_right",
+      "step": "ball_and_right",
+      "theory": "zf",
+      "proposition": "∀x. (∀y. ((y ∈ x) → (P(y) ∧ Q(y))) → ∀y. ((y ∈ x) → Q(y)))",
+      "expected_rpn": "(((→ (∀ ((S ((→ B) (∈ C) B) B) ((∧ (P I B) B) (Q I B) S) C) B) B) (∀ ((S ((→ B) (∈ C) B) B) Q C) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ball_and_right.zp"
+      ],
+      "verification": {
+        "steps": 69,
+        "input_sha256": "02f2d7f6f2c5135a51c328d5b384587613bc7ea695ca6e3ee00298aff2e52773",
+        "dependency_sha256": {
+          "library/foundation/bounded/ball_and_right.zp": "02f2d7f6f2c5135a51c328d5b384587613bc7ea695ca6e3ee00298aff2e52773"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 69,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ball_elim",
+      "module": "library/foundation/bounded/ball_elim.zp",
+      "source": "library/foundation/bounded/ball_elim.zp",
+      "export": "ball_elim",
+      "step": "ball_elim",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (∀y. ((y ∈ x) → P(y)) → ((y ∈ x) → P(y)))",
+      "expected_rpn": "((∀ ((B (→ (∀ ((S ((→ B) (∈ C) B) B) (P I B) C) B) B) B) ((S ((→ B) (∈ C) B) B) P C) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ball_elim.zp"
+      ],
+      "verification": {
+        "steps": 62,
+        "input_sha256": "0dd8bc95899bc3334604844efac5e4190fbcbf862bdfa54ffa038e1a7ef196aa",
+        "dependency_sha256": {
+          "library/foundation/bounded/ball_elim.zp": "0dd8bc95899bc3334604844efac5e4190fbcbf862bdfa54ffa038e1a7ef196aa"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 62,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ball_mono",
+      "module": "library/foundation/bounded/ball_mono.zp",
+      "source": "library/foundation/bounded/ball_mono.zp",
+      "export": "ball_mono",
+      "step": "ball_mono",
+      "theory": "zf",
+      "proposition": "∀x. (∀y. ((y ∈ x) → (P(y) → Q(y))) → (∀y. ((y ∈ x) → P(y)) → ∀y. ((y ∈ x) → Q(y))))",
+      "expected_rpn": "(((→ (∀ ((S ((→ B) (∈ C) B) B) ((→ (P I B) B) (Q I B) S) C) B) B) ((→ (∀ ((S ((→ B) (∈ C) B) B) P C) B) B) (∀ ((S ((→ B) (∈ C) B) B) Q C) B) S) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ball_mono.zp"
+      ],
+      "verification": {
+        "steps": 94,
+        "input_sha256": "5868c1daeaac9c051154cda355c5015bcf986ee845c000ccacc34ed6893a088b",
+        "dependency_sha256": {
+          "library/foundation/bounded/ball_mono.zp": "5868c1daeaac9c051154cda355c5015bcf986ee845c000ccacc34ed6893a088b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 94,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ball_of_forall",
+      "module": "library/foundation/bounded/ball_of_forall.zp",
+      "source": "library/foundation/bounded/ball_of_forall.zp",
+      "export": "ball_of_forall",
+      "step": "ball_of_forall",
+      "theory": "zf",
+      "proposition": "∀x. (∀x. P(x) → ∀y. ((y ∈ x) → P(y)))",
+      "expected_rpn": "(((((P I B) ∀) →) (∀ ((S ((→ B) (∈ C) B) B) P C) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ball_of_forall.zp"
+      ],
+      "verification": {
+        "steps": 38,
+        "input_sha256": "ead0807db3af0d38436910c0c98b7085b1f8b245d6a78934bd4e0544109212cb",
+        "dependency_sha256": {
+          "library/foundation/bounded/ball_of_forall.zp": "ead0807db3af0d38436910c0c98b7085b1f8b245d6a78934bd4e0544109212cb"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 38,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ball_of_subset",
+      "module": "library/foundation/bounded/ball_of_subset.zp",
+      "source": "library/foundation/bounded/ball_of_subset.zp",
+      "export": "ball_of_subset",
+      "step": "ball_of_subset",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (∀z. ((z ∈ x) → (z ∈ y)) → (∀x. ((x ∈ y) → P(x)) → ∀y. ((y ∈ x) → P(y))))",
+      "expected_rpn": "((∀ ((S ((→ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) B) B) (((→ (∀ ((S ((→ B) (∈ C) B) B) (P I B) C) B) B) C) (∀ ((S ((→ B) (∈ C) B) B) P C) B) B) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ball_of_subset.zp"
+      ],
+      "verification": {
+        "steps": 108,
+        "input_sha256": "79e708aabe52e704d93bf7450be24a7ed4bf3e0f9865735ab6aed268464100ea",
+        "dependency_sha256": {
+          "library/foundation/bounded/ball_of_subset.zp": "79e708aabe52e704d93bf7450be24a7ed4bf3e0f9865735ab6aed268464100ea"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 108,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_and_left",
+      "module": "library/foundation/bounded/bex_and_left.zp",
+      "source": "library/foundation/bounded/bex_and_left.zp",
+      "export": "bex_and_left",
+      "step": "bex_and_left",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. ((y ∈ x) ∧ (P(y) ∧ Q(y))) → ∃y. ((y ∈ x) ∧ P(y)))",
+      "expected_rpn": "(((→ (∃ ((S ((∧ B) (∈ C) B) B) ((∧ (P I B) B) (Q I B) S) C) B) B) (∃ ((S ((∧ B) (∈ C) B) B) P C) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_and_left.zp"
+      ],
+      "verification": {
+        "steps": 73,
+        "input_sha256": "8de686717953260fd2507dd33d9a864a4923953cca9a31f27cb00a74c4aaa8fe",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_and_left.zp": "8de686717953260fd2507dd33d9a864a4923953cca9a31f27cb00a74c4aaa8fe"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 73,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_and_of_ball",
+      "module": "library/foundation/bounded/bex_and_of_ball.zp",
+      "source": "library/foundation/bounded/bex_and_of_ball.zp",
+      "export": "bex_and_of_ball",
+      "step": "bex_and_of_ball",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. ((y ∈ x) ∧ P(y)) → (∀y. ((y ∈ x) → Q(y)) → ∃y. ((y ∈ x) ∧ (P(y) ∧ Q(y)))))",
+      "expected_rpn": "(((→ (∃ ((S ((∧ B) (∈ C) B) B) (P I B) C) B) B) ((→ (∀ ((S ((→ B) (∈ C) B) B) (Q I B) C) B) B) (∃ ((S ((∧ B) (∈ C) B) B) ((∧ P B) Q S) C) B) S) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_and_of_ball.zp"
+      ],
+      "verification": {
+        "steps": 100,
+        "input_sha256": "373bdfae03e02b95fb5222889724794ab26556e6635ea211d507dc46af442724",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_and_of_ball.zp": "373bdfae03e02b95fb5222889724794ab26556e6635ea211d507dc46af442724"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 100,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_and_right",
+      "module": "library/foundation/bounded/bex_and_right.zp",
+      "source": "library/foundation/bounded/bex_and_right.zp",
+      "export": "bex_and_right",
+      "step": "bex_and_right",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. ((y ∈ x) ∧ (P(y) ∧ Q(y))) → ∃y. ((y ∈ x) ∧ Q(y)))",
+      "expected_rpn": "(((→ (∃ ((S ((∧ B) (∈ C) B) B) ((∧ (P I B) B) (Q I B) S) C) B) B) (∃ ((S ((∧ B) (∈ C) B) B) Q C) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_and_right.zp"
+      ],
+      "verification": {
+        "steps": 73,
+        "input_sha256": "69f6c6e3786783897bdc5793ecd6c8c416e0278f4bb307538c5667586af3cd58",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_and_right.zp": "69f6c6e3786783897bdc5793ecd6c8c416e0278f4bb307538c5667586af3cd58"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 73,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_elim",
+      "module": "library/foundation/bounded/bex_elim.zp",
+      "source": "library/foundation/bounded/bex_elim.zp",
+      "export": "bex_elim",
+      "step": "bex_elim",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. ((y ∈ x) ∧ P(y)) → (∀y. ((y ∈ x) → (P(y) → R)) → R))",
+      "expected_rpn": "(((→ (∃ ((S ((∧ B) (∈ C) B) B) (P I B) C) B) B) ((→ (∀ ((S ((→ B) (∈ C) B) B) ((→ P B) R C) C) B) B) R C) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_elim.zp"
+      ],
+      "verification": {
+        "steps": 71,
+        "input_sha256": "218488dcc87521c6b9cd6543bb77ffb72c2422953829965fc5dbb3195aee5550",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_elim.zp": "218488dcc87521c6b9cd6543bb77ffb72c2422953829965fc5dbb3195aee5550"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 71,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_exists",
+      "module": "library/foundation/bounded/bex_exists.zp",
+      "source": "library/foundation/bounded/bex_exists.zp",
+      "export": "bex_exists",
+      "step": "bex_exists",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. ((y ∈ x) ∧ P(y)) → ∃x. P(x))",
+      "expected_rpn": "(((→ (∃ ((S ((∧ B) (∈ C) B) B) (P I B) C) B) B) (P ∃) C) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_exists.zp"
+      ],
+      "verification": {
+        "steps": 43,
+        "input_sha256": "b34202627cc85f9f46ed5e67a6fe85cf96de08bdd1a3034f1f01d54886b24b4a",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_exists.zp": "b34202627cc85f9f46ed5e67a6fe85cf96de08bdd1a3034f1f01d54886b24b4a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 43,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_intro",
+      "module": "library/foundation/bounded/bex_intro.zp",
+      "source": "library/foundation/bounded/bex_intro.zp",
+      "export": "bex_intro",
+      "step": "bex_intro",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ((y ∈ x) → (P(y) → ∃y. ((y ∈ x) ∧ P(y))))",
+      "expected_rpn": "((∀ ((S ((→ B) (∈ C) B) B) (((→ P B) C) (∃ ((S ((∧ B) (∈ C) B) B) P C) B) B) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_intro.zp"
+      ],
+      "verification": {
+        "steps": 60,
+        "input_sha256": "f980573abc84bc87ef7dd537330bc670e13bfee8fcf14596a1ad868307371d8a",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_intro.zp": "f980573abc84bc87ef7dd537330bc670e13bfee8fcf14596a1ad868307371d8a"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 60,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_mono",
+      "module": "library/foundation/bounded/bex_mono.zp",
+      "source": "library/foundation/bounded/bex_mono.zp",
+      "export": "bex_mono",
+      "step": "bex_mono",
+      "theory": "zf",
+      "proposition": "∀x. (∀y. ((y ∈ x) → (P(y) → Q(y))) → (∃y. ((y ∈ x) ∧ P(y)) → ∃y. ((y ∈ x) ∧ Q(y))))",
+      "expected_rpn": "(((→ (∀ ((S ((→ B) (∈ C) B) B) ((→ (P I B) B) (Q I B) S) C) B) B) ((→ (∃ ((S ((∧ B) (∈ C) B) B) P C) B) B) (∃ ((S ((∧ B) (∈ C) B) B) Q C) B) S) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_mono.zp"
+      ],
+      "verification": {
+        "steps": 98,
+        "input_sha256": "557923e4882ca179c0313f32ca44f05083d0c56cbbc0e4cb27292799532a7cd9",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_mono.zp": "557923e4882ca179c0313f32ca44f05083d0c56cbbc0e4cb27292799532a7cd9"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 98,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_nonempty",
+      "module": "library/foundation/bounded/bex_nonempty.zp",
+      "source": "library/foundation/bounded/bex_nonempty.zp",
+      "export": "bex_nonempty",
+      "step": "bex_nonempty",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. ((y ∈ x) ∧ P(y)) → ∃y. (y ∈ x))",
+      "expected_rpn": "(((→ (∃ ((S ((∧ B) (∈ C) B) B) (P I B) C) B) B) (∃ (∈ C) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_left",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_nonempty.zp"
+      ],
+      "verification": {
+        "steps": 45,
+        "input_sha256": "cca0e39a5339c70f25ab334b877d86da2a15c2b3b78e28ed4e7cef43f987fc03",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_nonempty.zp": "cca0e39a5339c70f25ab334b877d86da2a15c2b3b78e28ed4e7cef43f987fc03"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 45,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_left",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_of_nonempty_ball",
+      "module": "library/foundation/bounded/bex_of_nonempty_ball.zp",
+      "source": "library/foundation/bounded/bex_of_nonempty_ball.zp",
+      "export": "bex_of_nonempty_ball",
+      "step": "bex_of_nonempty_ball",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. (y ∈ x) → (∀y. ((y ∈ x) → P(y)) → ∃y. ((y ∈ x) ∧ P(y))))",
+      "expected_rpn": "(((→ (∃ (∈ C) B) B) ((→ (∀ ((S ((→ B) (∈ C) B) B) (P I B) C) B) B) (∃ ((S ((∧ B) (∈ C) B) B) P C) B) S) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_of_nonempty_ball.zp"
+      ],
+      "verification": {
+        "steps": 72,
+        "input_sha256": "d38c7a4b041c8107b425e2fe5e99eb7baf326cb80487eafe5a6b0de8a0db2aa1",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_of_nonempty_ball.zp": "d38c7a4b041c8107b425e2fe5e99eb7baf326cb80487eafe5a6b0de8a0db2aa1"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 72,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_of_subset",
+      "module": "library/foundation/bounded/bex_of_subset.zp",
+      "source": "library/foundation/bounded/bex_of_subset.zp",
+      "export": "bex_of_subset",
+      "step": "bex_of_subset",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (∀z. ((z ∈ x) → (z ∈ y)) → (∃y. ((y ∈ x) ∧ P(y)) → ∃x. ((x ∈ y) ∧ P(x))))",
+      "expected_rpn": "((∀ ((S ((→ B) ((∀ B) ((B (S ((→ B) (∈ C) B) B) B) (∈ C) C) B) B) B) ((B (→ (∃ ((S ((∧ B) (∈ C) B) B) (P I B) C) B) B) B) (∃ ((S ((∧ B) (∈ C) B) B) P C) B) C) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_of_subset.zp"
+      ],
+      "verification": {
+        "steps": 114,
+        "input_sha256": "21f3419674fea7e1d354e4e8976ba8dd030255b0b4efff9570dcfe7a6ca5af83",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_of_subset.zp": "21f3419674fea7e1d354e4e8976ba8dd030255b0b4efff9570dcfe7a6ca5af83"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 114,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_unique_eq",
+      "module": "library/foundation/bounded/bex_unique_eq.zp",
+      "source": "library/foundation/bounded/bex_unique_eq.zp",
+      "export": "bex_unique_eq",
+      "step": "bex_unique_eq",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ∀z. (∃y. (((y ∈ x) ∧ P(y)) ∧ ∀z. (((z ∈ x) ∧ P(z)) → (z = y))) → (((y ∈ x) ∧ P(y)) → (((z ∈ x) ∧ P(z)) → (y = z))))",
+      "expected_rpn": "((∀ ((∀ B) ((B (B (→ (∃ ((S ((∧ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) ((∀ B) ((B (S ((→ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) B) (= C) C) B) S) B) B) B) B) ((S ((B B) ((→ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) B) ((B (S ((→ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) B) = C) S) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_unique_eq.zp"
+      ],
+      "verification": {
+        "steps": 197,
+        "input_sha256": "a944fa6236dd0638761201f321329d668b07fc69fa6338ad72fa7cd52238a24c",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_unique_eq.zp": "a944fa6236dd0638761201f321329d668b07fc69fa6338ad72fa7cd52238a24c"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 196,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_unique_exists",
+      "module": "library/foundation/bounded/bex_unique_exists.zp",
+      "source": "library/foundation/bounded/bex_unique_exists.zp",
+      "export": "bex_unique_exists",
+      "step": "bex_unique_exists",
+      "theory": "zf",
+      "proposition": "∀x. (∃y. (((y ∈ x) ∧ P(y)) ∧ ∀z. (((z ∈ x) ∧ P(z)) → (z = y))) → ∃y. ((y ∈ x) ∧ P(y)))",
+      "expected_rpn": "(((→ (∃ ((S ((∧ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) ((∀ B) ((B (S ((→ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) B) (= C) C) B) S) B) B) (∃ ((S ((∧ B) (∈ C) B) B) P C) B) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_left",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_unique_exists.zp"
+      ],
+      "verification": {
+        "steps": 88,
+        "input_sha256": "4a9535d45df4dcea0ebd72b4742948ff13f58ab292bb04919a03e7f1c7e08eb0",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_unique_exists.zp": "4a9535d45df4dcea0ebd72b4742948ff13f58ab292bb04919a03e7f1c7e08eb0"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 87,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_left",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_unique_intro",
+      "module": "library/foundation/bounded/bex_unique_intro.zp",
+      "source": "library/foundation/bounded/bex_unique_intro.zp",
+      "export": "bex_unique_intro",
+      "step": "bex_unique_intro",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (((y ∈ x) ∧ P(y)) → (∀z. (((z ∈ x) ∧ P(z)) → (z = y)) → ∃y. (((y ∈ x) ∧ P(y)) ∧ ∀z. (((z ∈ x) ∧ P(z)) → (z = y)))))",
+      "expected_rpn": "((∀ ((S ((→ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) ((C ((→ B) ((∀ B) ((B (S ((→ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) B) (= C) C) B) B) B) (∃ ((S ((∧ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) ((∀ B) ((B (S ((→ B) ((S ((∧ B) (∈ C) B) B) P C) B) B) B) (= C) C) B) S) B) S) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_unique_intro.zp"
+      ],
+      "verification": {
+        "steps": 134,
+        "input_sha256": "c1051f5d3b41ad1dc75089a158ee3b04e17d41c3b23fb5b0d03ea2d6b31ea1fd",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_unique_intro.zp": "c1051f5d3b41ad1dc75089a158ee3b04e17d41c3b23fb5b0d03ea2d6b31ea1fd"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 133,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.bex_unique_of_exists",
+      "module": "library/foundation/bounded/bex_unique_of_exists.zp",
+      "source": "library/foundation/bounded/bex_unique_of_exists.zp",
+      "export": "bex_unique_of_exists",
+      "step": "bex_unique_of_exists",
+      "theory": "zf",
+      "proposition": "(∃x. ((x ∈ a) ∧ P(x)) → (∀x. (((x ∈ a) ∧ P(x)) → ∀y. (((y ∈ a) ∧ P(y)) → (y = x))) → ∃x. (((x ∈ a) ∧ P(x)) ∧ ∀y. (((y ∈ a) ∧ P(y)) → (y = x)))))",
+      "expected_rpn": "((((∧ (∈ a C) B) P S) ∃) ((((→ ((∧ (∈ a C) B) P S) B) (∀ (((→ ((∧ (∈ a C) B) P S) B) S) (= C) B) B) S) ∀) (((∧ ((∧ (∈ a C) B) P S) B) (∀ (((→ ((∧ (∈ a C) B) P S) B) S) (= C) B) B) S) ∃) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/bex_unique_of_exists.zp"
+      ],
+      "verification": {
+        "steps": 57,
+        "input_sha256": "71886d287909761d13bcd8a9635cecb7fc5f3901993be084372b6fdda0760913",
+        "dependency_sha256": {
+          "library/foundation/bounded/bex_unique_of_exists.zp": "71886d287909761d13bcd8a9635cecb7fc5f3901993be084372b6fdda0760913"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 56,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ball_mem",
+      "module": "library/foundation/bounded/defs.zp",
+      "source": "library/foundation/bounded/defs.zp",
+      "export": "ball_mem",
+      "step": "ball_mem",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. ((y ∈ x) → (y ∈ x))",
+      "expected_rpn": "((∀ ((S ((→ B) (∈ C) B) B) (∈ C) S) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym"
+      ],
+      "clients": [
+        "examples/foundation/bounded/defs.zp"
+      ],
+      "verification": {
+        "steps": 30,
+        "input_sha256": "00ff2ec4e177386e82bfd83e60876159af7502a2d0fdd623239b3692214142bf",
+        "dependency_sha256": {
+          "library/foundation/bounded/defs.zp": "00ff2ec4e177386e82bfd83e60876159af7502a2d0fdd623239b3692214142bf"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 30,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ex_unique_eq",
+      "module": "library/foundation/bounded/ex_unique_eq.zp",
+      "source": "library/foundation/bounded/ex_unique_eq.zp",
+      "export": "ex_unique_eq",
+      "step": "ex_unique_eq",
+      "theory": "zf",
+      "proposition": "∀x. ∀y. (∃x. (P(x) ∧ ∀y. (P(y) → (y = x))) → (P(x) → (P(y) → (x = y))))",
+      "expected_rpn": "((∀ ((((((∧ P B) (∀ (((→ P B) S) (= C) B) B) S) ∃) →) B) ((B (→ P B) B) (((→ P B) S) = B) S) B) B) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_eq_trans",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ex_unique_eq.zp"
+      ],
+      "verification": {
+        "steps": 78,
+        "input_sha256": "bcbf2c51d4296db4babe416f895325d8f51a318db0066a0f43111d6e75a67313",
+        "dependency_sha256": {
+          "library/foundation/bounded/ex_unique_eq.zp": "bcbf2c51d4296db4babe416f895325d8f51a318db0066a0f43111d6e75a67313"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 77,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_eq_trans",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ex_unique_exists",
+      "module": "library/foundation/bounded/ex_unique_exists.zp",
+      "source": "library/foundation/bounded/ex_unique_exists.zp",
+      "export": "ex_unique_exists",
+      "step": "ex_unique_exists",
+      "theory": "zf",
+      "proposition": "(∃x. (P(x) ∧ ∀y. (P(y) → (y = x))) → ∃x. P(x))",
+      "expected_rpn": "((((∧ P B) (∀ (((→ P B) S) (= C) B) B) S) ∃) (P ∃) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_S",
+        "ax_and_left",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ex_unique_exists.zp"
+      ],
+      "verification": {
+        "steps": 23,
+        "input_sha256": "8fd8534b0a4888c5381e2fb4ea585d7689e440ce844493199b40c37889851ee9",
+        "dependency_sha256": {
+          "library/foundation/bounded/ex_unique_exists.zp": "8fd8534b0a4888c5381e2fb4ea585d7689e440ce844493199b40c37889851ee9"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 22,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_S",
+            "ax_and_left",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ex_unique_intro",
+      "module": "library/foundation/bounded/ex_unique_intro.zp",
+      "source": "library/foundation/bounded/ex_unique_intro.zp",
+      "export": "ex_unique_intro",
+      "step": "ex_unique_intro",
+      "theory": "zf",
+      "proposition": "∀x. (P(x) → (∀y. (P(y) → (y = x)) → ∃x. (P(x) ∧ ∀y. (P(y) → (y = x)))))",
+      "expected_rpn": "(((→ P B) ((→ (∀ (((→ P B) S) (= C) B) B) B) (((∧ P B) (∀ (((→ P B) S) (= C) B) B) S) ∃) C) S) ∀)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ex_unique_intro.zp"
+      ],
+      "verification": {
+        "steps": 40,
+        "input_sha256": "1dc249f75a16ed3b171c4d96cfa2e19794d223f24bc1e6ae538609063eac55c5",
+        "dependency_sha256": {
+          "library/foundation/bounded/ex_unique_intro.zp": "1dc249f75a16ed3b171c4d96cfa2e19794d223f24bc1e6ae538609063eac55c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 39,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.bounded.ex_unique_of_exists",
+      "module": "library/foundation/bounded/ex_unique_of_exists.zp",
+      "source": "library/foundation/bounded/ex_unique_of_exists.zp",
+      "export": "ex_unique_of_exists",
+      "step": "ex_unique_of_exists",
+      "theory": "zf",
+      "proposition": "(∃x. P(x) → (∀x. (P(x) → ∀y. (P(y) → (y = x))) → ∃x. (P(x) ∧ ∀y. (P(y) → (y = x)))))",
+      "expected_rpn": "((P ∃) ((((→ P B) (∀ (((→ P B) S) (= C) B) B) S) ∀) (((∧ P B) (∀ (((→ P B) S) (= C) B) B) S) ∃) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/bounded/ex_unique_of_exists.zp"
+      ],
+      "verification": {
+        "steps": 38,
+        "input_sha256": "de8c9be21df79c5ac225e6ba810f92f3f7e8bdb0876ba4af74ce6de1419bf700",
+        "dependency_sha256": {
+          "library/foundation/bounded/ex_unique_of_exists.zp": "de8c9be21df79c5ac225e6ba810f92f3f7e8bdb0876ba4af74ce6de1419bf700"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 37,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_cases",
+      "module": "library/foundation/logic/cases.zp",
+      "source": "library/foundation/logic/cases.zp",
+      "export": "logic_cases",
+      "step": "logic_cases",
+      "theory": "zf",
+      "proposition": "((P → R) → ((Q → R) → ((P ∨ Q) → R)))",
+      "expected_rpn": "((P R →) ((Q R →) ((P Q ∨) R →) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/cases.zp"
+      ],
+      "verification": {
+        "steps": 97,
+        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "dependency_sha256": {
+          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 10,
+          "axiom_footprint": [
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_decidable_cases",
+      "module": "library/foundation/logic/cases.zp",
+      "source": "library/foundation/logic/cases.zp",
+      "export": "logic_decidable_cases",
+      "step": "logic_decidable_cases",
+      "theory": "zf",
+      "proposition": "((P ∨ ¬P) → ((P → Q) → ((¬P → Q) → Q)))",
+      "expected_rpn": "((P (P False →) ∨) ((P Q →) (((P False →) Q →) Q →) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/cases.zp"
+      ],
+      "verification": {
+        "steps": 97,
+        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "dependency_sha256": {
+          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 10,
+          "axiom_footprint": [
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_dilemma",
+      "module": "library/foundation/logic/cases.zp",
+      "source": "library/foundation/logic/cases.zp",
+      "export": "logic_dilemma",
+      "step": "logic_dilemma",
+      "theory": "zf",
+      "proposition": "((P ∨ Q) → ((P → R) → ((Q → T) → (R ∨ T))))",
+      "expected_rpn": "((P Q ∨) ((P R →) ((Q T →) (R T ∨) →) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/cases.zp"
+      ],
+      "verification": {
+        "steps": 97,
+        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "dependency_sha256": {
+          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 20,
+          "axiom_footprint": [
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_resolution",
+      "module": "library/foundation/logic/cases.zp",
+      "source": "library/foundation/logic/cases.zp",
+      "export": "logic_resolution",
+      "step": "logic_resolution",
+      "theory": "zf",
+      "proposition": "((P ∨ Q) → ((¬P ∨ R) → (Q ∨ R)))",
+      "expected_rpn": "((P Q ∨) (((P False →) R ∨) (Q R ∨) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/cases.zp"
+      ],
+      "verification": {
+        "steps": 97,
+        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "dependency_sha256": {
+          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 27,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_resolve_left",
+      "module": "library/foundation/logic/cases.zp",
+      "source": "library/foundation/logic/cases.zp",
+      "export": "logic_resolve_left",
+      "step": "logic_resolve_left",
+      "theory": "zf",
+      "proposition": "((P ∨ Q) → (¬P → Q))",
+      "expected_rpn": "((P Q ∨) ((P False →) Q →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/cases.zp"
+      ],
+      "verification": {
+        "steps": 97,
+        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "dependency_sha256": {
+          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 15,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_resolve_right",
+      "module": "library/foundation/logic/cases.zp",
+      "source": "library/foundation/logic/cases.zp",
+      "export": "logic_resolve_right",
+      "step": "logic_resolve_right",
+      "theory": "zf",
+      "proposition": "((P ∨ Q) → (¬Q → P))",
+      "expected_rpn": "((P Q ∨) ((Q False →) P →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/cases.zp"
+      ],
+      "verification": {
+        "steps": 97,
+        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "dependency_sha256": {
+          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 15,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_by_cases",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_by_cases",
+      "step": "logic_by_cases",
+      "theory": "zf",
+      "proposition": "((P → Q) → ((¬P → Q) → Q))",
+      "expected_rpn": "((P Q →) (((P False →) Q →) Q →) →)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 9,
+          "axiom_footprint": [
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_by_contradiction",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_by_contradiction",
+      "step": "logic_by_contradiction",
+      "theory": "zf",
+      "proposition": "((¬P → P) → P)",
+      "expected_rpn": "(((P False →) P →) P →)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 9,
+          "axiom_footprint": [
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_contrapose_iff",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_contrapose_iff",
+      "step": "logic_contrapose_iff",
+      "theory": "zf",
+      "proposition": "((P → Q) = (¬Q → ¬P))",
+      "expected_rpn": "((P Q →) ((Q False →) (P False →) →) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 26,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_de_morgan_and",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_de_morgan_and",
+      "step": "logic_de_morgan_and",
+      "theory": "zf",
+      "proposition": "(¬(P ∧ Q) = (¬P ∨ ¬Q))",
+      "expected_rpn": "(((P Q ∧) False →) ((P False →) (Q False →) ∨) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_lem",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 41,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_lem",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_double_neg",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_double_neg",
+      "step": "logic_double_neg",
+      "theory": "zf",
+      "proposition": "(¬¬P = P)",
+      "expected_rpn": "(((P False →) False →) P =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 20,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_double_neg_elim",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_double_neg_elim",
+      "step": "logic_double_neg_elim",
+      "theory": "zf",
+      "proposition": "(¬¬P → P)",
+      "expected_rpn": "(((P False →) False →) P →)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 14,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_excluded_middle",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_excluded_middle",
+      "step": "logic_excluded_middle",
+      "theory": "zf",
+      "proposition": "((P ∨ ¬P) = ¬False)",
+      "expected_rpn": "((P (P False →) ∨) (False False →) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_imp_1",
+        "ax_lem"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 10,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_imp_1",
+            "ax_lem"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_or",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_imp_or",
+      "step": "logic_imp_or",
+      "theory": "zf",
+      "proposition": "((P → (Q ∨ R)) = ((P → Q) ∨ (P → R)))",
+      "expected_rpn": "((P (Q R ∨) →) ((P Q →) (P R →) ∨) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_imp_1",
+        "ax_lem",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 73,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_imp_1",
+            "ax_lem",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_material_imp",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_material_imp",
+      "step": "logic_material_imp",
+      "theory": "zf",
+      "proposition": "((P → Q) = (¬P ∨ Q))",
+      "expected_rpn": "((P Q →) ((P False →) Q ∨) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_imp_1",
+        "ax_lem",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 39,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_imp_1",
+            "ax_lem",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_negated_imp",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_negated_imp",
+      "step": "logic_negated_imp",
+      "theory": "zf",
+      "proposition": "(¬(P → Q) = (P ∧ ¬Q))",
+      "expected_rpn": "(((P Q →) False →) (P (Q False →) ∧) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_imp_1",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 57,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_imp_1",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_iff",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_not_iff",
+      "step": "logic_not_iff",
+      "theory": "zf",
+      "proposition": "(¬(P = Q) = (P = ¬Q))",
+      "expected_rpn": "(((P Q =) False →) (P (Q False →) =) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_imp_1",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 76,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_imp_1",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_peirce",
+      "module": "library/foundation/logic/classical.zp",
+      "source": "library/foundation/logic/classical.zp",
+      "export": "logic_peirce",
+      "step": "logic_peirce",
+      "theory": "zf",
+      "proposition": "(((P → Q) → P) → P)",
+      "expected_rpn": "(((P Q →) P →) P →)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_imp_1",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/classical.zp"
+      ],
+      "verification": {
+        "steps": 402,
+        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "dependency_sha256": {
+          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 28,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_imp_1",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_and",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_and",
+      "step": "logic_iff_and",
+      "theory": "zf",
+      "proposition": "((P = Q) → ((R = T) → ((P ∧ R) = (Q ∧ T))))",
+      "expected_rpn": "((P Q =) ((R T =) ((P R ∧) (Q T ∧) =) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 37,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_congr",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_congr",
+      "step": "logic_iff_congr",
+      "theory": "zf",
+      "proposition": "((P = Q) → ((R = T) → ((P = R) = (Q = T))))",
+      "expected_rpn": "((P Q =) ((R T =) ((P R =) (Q T =) =) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 53,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_def",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_def",
+      "step": "logic_iff_def",
+      "theory": "zf",
+      "proposition": "((P = Q) = ((P → Q) ∧ (Q → P)))",
+      "expected_rpn": "((P Q =) ((P Q →) (Q P →) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 21,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_imp",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_imp",
+      "step": "logic_iff_imp",
+      "theory": "zf",
+      "proposition": "((P = Q) → ((R = T) → ((P → R) = (Q → T))))",
+      "expected_rpn": "((P Q =) ((R T =) ((P R →) (Q T →) =) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 29,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_not",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_not",
+      "step": "logic_iff_not",
+      "theory": "zf",
+      "proposition": "((P = Q) → (¬P = ¬Q))",
+      "expected_rpn": "((P Q =) ((P False →) (Q False →) =) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 21,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_of_false",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_of_false",
+      "step": "logic_iff_of_false",
+      "theory": "zf",
+      "proposition": "(¬P → (¬Q → (P = Q)))",
+      "expected_rpn": "((P False →) ((Q False →) (P Q =) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 17,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_of_true",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_of_true",
+      "step": "logic_iff_of_true",
+      "theory": "zf",
+      "proposition": "(P → (Q → (P = Q)))",
+      "expected_rpn": "(P (Q (P Q =) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 11,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_or",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_or",
+      "step": "logic_iff_or",
+      "theory": "zf",
+      "proposition": "((P = Q) → ((R = T) → ((P ∨ R) = (Q ∨ T))))",
+      "expected_rpn": "((P Q =) ((R T =) ((P R ∨) (Q T ∨) =) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 47,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_refl",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_refl",
+      "step": "logic_iff_refl",
+      "theory": "zf",
+      "proposition": "(P = P)",
+      "expected_rpn": "(P P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 5,
+          "axiom_footprint": [
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_symm",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_symm",
+      "step": "logic_iff_symm",
+      "theory": "zf",
+      "proposition": "((P = Q) → (Q = P))",
+      "expected_rpn": "((P Q =) (Q P =) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 9,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_trans",
+      "module": "library/foundation/logic/equivalence.zp",
+      "source": "library/foundation/logic/equivalence.zp",
+      "export": "logic_iff_trans",
+      "step": "logic_iff_trans",
+      "theory": "zf",
+      "proposition": "((P = Q) → ((Q = R) → (P = R)))",
+      "expected_rpn": "((P Q =) ((Q R =) (P R =) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/equivalence.zp"
+      ],
+      "verification": {
+        "steps": 273,
+        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "dependency_sha256": {
+          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 23,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_curry",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_curry",
+      "step": "logic_curry",
+      "theory": "zf",
+      "proposition": "(((P ∧ Q) → R) = (P → (Q → R)))",
+      "expected_rpn": "(((P Q ∧) R →) (P (Q R →) →) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 23,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_absorb",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_absorb",
+      "step": "logic_imp_absorb",
+      "theory": "zf",
+      "proposition": "((P ∧ (P → Q)) = (P ∧ Q))",
+      "expected_rpn": "((P (P Q →) ∧) (P Q ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 24,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_and",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_and",
+      "step": "logic_imp_and",
+      "theory": "zf",
+      "proposition": "((P → (Q ∧ R)) = ((P → Q) ∧ (P → R)))",
+      "expected_rpn": "((P (Q R ∧) →) ((P Q →) (P R →) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 28,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_compose",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_compose",
+      "step": "logic_imp_compose",
+      "theory": "zf",
+      "proposition": "((P → Q) → ((R → P) → (R → Q)))",
+      "expected_rpn": "((P Q →) ((R P →) (R Q →) →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 8,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_contract",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_contract",
+      "step": "logic_imp_contract",
+      "theory": "zf",
+      "proposition": "((P → (P → Q)) → (P → Q))",
+      "expected_rpn": "((P (P Q →) →) (P Q →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 6,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_distrib",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_distrib",
+      "step": "logic_imp_distrib",
+      "theory": "zf",
+      "proposition": "((P → (Q → R)) → ((P → Q) → (P → R)))",
+      "expected_rpn": "((P (Q R →) →) ((P Q →) (P R →) →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 9,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_mono",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_mono",
+      "step": "logic_imp_mono",
+      "theory": "zf",
+      "proposition": "((Q → P) → ((R → T) → ((P → R) → (Q → T))))",
+      "expected_rpn": "((Q P →) ((R T →) ((P R →) (Q T →) →) →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 11,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_refl",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_refl",
+      "step": "logic_imp_refl",
+      "theory": "zf",
+      "proposition": "(P → P)",
+      "expected_rpn": "(P P →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 2,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_swap",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_swap",
+      "step": "logic_imp_swap",
+      "theory": "zf",
+      "proposition": "((P → (Q → R)) → (Q → (P → R)))",
+      "expected_rpn": "((P (Q R →) →) (Q (P R →) →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 8,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_imp_trans",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_imp_trans",
+      "step": "logic_imp_trans",
+      "theory": "zf",
+      "proposition": "((P → Q) → ((Q → R) → (P → R)))",
+      "expected_rpn": "((P Q →) ((Q R →) (P R →) →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 8,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_imp",
+      "module": "library/foundation/logic/implication.zp",
+      "source": "library/foundation/logic/implication.zp",
+      "export": "logic_or_imp",
+      "step": "logic_or_imp",
+      "theory": "zf",
+      "proposition": "(((P ∨ Q) → R) = ((P → R) ∧ (Q → R)))",
+      "expected_rpn": "(((P Q ∨) R →) ((P R →) (Q R →) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/implication.zp"
+      ],
+      "verification": {
+        "steps": 157,
+        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "dependency_sha256": {
+          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 30,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_absorb",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_absorb",
+      "step": "logic_and_absorb",
+      "theory": "zf",
+      "proposition": "((P ∧ (P ∨ Q)) = P)",
+      "expected_rpn": "((P (P Q ∨) ∧) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_iff_intro",
+        "ax_or_intro_left"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 14,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_iff_intro",
+            "ax_or_intro_left"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_assoc",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_assoc",
+      "step": "logic_and_assoc",
+      "theory": "zf",
+      "proposition": "(((P ∧ Q) ∧ R) = (P ∧ (Q ∧ R)))",
+      "expected_rpn": "(((P Q ∧) R ∧) (P (Q R ∧) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 35,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_comm",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_comm",
+      "step": "logic_and_comm",
+      "theory": "zf",
+      "proposition": "((P ∧ Q) = (Q ∧ P))",
+      "expected_rpn": "((P Q ∧) (Q P ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 21,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_distrib_left",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_distrib_left",
+      "step": "logic_and_distrib_left",
+      "theory": "zf",
+      "proposition": "((P ∧ (Q ∨ R)) = ((P ∧ Q) ∨ (P ∧ R)))",
+      "expected_rpn": "((P (Q R ∨) ∧) ((P Q ∧) (P R ∧) ∨) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 58,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_distrib_right",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_distrib_right",
+      "step": "logic_and_distrib_right",
+      "theory": "zf",
+      "proposition": "(((P ∨ Q) ∧ R) = ((P ∧ R) ∨ (Q ∧ R)))",
+      "expected_rpn": "(((P Q ∨) R ∧) ((P R ∧) (Q R ∧) ∨) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 58,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_false",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_false",
+      "step": "logic_and_false",
+      "theory": "zf",
+      "proposition": "((P ∧ False) = False)",
+      "expected_rpn": "((P False ∧) False =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_right",
+        "ax_false_elim",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 11,
+          "axiom_footprint": [
+            "ax_and_right",
+            "ax_false_elim",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_idem",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_idem",
+      "step": "logic_and_idem",
+      "theory": "zf",
+      "proposition": "((P ∧ P) = P)",
+      "expected_rpn": "((P P ∧) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 12,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_mono",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_mono",
+      "step": "logic_and_mono",
+      "theory": "zf",
+      "proposition": "((P → Q) → ((R → T) → ((P ∧ R) → (Q ∧ T))))",
+      "expected_rpn": "((P Q →) ((R T →) ((P R ∧) (Q T ∧) →) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 15,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_and_true",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_and_true",
+      "step": "logic_and_true",
+      "theory": "zf",
+      "proposition": "((P ∧ ¬False) = P)",
+      "expected_rpn": "((P (False False →) ∧) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 14,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_absorb",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_absorb",
+      "step": "logic_or_absorb",
+      "theory": "zf",
+      "proposition": "((P ∨ (P ∧ Q)) = P)",
+      "expected_rpn": "((P (P Q ∧) ∨) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_left",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 18,
+          "axiom_footprint": [
+            "ax_and_left",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_assoc",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_assoc",
+      "step": "logic_or_assoc",
+      "theory": "zf",
+      "proposition": "(((P ∨ Q) ∨ R) = (P ∨ (Q ∨ R)))",
+      "expected_rpn": "(((P Q ∨) R ∨) (P (Q R ∨) ∨) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 54,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_comm",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_comm",
+      "step": "logic_or_comm",
+      "theory": "zf",
+      "proposition": "((P ∨ Q) = (Q ∨ P))",
+      "expected_rpn": "((P Q ∨) (Q P ∨) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 29,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_distrib_left",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_distrib_left",
+      "step": "logic_or_distrib_left",
+      "theory": "zf",
+      "proposition": "((P ∨ (Q ∧ R)) = ((P ∨ Q) ∧ (P ∨ R)))",
+      "expected_rpn": "((P (Q R ∧) ∨) ((P Q ∨) (P R ∨) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 60,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_distrib_right",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_distrib_right",
+      "step": "logic_or_distrib_right",
+      "theory": "zf",
+      "proposition": "(((P ∧ Q) ∨ R) = ((P ∨ R) ∧ (Q ∨ R)))",
+      "expected_rpn": "(((P Q ∧) R ∨) ((P R ∨) (Q R ∨) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 60,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_false",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_false",
+      "step": "logic_or_false",
+      "theory": "zf",
+      "proposition": "((P ∨ False) = P)",
+      "expected_rpn": "((P False ∨) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 18,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_idem",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_idem",
+      "step": "logic_or_idem",
+      "theory": "zf",
+      "proposition": "((P ∨ P) = P)",
+      "expected_rpn": "((P P ∨) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 14,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_mono",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_mono",
+      "step": "logic_or_mono",
+      "theory": "zf",
+      "proposition": "((P → Q) → ((R → T) → ((P ∨ R) → (Q ∨ T))))",
+      "expected_rpn": "((P Q →) ((R T →) ((P R ∨) (Q T ∨) →) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 20,
+          "axiom_footprint": [
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_or_true",
+      "module": "library/foundation/logic/lattice.zp",
+      "source": "library/foundation/logic/lattice.zp",
+      "export": "logic_or_true",
+      "step": "logic_or_true",
+      "theory": "zf",
+      "proposition": "((P ∨ ¬False) = ¬False)",
+      "expected_rpn": "((P (False False →) ∨) (False False →) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_imp_1",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/lattice.zp"
+      ],
+      "verification": {
+        "steps": 522,
+        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "dependency_sha256": {
+          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 11,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_imp_1",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_absurd",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_absurd",
+      "step": "logic_absurd",
+      "theory": "zf",
+      "proposition": "(P → (¬P → Q))",
+      "expected_rpn": "(P ((P False →) Q →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_false_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 7,
+          "axiom_footprint": [
+            "ax_false_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_contradiction",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_contradiction",
+      "step": "logic_contradiction",
+      "theory": "zf",
+      "proposition": "((P ∧ ¬P) = False)",
+      "expected_rpn": "((P (P False →) ∧) False =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_left",
+        "ax_and_right",
+        "ax_false_elim",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 14,
+          "axiom_footprint": [
+            "ax_and_left",
+            "ax_and_right",
+            "ax_false_elim",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_contrapose",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_contrapose",
+      "step": "logic_contrapose",
+      "theory": "zf",
+      "proposition": "((P → Q) → (¬Q → ¬P))",
+      "expected_rpn": "((P Q →) ((Q False →) (P False →) →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 8,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_double_neg_intro",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_double_neg_intro",
+      "step": "logic_double_neg_intro",
+      "theory": "zf",
+      "proposition": "(P → ¬¬P)",
+      "expected_rpn": "(P ((P False →) False →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 5,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_false",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_iff_false",
+      "step": "logic_iff_false",
+      "theory": "zf",
+      "proposition": "((P = False) = ¬P)",
+      "expected_rpn": "((P False =) (P False →) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_iff_left"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 16,
+          "axiom_footprint": [
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_iff_left"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_iff_true",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_iff_true",
+      "step": "logic_iff_true",
+      "theory": "zf",
+      "proposition": "((P = ¬False) = P)",
+      "expected_rpn": "((P (False False →) =) P =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro",
+        "ax_iff_right",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 19,
+          "axiom_footprint": [
+            "ax_iff_intro",
+            "ax_iff_right",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_and",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_not_and",
+      "step": "logic_not_and",
+      "theory": "zf",
+      "proposition": "(¬(P ∧ Q) = (P → ¬Q))",
+      "expected_rpn": "(((P Q ∧) False →) (P (Q False →) →) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 23,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_and_of_or_not",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_not_and_of_or_not",
+      "step": "logic_not_and_of_or_not",
+      "theory": "zf",
+      "proposition": "((¬P ∨ ¬Q) → ¬(P ∧ Q))",
+      "expected_rpn": "(((P False →) (Q False →) ∨) ((P Q ∧) False →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_left",
+        "ax_and_right",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 18,
+          "axiom_footprint": [
+            "ax_and_left",
+            "ax_and_right",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_false",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_not_false",
+      "step": "logic_not_false",
+      "theory": "zf",
+      "proposition": "¬False",
+      "expected_rpn": "(False False →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 2,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_iff_self",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_not_iff_self",
+      "step": "logic_not_iff_self",
+      "theory": "zf",
+      "proposition": "¬(P = ¬P)",
+      "expected_rpn": "((P (P False →) =) False →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_left",
+        "ax_iff_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 12,
+          "axiom_footprint": [
+            "ax_iff_left",
+            "ax_iff_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_imp",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_not_imp",
+      "step": "logic_not_imp",
+      "theory": "zf",
+      "proposition": "(¬(P → Q) = (¬¬P ∧ ¬Q))",
+      "expected_rpn": "(((P Q →) False →) (((P False →) False →) (Q False →) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_false_elim",
+        "ax_iff_intro",
+        "ax_imp_1"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 33,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_false_elim",
+            "ax_iff_intro",
+            "ax_imp_1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_imp_not",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_not_imp_not",
+      "step": "logic_not_imp_not",
+      "theory": "zf",
+      "proposition": "((P → ¬Q) = (Q → ¬P))",
+      "expected_rpn": "((P (Q False →) →) (Q (P False →) →) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 17,
+          "axiom_footprint": [
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_not_or",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_not_or",
+      "step": "logic_not_or",
+      "theory": "zf",
+      "proposition": "(¬(P ∨ Q) = (¬P ∧ ¬Q))",
+      "expected_rpn": "(((P Q ∨) False →) ((P False →) (Q False →) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 30,
+          "axiom_footprint": [
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.logic.logic_triple_neg",
+      "module": "library/foundation/logic/negation.zp",
+      "source": "library/foundation/logic/negation.zp",
+      "export": "logic_triple_neg",
+      "step": "logic_triple_neg",
+      "theory": "zf",
+      "proposition": "(¬¬¬P = ¬P)",
+      "expected_rpn": "((((P False →) False →) False →) (P False →) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/logic/negation.zp"
+      ],
+      "verification": {
+        "steps": 219,
+        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "dependency_sha256": {
+          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 15,
+          "axiom_footprint": [
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_or_iff",
+      "module": "library/foundation/quant/distribution.zp",
+      "source": "library/foundation/quant/distribution.zp",
+      "export": "quant_exists_or_iff",
+      "step": "quant_exists_or_iff",
+      "theory": "zf",
+      "proposition": "(∃x. (P(x) ∨ Q(x)) = (∃x. P(x) ∨ ∃x. Q(x)))",
+      "expected_rpn": "((((∨ (P I B) B) (Q I B) S) ∃) ((P ∃) (Q ∃) ∨) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_iff_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/quant/distribution.zp"
+      ],
+      "verification": {
+        "steps": 169,
+        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "dependency_sha256": {
+          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 101,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_iff_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_or_merge",
+      "module": "library/foundation/quant/distribution.zp",
+      "source": "library/foundation/quant/distribution.zp",
+      "export": "quant_exists_or_merge",
+      "step": "quant_exists_or_merge",
+      "theory": "zf",
+      "proposition": "((∃x. P(x) ∨ ∃x. Q(x)) → ∃x. (P(x) ∨ Q(x)))",
+      "expected_rpn": "(((P ∃) (Q ∃) ∨) (((∨ (P I B) B) (Q I B) S) ∃) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/quant/distribution.zp"
+      ],
+      "verification": {
+        "steps": 169,
+        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "dependency_sha256": {
+          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 58,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_or_split",
+      "module": "library/foundation/quant/distribution.zp",
+      "source": "library/foundation/quant/distribution.zp",
+      "export": "quant_exists_or_split",
+      "step": "quant_exists_or_split",
+      "theory": "zf",
+      "proposition": "(∃x. (P(x) ∨ Q(x)) → (∃x. P(x) ∨ ∃x. Q(x)))",
+      "expected_rpn": "((((∨ (P I B) B) (Q I B) S) ∃) ((P ∃) (Q ∃) ∨) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_or_elim",
+        "ax_or_intro_left",
+        "ax_or_intro_right"
+      ],
+      "clients": [
+        "examples/foundation/quant/distribution.zp"
+      ],
+      "verification": {
+        "steps": 169,
+        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "dependency_sha256": {
+          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 42,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_or_elim",
+            "ax_or_intro_left",
+            "ax_or_intro_right"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_and_iff",
+      "module": "library/foundation/quant/distribution.zp",
+      "source": "library/foundation/quant/distribution.zp",
+      "export": "quant_forall_and_iff",
+      "step": "quant_forall_and_iff",
+      "theory": "zf",
+      "proposition": "(∀x. (P(x) ∧ Q(x)) = (∀x. P(x) ∧ ∀x. Q(x)))",
+      "expected_rpn": "((((∧ (P I B) B) (Q I B) S) ∀) ((P ∀) (Q ∀) ∧) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/distribution.zp"
+      ],
+      "verification": {
+        "steps": 169,
+        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "dependency_sha256": {
+          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 68,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_and_merge",
+      "module": "library/foundation/quant/distribution.zp",
+      "source": "library/foundation/quant/distribution.zp",
+      "export": "quant_forall_and_merge",
+      "step": "quant_forall_and_merge",
+      "theory": "zf",
+      "proposition": "((∀x. P(x) ∧ ∀x. Q(x)) → ∀x. (P(x) ∧ Q(x)))",
+      "expected_rpn": "(((P ∀) (Q ∀) ∧) (((∧ (P I B) B) (Q I B) S) ∀) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/distribution.zp"
+      ],
+      "verification": {
+        "steps": 169,
+        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "dependency_sha256": {
+          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 31,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_and_split",
+      "module": "library/foundation/quant/distribution.zp",
+      "source": "library/foundation/quant/distribution.zp",
+      "export": "quant_forall_and_split",
+      "step": "quant_forall_and_split",
+      "theory": "zf",
+      "proposition": "(∀x. (P(x) ∧ Q(x)) → (∀x. P(x) ∧ ∀x. Q(x)))",
+      "expected_rpn": "((((∧ (P I B) B) (Q I B) S) ∀) ((P ∀) (Q ∀) ∧) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/distribution.zp"
+      ],
+      "verification": {
+        "steps": 169,
+        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "dependency_sha256": {
+          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 34,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_forall_to_forall_exists",
+      "module": "library/foundation/quant/exchange.zp",
+      "source": "library/foundation/quant/exchange.zp",
+      "export": "quant_exists_forall_to_forall_exists",
+      "step": "quant_exists_forall_to_forall_exists",
+      "theory": "zf",
+      "proposition": "(∃x. ∀y. R(x, y) → ∀x. ∃y. R(y, x))",
+      "expected_rpn": "(((∀ ((B (R I B) B) I C) B) ∃) ((∃ ((R I B) C) B) ∀) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/exchange.zp"
+      ],
+      "verification": {
+        "steps": 196,
+        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "dependency_sha256": {
+          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 38,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_swap",
+      "module": "library/foundation/quant/exchange.zp",
+      "source": "library/foundation/quant/exchange.zp",
+      "export": "quant_exists_swap",
+      "step": "quant_exists_swap",
+      "theory": "zf",
+      "proposition": "(∃x. ∃y. R(x, y) → ∃x. ∃y. R(y, x))",
+      "expected_rpn": "(((∃ ((B (R I B) B) I C) B) ∃) ((∃ ((R I B) C) B) ∃) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/exchange.zp"
+      ],
+      "verification": {
+        "steps": 196,
+        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "dependency_sha256": {
+          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 40,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_swap_iff",
+      "module": "library/foundation/quant/exchange.zp",
+      "source": "library/foundation/quant/exchange.zp",
+      "export": "quant_exists_swap_iff",
+      "step": "quant_exists_swap_iff",
+      "theory": "zf",
+      "proposition": "(∃x. ∃y. R(x, y) = ∃x. ∃y. R(y, x))",
+      "expected_rpn": "(((∃ ((B (R I B) B) I C) B) ∃) ((∃ ((R I B) C) B) ∃) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/exchange.zp"
+      ],
+      "verification": {
+        "steps": 196,
+        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "dependency_sha256": {
+          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 83,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_swap",
+      "module": "library/foundation/quant/exchange.zp",
+      "source": "library/foundation/quant/exchange.zp",
+      "export": "quant_forall_swap",
+      "step": "quant_forall_swap",
+      "theory": "zf",
+      "proposition": "(∀x. ∀y. R(x, y) → ∀x. ∀y. R(y, x))",
+      "expected_rpn": "(((∀ ((B (R I B) B) I C) B) ∀) ((∀ ((R I B) C) B) ∀) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/exchange.zp"
+      ],
+      "verification": {
+        "steps": 196,
+        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "dependency_sha256": {
+          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 36,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_swap_iff",
+      "module": "library/foundation/quant/exchange.zp",
+      "source": "library/foundation/quant/exchange.zp",
+      "export": "quant_forall_swap_iff",
+      "step": "quant_forall_swap_iff",
+      "theory": "zf",
+      "proposition": "(∀x. ∀y. R(x, y) = ∀x. ∀y. R(y, x))",
+      "expected_rpn": "(((∀ ((B (R I B) B) I C) B) ∀) ((∀ ((R I B) C) B) ∀) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/exchange.zp"
+      ],
+      "verification": {
+        "steps": 196,
+        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "dependency_sha256": {
+          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 75,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_congr",
+      "module": "library/foundation/quant/monotone.zp",
+      "source": "library/foundation/quant/monotone.zp",
+      "export": "quant_exists_congr",
+      "step": "quant_exists_congr",
+      "theory": "zf",
+      "proposition": "(∀x. (P(x) = Q(x)) → (∃x. P(x) = ∃x. Q(x)))",
+      "expected_rpn": "((((= (P I B) B) (Q I B) S) ∀) ((P ∃) (Q ∃) =) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/monotone.zp"
+      ],
+      "verification": {
+        "steps": 96,
+        "input_sha256": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067",
+        "dependency_sha256": {
+          "library/foundation/quant/monotone.zp": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 46,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_mono",
+      "module": "library/foundation/quant/monotone.zp",
+      "source": "library/foundation/quant/monotone.zp",
+      "export": "quant_exists_mono",
+      "step": "quant_exists_mono",
+      "theory": "zf",
+      "proposition": "(∀x. (P(x) → Q(x)) → (∃x. P(x) → ∃x. Q(x)))",
+      "expected_rpn": "((((→ (P I B) B) (Q I B) S) ∀) ((P ∃) (Q ∃) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/monotone.zp"
+      ],
+      "verification": {
+        "steps": 96,
+        "input_sha256": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067",
+        "dependency_sha256": {
+          "library/foundation/quant/monotone.zp": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 33,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_congr",
+      "module": "library/foundation/quant/monotone.zp",
+      "source": "library/foundation/quant/monotone.zp",
+      "export": "quant_forall_congr",
+      "step": "quant_forall_congr",
+      "theory": "zf",
+      "proposition": "(∀x. (P(x) = Q(x)) → (∀x. P(x) = ∀x. Q(x)))",
+      "expected_rpn": "((((= (P I B) B) (Q I B) S) ∀) ((P ∀) (Q ∀) =) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/monotone.zp"
+      ],
+      "verification": {
+        "steps": 96,
+        "input_sha256": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067",
+        "dependency_sha256": {
+          "library/foundation/quant/monotone.zp": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 42,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_mono",
+      "module": "library/foundation/quant/monotone.zp",
+      "source": "library/foundation/quant/monotone.zp",
+      "export": "quant_forall_mono",
+      "step": "quant_forall_mono",
+      "theory": "zf",
+      "proposition": "(∀x. (P(x) → Q(x)) → (∀x. P(x) → ∀x. Q(x)))",
+      "expected_rpn": "((((→ (P I B) B) (Q I B) S) ∀) ((P ∀) (Q ∀) →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/monotone.zp"
+      ],
+      "verification": {
+        "steps": 96,
+        "input_sha256": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067",
+        "dependency_sha256": {
+          "library/foundation/quant/monotone.zp": "f4b8fbe6d6456de7f0ac1a914a9fa42137a024d52c7555b66050cf3205e8c067"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 31,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_not_to_not_forall",
+      "module": "library/foundation/quant/negation.zp",
+      "source": "library/foundation/quant/negation.zp",
+      "export": "quant_exists_not_to_not_forall",
+      "step": "quant_exists_not_to_not_forall",
+      "theory": "zf",
+      "proposition": "(∃x. ¬P(x) → ¬∀x. P(x))",
+      "expected_rpn": "((((→ (P I B) B) False C) ∃) ((P ∀) False →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/negation.zp"
+      ],
+      "verification": {
+        "steps": 112,
+        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "dependency_sha256": {
+          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 23,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_not_to_not_exists",
+      "module": "library/foundation/quant/negation.zp",
+      "source": "library/foundation/quant/negation.zp",
+      "export": "quant_forall_not_to_not_exists",
+      "step": "quant_forall_not_to_not_exists",
+      "theory": "zf",
+      "proposition": "(∀x. ¬P(x) → ¬∃x. P(x))",
+      "expected_rpn": "((((→ (P I B) B) False C) ∀) ((P ∃) False →) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/negation.zp"
+      ],
+      "verification": {
+        "steps": 112,
+        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "dependency_sha256": {
+          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 23,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_not_exists_iff",
+      "module": "library/foundation/quant/negation.zp",
+      "source": "library/foundation/quant/negation.zp",
+      "export": "quant_not_exists_iff",
+      "step": "quant_not_exists_iff",
+      "theory": "zf",
+      "proposition": "(¬∃x. P(x) = ∀x. ¬P(x))",
+      "expected_rpn": "(((P ∃) False →) (((→ (P I B) B) False C) ∀) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/negation.zp"
+      ],
+      "verification": {
+        "steps": 112,
+        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "dependency_sha256": {
+          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 46,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_not_exists_to_forall_not",
+      "module": "library/foundation/quant/negation.zp",
+      "source": "library/foundation/quant/negation.zp",
+      "export": "quant_not_exists_to_forall_not",
+      "step": "quant_not_exists_to_forall_not",
+      "theory": "zf",
+      "proposition": "(¬∃x. P(x) → ∀x. ¬P(x))",
+      "expected_rpn": "(((P ∃) False →) (((→ (P I B) B) False C) ∀) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/negation.zp"
+      ],
+      "verification": {
+        "steps": 112,
+        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "dependency_sha256": {
+          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 21,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_not_forall_iff",
+      "module": "library/foundation/quant/negation.zp",
+      "source": "library/foundation/quant/negation.zp",
+      "export": "quant_not_forall_iff",
+      "step": "quant_not_forall_iff",
+      "theory": "zf",
+      "proposition": "(¬∀x. P(x) = ∃x. ¬P(x))",
+      "expected_rpn": "(((P ∀) False →) (((→ (P I B) B) False C) ∃) =)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_false_elim",
+        "ax_forall_inst",
+        "ax_iff_intro",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/quant/negation.zp"
+      ],
+      "verification": {
+        "steps": 112,
+        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "dependency_sha256": {
+          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 67,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_false_elim",
+            "ax_forall_inst",
+            "ax_iff_intro",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_not_forall_to_exists_not",
+      "module": "library/foundation/quant/negation.zp",
+      "source": "library/foundation/quant/negation.zp",
+      "export": "quant_not_forall_to_exists_not",
+      "step": "quant_not_forall_to_exists_not",
+      "theory": "zf",
+      "proposition": "(¬∀x. P(x) → ∃x. ¬P(x))",
+      "expected_rpn": "(((P ∀) False →) (((→ (P I B) B) False C) ∃) →)",
+      "classical": true,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_false_elim",
+        "ax_lem",
+        "ax_or_elim"
+      ],
+      "clients": [
+        "examples/foundation/quant/negation.zp"
+      ],
+      "verification": {
+        "steps": 112,
+        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "dependency_sha256": {
+          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 42,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_false_elim",
+            "ax_lem",
+            "ax_or_elim"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_eq_congr",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_eq_congr",
+      "step": "quant_eq_congr",
+      "theory": "zf",
+      "proposition": "((x = a) → (P(x) = P(a)))",
+      "expected_rpn": "((x a =) ((x P) (a P) =) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 3,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_eq_subst",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_eq_subst",
+      "step": "quant_eq_subst",
+      "theory": "zf",
+      "proposition": "((x = a) → (P(x) → P(a)))",
+      "expected_rpn": "((x a =) ((x P) (a P) →) →)",
+      "classical": false,
+      "conservative_axioms": [],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 6,
+          "axiom_footprint": []
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_eq_elim",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_exists_eq_elim",
+      "step": "quant_exists_eq_elim",
+      "theory": "zf",
+      "proposition": "(∃x. ((x = a) ∧ P(x)) → P(a))",
+      "expected_rpn": "((((∧ (= a C) B) (P I B) S) ∃) (a P) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym"
+      ],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 32,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_eq_iff",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_exists_eq_iff",
+      "step": "quant_exists_eq_iff",
+      "theory": "zf",
+      "proposition": "(∃x. ((x = a) ∧ P(x)) = P(a))",
+      "expected_rpn": "((((∧ (= a C) B) (P I B) S) ∃) (a P) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_and_left",
+        "ax_and_right",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 58,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_and_left",
+            "ax_and_right",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_exists_eq_intro",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_exists_eq_intro",
+      "step": "quant_exists_eq_intro",
+      "theory": "zf",
+      "proposition": "(P(a) → ∃x. ((x = a) ∧ P(x)))",
+      "expected_rpn": "((a P) (((∧ (= a C) B) (P I B) S) ∃) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_and_intro",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_ex_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 23,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_and_intro",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_ex_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_eq_elim",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_forall_eq_elim",
+      "step": "quant_forall_eq_elim",
+      "theory": "zf",
+      "proposition": "(∀x. ((x = a) → P(x)) → P(a))",
+      "expected_rpn": "((((→ (= a C) B) (P I B) S) ∀) (a P) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst"
+      ],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 21,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_eq_iff",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_forall_eq_iff",
+      "step": "quant_forall_eq_iff",
+      "theory": "zf",
+      "proposition": "(∀x. ((x = a) → P(x)) = P(a))",
+      "expected_rpn": "((((→ (= a C) B) (P I B) S) ∀) (a P) =)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym",
+        "ax_forall_inst",
+        "ax_iff_intro"
+      ],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 48,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym",
+            "ax_forall_inst",
+            "ax_iff_intro"
+          ]
+        }
+      }
+    },
+    {
+      "id": "foundation.quant.quant_forall_eq_intro",
+      "module": "library/foundation/quant/substitution.zp",
+      "source": "library/foundation/quant/substitution.zp",
+      "export": "quant_forall_eq_intro",
+      "step": "quant_forall_eq_intro",
+      "theory": "zf",
+      "proposition": "(P(a) → ∀x. ((x = a) → P(x)))",
+      "expected_rpn": "((a P) (((→ (= a C) B) (P I B) S) ∀) →)",
+      "classical": false,
+      "conservative_axioms": [
+        "ax_B",
+        "ax_C",
+        "ax_I",
+        "ax_S",
+        "ax_eq_refl",
+        "ax_eq_sym"
+      ],
+      "clients": [
+        "examples/foundation/quant/substitution.zp"
+      ],
+      "verification": {
+        "steps": 104,
+        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "dependency_sha256": {
+          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+        },
+        "exact_dag": {
+          "version": 1,
+          "dependency_nodes": 24,
+          "axiom_footprint": [
+            "ax_B",
+            "ax_C",
+            "ax_I",
+            "ax_S",
+            "ax_eq_refl",
+            "ax_eq_sym"
+          ]
+        }
+      }
+    }
+  ]
+}

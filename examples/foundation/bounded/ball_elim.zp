@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/ball_elim.zp" (P := P)
+use = inst(@lib::ball_elim, a)
+check ((λx. (((λx. ((x a ∈) (x P) →)) ∀) ((x a ∈) (x P) →) →)) ∀)

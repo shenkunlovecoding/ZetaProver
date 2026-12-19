@@ -14,7 +14,8 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 当前版本：`v0.24.0`（工作树）。数学库 M0：跨模块定义见 `docs/m0-definitions.md`，`specialize` 和局部见证见 `docs/m0-macros.md`。按 RPN 检索用 `python3 tools/search_library.py --help`。版本或前端变化后重建各独立 catalog 的 toolchain 指纹。
+- 当前版本：`v0.25.0`（工作树）。数学库 M0：跨模块定义见 `docs/m0-definitions.md`，`specialize` 和局部见证见 `docs/m0-macros.md`。按 RPN 检索用 `python3 tools/search_library.py --help`。版本或前端变化后重建各独立 catalog 的 toolchain 指纹。
+- 数学库 M1：`library/foundation/` 是独立的 ZF 逻辑库，37 模块、127 个闭导出。增改时同步 `examples/foundation/` 同名客户端，运行 `python3 tools/build_foundation_catalog.py` 后加 `--verify` 校验；不要手改生成的索引 `docs/foundation-library.md`。
 - 当前分支以 `git branch --show-current` 为准。保留 `zetaprover inline <FILE> [-o <OUTFILE>]` 导出无 import 脚本。
 - ZFC Z0 已实现：`Theory::{Pa,Zf,Zfc}`、`Kernel::with_theory`/`Kernel::theory`、`Session::with_theory`、`Ty::Set`、`∈ : Set → Set → Prop`、脚本头 `theory pa|zf|zfc`（缺省 PA）、量词域随理论切换（PA=Nat，ZF/ZFC=Set）、集合模式禁用算术/`Φ` 并在内核显式约束量词参数/见证的域、导入理论权限表与缓存键、集合脚本 JSON 的 `theory`/`used_axioms`。
 - ZFC Z1 已实现：固定组合子模板的 `ax_ext(a,b)`、`ax_empty()`、`ax_pair(a,b)`（仅 ZF/ZFC；PA 直接调用被内核拒绝），以及 `library/set/` 下的外延/空集/配对/单集/子集定理与 `examples/set/` 独立客户端。
@@ -36,7 +37,7 @@ Lean / Gentzen 风格：
   | 复用 | opt-in GVN（`--gvn`，值 = `(prop, hyps)`，按脚本隔离）；`zetaprover batch` 跨脚本复用 kernel 和解析后的源码，检查结果仅在根脚本内复用；replay world 让导入重放逐 term 确定 |
   | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py`、`tools/verify_session.py` |
 
-- 当前工作树验证：`cargo test` 与 `cargo clippy --all-targets` 通过（412 tests）；PA-Core catalog 145/145、PA-NumberTheory catalog 31/31（v0.23.1 后重新生成 toolchain fingerprint，`library/set` 已从 PA scope 排除）；set catalog 39 exports / 23 sources / 10 fixed axioms 验证通过；`tools/replay_all.py` 389 脚本全部通过；`tools/verify_session.py` 389 脚本 × 4 模式无结论/步数差异。
+- v0.25.0 验证：420 项 Rust 测试、10 项 Python 测试与 clippy 通过，四个 catalog（145/31/39/127）通过，全库 466 脚本重放通过，四模式无差异。
 - `v0.17.0` 性能基线仍为 289 个原版脚本；新脚本与 Z0–Z5 工作树未重新测性能，不把该基线当作当前 389 脚本的数据。
 
 ## 架构
@@ -141,8 +142,8 @@ python3 tools/verify_pa_catalog.py library/catalog.json
 python3 tools/verify_pa_catalog.py library/nat/number_theory/catalog.json
 python3 tools/build_set_catalog.py
 python3 tools/verify_set_catalog.py library/set/catalog.json
-python3 tools/replay_all.py          # 当前工作树全量重放 389 个脚本
-python3 tools/verify_session.py      # 389 scripts × 4 session/GVN modes
+python3 tools/replay_all.py
+python3 tools/verify_session.py
 ```
 
 当前 M3 的预期输出：

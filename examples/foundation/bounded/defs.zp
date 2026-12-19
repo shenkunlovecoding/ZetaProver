@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/defs.zp"
+use = inst(@lib::ball_mem, a)
+check ((λx. ((x a ∈) (x a ∈) →)) ∀)

@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/ball_of_forall.zp" (P := P)
+use = inst(@lib::ball_of_forall, a)
+check (((λx. (x P)) ∀) ((λx. ((x a ∈) (x P) →)) ∀) →)

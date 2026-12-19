@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../library/foundation/bounded/ex_unique_exists.zp" (P := P)
+sort_p = ax_eq_refl((P ∀))
+h = assume(((λx. ((x P) ((λy. ((y P) (y x =) →)) ∀) ∧)) ∃))
+use = mp(@h, @lib::ex_unique_exists)
+result = deduct_hyp(@use, @h)
+check (((λx. ((x P) ((λy. ((y P) (y x =) →)) ∀) ∧)) ∃) ((λx. (x P)) ∃) →)

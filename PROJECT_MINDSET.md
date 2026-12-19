@@ -1,7 +1,7 @@
 # ZetaProver project model
 
-Last updated: 2026-12-19 11:55 Asia/Shanghai
-Basis: experiment/zp-gpu-local, Math M0 on 31a327a; `crates/zeta-syntax`, SPEC.md
+Last updated: 2026-12-19 12:04 Asia/Shanghai
+Basis: experiment/zp-gpu-local, Math M1 on bbc8d1d; `crates/zeta-syntax`, SPEC.md
 
 ZetaProver is a Rust workspace for machine-generated Hilbert proofs. Proofs are
 flat SSA dependency DAGs; canonical terms are hash-consed postfix application
@@ -23,6 +23,8 @@ state.
 - `Script::declarations` merges aliases and imports for both execution and inline.
   M0 `specialize` records dynamic DAG parents; `witness` opens an assumption
   closed by `finish_witness`. Search catalog trees with `tools/search_library.py`.
+- `library/foundation` is the ZF M1 logic scope, excluded from PA. Its catalog
+  is rebuilt or checked by `tools/build_foundation_catalog.py [--verify]`.
 - crates/zeta-cli: executable checker and text/JSON reports.
 - `library`: PA-Core 1.0 arithmetic sources (123 modules, 145 closed exports) and `examples/library`: independent clients. PA-Core keeps `library/catalog.json` and `docs/pa-library.md`; PA-NumberTheory sources are being added under `library/nat/number_theory/` with a separate release catalog/index.
 - `examples`: checked closed proof scripts from the kernel milestones.

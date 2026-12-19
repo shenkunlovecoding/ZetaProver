@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/bex_of_subset.zp" (P := P)
+use = inst(@lib::bex_of_subset, a)
+check ((λb. (((λx. ((x a ∈) (x b ∈) →)) ∀) (((λx. ((x a ∈) (x P) ∧)) ∃) ((λx. ((x b ∈) (x P) ∧)) ∃) →) →)) ∀)

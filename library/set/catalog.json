@@ -6,10 +6,10 @@
   "extension_status": "in-progress",
   "description": "Kernel-checked ZF/ZFC set-theory library.  Each entry names its module, public export, theory, canonical RPN, conservative primitive axiom footprint, exact dependency verification and independent clients.  Z0-Z4 axioms and the ordered-pair/function/Cantor/choice library are released; later omega arithmetic extensions remain in progress.",
   "toolchain": {
-    "rules_sha256": "43fc87e7c7d72c70a3ea0223045f99d1b77f2881d6861a26989a9ce6db32f382",
+    "rules_sha256": "73c26ebc8efc5a2dbc3decfe26734cec3f14e55440109fbea7466dea34e33810",
     "checker_source_sha256": {
-      "Cargo.lock": "c087cf0fc251dac12ddbcdef2705ceed9ffe7ebdd59210107f6326574eeb5f59",
-      "Cargo.toml": "5993149ea1bcd206a4ee793ce538d0a35bc7baae9b38a3764500461e7e844109",
+      "Cargo.lock": "2a44c71b8d93e0c7fd9cb9ad1fdc0ba4ef1b2c4350bc2d175d714f51bad6f110",
+      "Cargo.toml": "763087c7704be700ecd90f6663e75201784d84f04b0b3ad3a93bf611d402060b",
       "crates/zeta-cli/Cargo.toml": "4e6a426a4f66d194e9a430eae3477b00f0fd0ce40b9a3eb6ab7ab600ef5ec6b8",
       "crates/zeta-cli/src/main.rs": "4e41a8130243b76af6ed9124b5e0947d748b7e8c9f9af149efc17061c7df6aef",
       "crates/zeta-core/Cargo.toml": "fc2b30d22028cbd2a366b8f5c7d4459234343871adf944cc4a5438edaa451277",

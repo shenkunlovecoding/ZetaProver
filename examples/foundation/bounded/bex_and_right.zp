@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/bex_and_right.zp" (P := P, Q := Q)
+use = inst(@lib::bex_and_right, a)
+check (((λx. ((x a ∈) ((x P) (x Q) ∧) ∧)) ∃) ((λx. ((x a ∈) (x Q) ∧)) ∃) →)

@@ -1,0 +1,8 @@
+# Replay every named theorem in a new parameter scope.
+theory zf
+import lib = "../../../library/foundation/quant/monotone.zp" (P := λu. (u b ∈), Q := λu. (u c ∈))
+
+use_quant_forall_mono = normalize(@lib::quant_forall_mono)
+use_quant_exists_mono = normalize(@lib::quant_exists_mono)
+use_quant_forall_congr = normalize(@lib::quant_forall_congr)
+use_quant_exists_congr = normalize(@lib::quant_exists_congr)

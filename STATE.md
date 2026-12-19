@@ -2,7 +2,7 @@
 
 目标为 M0 跨模块定义、批量实例化、局部见证与结构检索，以及 M1 的 ZF 命题逻辑、量词、有界量词和唯一存在。保留旧 PA 与集合 catalog 的作用域。每阶段验证独立客户端、测试、索引和重放后单独提交。
 
-基线为 experiment/zp-gpu-local 的 31a327a。M0 集成后 420 项 Rust 测试通过，示例位于 examples/m0。下一步发布独立的 M1 catalog，并检查四模式会话一致性。
+基线为 experiment/zp-gpu-local 的 31a327a。M0 提交 bbc8d1d，示例位于 examples/m0。M1 完成 37 个模块、127 个闭导出，见 docs/foundation-library.md。420 项 Rust 测试和 10 项 Python 测试通过，四个 catalog 验证通过，全库 466 脚本重放成功，四模式零差异。M0/M1 无待办。
 
 # PA-NumberTheory 状态
 

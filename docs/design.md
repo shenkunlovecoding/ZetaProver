@@ -1,5 +1,18 @@
 # Calculus extension design: parameters, generalization, deduction, exists and order
 
+M1 uses ZF module parameters for proposition and predicate schemas. For instance,
+`Ball(A,P)` expands to `∀x. x∈A → P(x)`; use `normalize` on the alias before
+applying an elimination theorem stated with the expanded predicate. Uniqueness
+is oriented `P(y) → y=x` for witness `x`, with the membership guard inside
+the predicate for bounded uniqueness. See [the combined client](../examples/foundation/ball_member.zp).
+
+For library maintenance, `tools/generate_logic.py` and `tools/generate_bounded.py`
+regenerate their proof/client pairs from the repository root, except for the
+handwritten bounded `defs` pair. Quantifier modules are handwritten. Publish
+`logic_*`, `quant_*` and bounded file-stem steps (`ball_mem` for `defs`);
+reference each explicitly in the same relative client path. Only kernel replay,
+not generation, validates those proofs.
+
 Math library M0 keeps name resolution and proof abbreviation separate:
 [definitions](m0-definitions.md) reuse terms across replay frames, while
 [macros](m0-macros.md) use explicit SSA edges for every premise. Catalog search

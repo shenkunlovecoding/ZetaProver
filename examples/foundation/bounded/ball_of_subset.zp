@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/ball_of_subset.zp" (P := P)
+use = inst(@lib::ball_of_subset, a)
+check ((λb. (((λx. ((x a ∈) (x b ∈) →)) ∀) (((λx. ((x b ∈) (x P) →)) ∀) ((λx. ((x a ∈) (x P) →)) ∀) →) →)) ∀)

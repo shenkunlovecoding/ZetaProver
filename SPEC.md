@@ -300,6 +300,10 @@ library module, so one import exposes all of its named content:
 | `$NAME::param` | the file's parameter atom, see below |
 
 Imported aliases may occur inside local definitions; see [definition ordering](docs/m0-definitions.md).
+The [M1 library](docs/foundation-library.md) supplies `Ball`, `Bex`,
+`ExUnique` and `BexUnique` in `library/foundation/bounded/defs.zp`.
+Bounded operators take the set then the predicate; `ExUnique` takes only a
+predicate. These aliases do not extend the grammar or change quantifier sorts.
 `specialize(@thm, arg, ...)` consumes one or more arguments, terms by `inst`
 and proof references by `mp`, in order. `witness(@exists, x)` opens an instance;
 `finish_witness(@exists, x, @body)` discharges it and eliminates the existential

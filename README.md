@@ -1,5 +1,16 @@
 # ZetaProver (Rust)
 
+**Math library M1** — [127 ZF logic theorems](docs/foundation-library.md)
+in 37 modules; usable from ZF and ZFC. For example, the [bounded member client](examples/foundation/ball_member.zp)
+imports `Ball` and applies `ball_elim` with `specialize(@elim::ball_elim, a, x, @all, @member)`.
+`P` is an import parameter, not a higher-order quantified variable.
+
+```sh
+python3 tools/search_library.py --theory zf --name bex_unique
+cargo run -q -- check examples/foundation/ball_member.zp
+python3 tools/build_foundation_catalog.py --verify
+```
+
 **Math library M0** — [composable definitions](docs/m0-definitions.md),
 [specialization and local witnesses](docs/m0-macros.md), and JSON search:
 

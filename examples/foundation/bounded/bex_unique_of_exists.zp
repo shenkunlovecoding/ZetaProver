@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../library/foundation/bounded/bex_unique_of_exists.zp" (P := P, a := a)
+sort_p = ax_eq_refl((P ∀))
+h = assume(((λx. ((x a ∈) (x P) ∧)) ∃))
+use = mp(@h, @lib::bex_unique_of_exists)
+result = deduct_hyp(@use, @h)
+check (((λx. ((x a ∈) (x P) ∧)) ∃) (((λx. (((x a ∈) (x P) ∧) ((λy. (((y a ∈) (y P) ∧) (y x =) →)) ∀) →)) ∀) ((λx. (((x a ∈) (x P) ∧) ((λy. (((y a ∈) (y P) ∧) (y x =) →)) ∀) ∧)) ∃) →) →)

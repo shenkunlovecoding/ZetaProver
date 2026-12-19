@@ -32,6 +32,12 @@ class SearchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse(bad)
 
+    def test_foundation(self):
+        entries = list(search(catalogs(), theory='zf', name='foundation.'))
+        self.assertGreaterEqual(len(entries), 127)
+        self.assertFalse(list(search(catalogs(), theory='pa', name='foundation.')))
+        self.assertIn('bex_unique_eq', {e['step'] for e in entries})
+
 
 if __name__ == '__main__':
     unittest.main()

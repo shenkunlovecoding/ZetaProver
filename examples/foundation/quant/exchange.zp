@@ -1,0 +1,9 @@
+# Replay every named theorem in a new parameter scope.
+theory zf
+import lib = "../../../library/foundation/quant/exchange.zp" (R := ∈)
+
+use_quant_forall_swap = normalize(@lib::quant_forall_swap)
+use_quant_forall_swap_iff = normalize(@lib::quant_forall_swap_iff)
+use_quant_exists_swap = normalize(@lib::quant_exists_swap)
+use_quant_exists_swap_iff = normalize(@lib::quant_exists_swap_iff)
+use_quant_exists_forall_to_forall_exists = normalize(@lib::quant_exists_forall_to_forall_exists)

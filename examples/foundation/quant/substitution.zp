@@ -1,0 +1,12 @@
+# Replay every named theorem in a new parameter scope.
+theory zf
+import lib = "../../../library/foundation/quant/substitution.zp" (P := λu. (u b ∈))
+
+use_quant_eq_congr = normalize(@lib::quant_eq_congr)
+use_quant_eq_subst = normalize(@lib::quant_eq_subst)
+use_quant_forall_eq_intro = normalize(@lib::quant_forall_eq_intro)
+use_quant_forall_eq_elim = normalize(@lib::quant_forall_eq_elim)
+use_quant_forall_eq_iff = normalize(@lib::quant_forall_eq_iff)
+use_quant_exists_eq_intro = normalize(@lib::quant_exists_eq_intro)
+use_quant_exists_eq_elim = normalize(@lib::quant_exists_eq_elim)
+use_quant_exists_eq_iff = normalize(@lib::quant_exists_eq_iff)

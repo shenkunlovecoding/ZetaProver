@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/ball_and_left.zp" (P := P, Q := Q)
+use = inst(@lib::ball_and_left, a)
+check (((λx. ((x a ∈) ((x P) (x Q) ∧) →)) ∀) ((λx. ((x a ∈) (x P) →)) ∀) →)

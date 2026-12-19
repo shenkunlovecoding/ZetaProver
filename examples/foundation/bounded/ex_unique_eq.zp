@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/ex_unique_eq.zp" (P := P)
+use = inst(@lib::ex_unique_eq, x)
+check ((λy. (((λx. ((x P) ((λy. ((y P) (y x =) →)) ∀) ∧)) ∃) ((x P) ((y P) (x y =) →) →) →)) ∀)

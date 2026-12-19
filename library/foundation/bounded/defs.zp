@@ -1,0 +1,13 @@
+# Bounded quantifiers and unique existence. The bound comes first.
+theory zf
+term Ball = λa. λP. ((λx. ((x a ∈) (x P) →)) ∀)
+term Bex = λa. λP. ((λx. ((x a ∈) (x P) ∧)) ∃)
+term ExUnique = λP. ((λx. ((x P) ((λy. ((y P) (y x =) →)) ∀) ∧)) ∃)
+term BexUnique = λa. λP. ((λx. (((x a ∈) (x P) ∧) ((λy. (((y a ∈) (y P) ∧) (y x =) →)) ∀) ∧)) ∃)
+
+# ∀a. ∀x∈a. x∈a
+h = assume((x a ∈))
+id = deduct_hyp(@h, @h)
+all = generalize(x, @id)
+ball_mem = generalize(a, @all)
+check ((λa. ((λx. ((x a ∈) (x a ∈) →)) ∀)) ∀)

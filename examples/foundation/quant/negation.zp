@@ -1,0 +1,10 @@
+# Replay every named theorem in a new parameter scope.
+theory zf
+import lib = "../../../library/foundation/quant/negation.zp" (P := λu. (u b ∈))
+
+use_quant_not_exists_to_forall_not = normalize(@lib::quant_not_exists_to_forall_not)
+use_quant_forall_not_to_not_exists = normalize(@lib::quant_forall_not_to_not_exists)
+use_quant_not_exists_iff = normalize(@lib::quant_not_exists_iff)
+use_quant_exists_not_to_not_forall = normalize(@lib::quant_exists_not_to_not_forall)
+use_quant_not_forall_to_exists_not = normalize(@lib::quant_not_forall_to_exists_not)
+use_quant_not_forall_iff = normalize(@lib::quant_not_forall_iff)

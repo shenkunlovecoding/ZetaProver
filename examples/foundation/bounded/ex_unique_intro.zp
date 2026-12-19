@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/ex_unique_intro.zp" (P := P)
+use = inst(@lib::ex_unique_intro, x)
+check ((x P) (((λy. ((y P) (y x =) →)) ∀) ((λx. ((x P) ((λy. ((y P) (y x =) →)) ∀) ∧)) ∃) →) →)

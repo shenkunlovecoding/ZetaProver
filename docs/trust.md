@@ -1,5 +1,11 @@
 # Trust model and soundness
 
+M1 logic modules are ordinary ZF proofs, not extra axiom schemas. Python source
+generators and catalog tools have no theorem constructor. Each public step is
+checked for empty hypotheses, and `classical` records `ax_lem` on that step's
+dependency DAG, not permission to use it in its importing theory. None of
+these modules requires choice.
+
 M0 adds no trusted definitions, choice operator or search oracle. Qualified
 aliases elaborate to terms. `witness` produces an open derivation; only the
 ordinary deduction and existential elimination checks permit discharge.

@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/bex_unique_intro.zp" (P := P)
+use = inst(@lib::bex_unique_intro, a)
+check ((λx. (((x a ∈) (x P) ∧) (((λy. (((y a ∈) (y P) ∧) (y x =) →)) ∀) ((λx. (((x a ∈) (x P) ∧) ((λy. (((y a ∈) (y P) ∧) (y x =) →)) ∀) ∧)) ∃) →) →)) ∀)

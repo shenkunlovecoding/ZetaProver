@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../library/foundation/bounded/bex_of_nonempty_ball.zp" (P := P)
+use = inst(@lib::bex_of_nonempty_ball, a)
+check (((λx. (x a ∈)) ∃) (((λx. ((x a ∈) (x P) →)) ∀) ((λx. ((x a ∈) (x P) ∧)) ∃) →) →)

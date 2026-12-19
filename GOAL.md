@@ -1,5 +1,13 @@
 # ZetaProver Goals
 
+## Math library M1 (v0.25.0)
+
+Publish 72 propositional, 29 quantifier and 26 bounded/unique-existence
+theorems in ZF. Every catalog entry must have an empty hypothesis set and
+an explicit named use in its independent client. Rebuild via
+`python3 tools/build_foundation_catalog.py`; use `--verify` to compare both
+outputs without writing. The PA and set releases remain separate.
+
 ## Math library M0 (v0.24.0)
 
 Compose imported definitions without copying bodies, specialize quantified or
