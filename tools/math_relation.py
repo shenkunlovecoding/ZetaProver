@@ -1,7 +1,7 @@
 """ZF graph constructions via Cartesian separation. Formulas use raw relation.zp normal forms."""
 from pathlib import Path
 import re
-from zp_proof import emit
+from zp_proof import Script, client, emit
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE=Path('math/function/relations')
@@ -34,18 +34,15 @@ def graph(kind,t='t',a='a',c='c',r='r',s='s'):
     cond=both(both(mem('x',a),mem('y',c)),predicate(kind,'x','y',r,s))
     return both(rel(t,a,c),allq('x',allq('y',eq(pi(t,'x','y'),cond))))
 
-class Proof:
+class Proof(Script):
     directory = BASE
     prefix = 'rel_'
     def __init__(self,name,imports=()):
         self.name=name
-        self.lines=['theory zf', *imports]
+        super().__init__()
+        self.lines.extend(imports)
         self.public=[]
-    def step(self,rule,*args):
-        name=f's{len(self.lines)}'
-        self.lines.append(f"{name} = {rule}({', '.join(args)})")
-        return '@'+name
-    def app(self,h,*args):return self.step('specialize',h,*args)
+    app = Script.use
     def ax(self,rule,a,b,*args):return self.app(self.step('ax_'+rule,a,b),*args)
     def assume(self,f):return self.step('assume',f)
     def ded(self,h,*hyps):
@@ -61,20 +58,17 @@ class Proof:
     def right(self,a,b,h,k):return self.ax('iff_right',a,b,h,k)
     def rewrite(self,e,h):return self.step('rewrite',e,h)
     def pub(self,name,h,goal):
-        assert self.lines[-1].startswith(h[1:]+' = ')
-        name=self.prefix+name
-        self.lines[-1]=name+' = '+self.lines[-1].split(' = ',1)[1]
-        self.public.append((name,goal))
-        return '@'+name
+        name = self.prefix + name
+        ref = self.rename_last(h, name)
+        self.public.append((name, goal))
+        return ref
     def save(self,params):
         path=self.directory/(self.name+'.zp')
         self.lines.append('check '+self.public[-1][1])
         emit(ROOT/'library'/path,self.lines)
-        bindings=', '.join(f'{x} := {x}' for x in params.split())
-        lines=['theory zf',f'import lib = "../../../../library/{path}" ({bindings})']
-        for i,(name,goal) in enumerate(self.public):
-            lines.extend([f'term Goal{i} = {goal}',f'h{i} = assume($Goal{i})',f'id{i} = deduct_hyp(@h{i}, @h{i})',f'use{i} = mp(@lib::{name}, @id{i})'])
-        emit(ROOT/'examples'/path,lines+[f'check $Goal{i}'])
+        lines = client(self.theory, f'../../../../library/{path}', params.split(),
+                       self.public, style='numbered')
+        emit(ROOT / 'examples' / path, lines)
 
 def construct(kind):
     p=Proof(kind,['import cart = "../../../set/cartesian.zp"','import op = "../../../set/ordered_pair.zp"'])

@@ -16,6 +16,52 @@ def step(name, rule, *args):
     return f"{name} = {rule}({', '.join(args)})"
 
 
+class Script:
+    """Flat source writer for generators that already track their own formulas."""
+    def __init__(self, theory='zf', *, header=()):
+        if theory not in ('pa', 'zf', 'zfc'):
+            raise ValueError(theory)
+        self.theory = theory
+        self.lines = [*header, 'theory ' + theory]
+
+    def step(self, rule, *args, name=None):
+        name = name or f's{len(self.lines)}'
+        self.lines.append(step(name, rule, *args))
+        return '@' + name
+
+    def use(self, h, *args):
+        return self.step('specialize', h, *args) if args else h
+
+    def rename_last(self, ref, name):
+        if not self.lines[-1].startswith(ref[1:] + ' = '):
+            raise ValueError('can only name the last step')
+        self.lines[-1] = name + self.lines[-1][len(ref) - 1:]
+        return '@' + name
+
+
+def client(theory, path, params, exports, *, style='named'):
+    """Exercise each export; catalog clients additionally match every exact goal."""
+    bindings = ', '.join(f'{x} := {x}' for x in params)
+    suffix = f' ({bindings})' if bindings else ''
+    lines = [f'theory {theory}', f'import lib = "{path}"{suffix}']
+    if style == 'direct':
+        # Re-elaborating a quantified predicate in a term declaration can choose
+        # a different eta form. Reuse the imported proposition without restating it.
+        lines.append('refl = ax_eq_refl(False)')
+        for name, goal in exports:
+            lines.extend([f'weak_{name} = weaken(@lib::{name}, (False False =))',
+                          f'use_{name} = mp(@refl, @weak_{name})'])
+        return lines + [f'check {goal}']
+    numbered = style == 'numbered'
+    for i, (name, goal) in enumerate(exports):
+        tag = str(i) if numbered else '_' + name
+        term = 'Goal' + tag if numbered else name
+        lines.extend([f'term {term} = {goal}', f'h{tag} = assume(${term})',
+                      f'id{tag} = deduct_hyp(@h{tag}, @h{tag})',
+                      f'use{tag} = mp(@lib::{name}, @id{tag})'])
+    return lines + [f'check ${term}']
+
+
 def compact(lines, protected=()):
     uses = Counter(REF.findall('\n'.join(lines)))
     keep = set(protected)

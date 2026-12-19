@@ -342,8 +342,12 @@ python3 tools/verify_session.py --all-modes examples/m0  # optional session regr
 For bulk migration, `python3 tools/rewrite_proofs.py library` previews changes.
 Add `--write` to stage the cataloged modules and require identical final RPN
 and primitive counts before overwriting. Rebuild affected catalogs afterwards.
-The two Python generators share `tools/zp_proof.py` for single-use application
-chains and paired witness scopes. Unpublished intermediate names may disappear;
+
+For new generators, the [Python DSL](docs/python-dsl.md) uses `@theory('zf')`
+and `with` blocks for theorems, assumptions and witnesses. It emits ordinary
+flat scripts for the native checker, optionally with independent import clients.
+Generators share `tools/zp_proof.py` for single-use application chains and
+paired witness scopes. Unpublished intermediate names may disappear;
 the migrator protects catalog steps and named references within the repository.
 
 Each catalog entry pins the export's exact primitive dependency footprint, so
