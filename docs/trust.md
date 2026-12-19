@@ -787,6 +787,16 @@ substitution vector. It never deserializes a theorem and never skips a rule for
 an instance it has not already checked, so a cache hit cannot introduce an
 unchecked derivation. Cache hits stay visible as `import/cached/` trace entries.
 
+`zetaprover inline` is untrusted source-to-source tooling: it recursively
+replaces imports with the imported proof code, applies parameter substitutions,
+renames private atoms/steps/terms to collision-free names, materializes beta
+normalization evidence, and drops imported modules' local `check` assertions
+(the root `check` is kept). It executes the flattened proof while building it,
+but the produced file carries no trust: it is a plain `.zp` script whose every
+step and final closure are rechecked by the ordinary checker. Renaming fresh
+atoms can change display names relative to the original scoped atoms; the
+underlying theorem is preserved up to that renaming.
+
 ### Polymorphic S
 
 `S : (A → B → C) → (A → B) → A → C` denotes the function

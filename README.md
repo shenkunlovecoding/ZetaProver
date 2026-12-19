@@ -77,6 +77,8 @@ cargo run -q -- check examples/not_false.zp                  # ¬False
 cargo run -q -- check examples/double_negation_intro.zp      # P → ¬¬P
 cargo run -q -- check examples/succ_separation.zp            # Peano separation
 cargo run -q -- check examples/imported_zero.zp              # checked import
+cargo run -q -- inline examples/library/beta_import_lambda_transport.zp -o /tmp/standalone.zp
+cargo run -q -- check /tmp/standalone.zp                     # import-free, equivalent proof
 cargo run -q -- check examples/exists_zero.zp                # ∃n. n = 0
 cargo run -q -- check examples/exists_elim.zp                # (∃n. n=0) → (∃n. 0=n)
 cargo run -q -- check examples/iff_intro.zp                  # natp 0 = natp (I 0)
@@ -619,6 +621,19 @@ stay in the trace with an `import/cached/` rule prefix, so audit output is still
 complete.  The cache never serializes a theorem and never skips a rule for an
 instance it has not already checked; it is per process, because a cross-run
 cache would be a proof-certificate format rather than an import optimization.
+
+### Inlining imports into a standalone proof
+
+`zetaprover inline <FILE> [-o <OUTFILE>]` rewrites imports into the imported
+proof code itself, so the output contains no `import` lines and can be checked
+without the dependency files. Nested imports are expanded recursively, imported
+steps and terms are renamed to avoid collisions, private parameters get fresh
+shared atom names, `(param := term)` substitutions are applied (including
+`beta(...)` normal forms and their `__beta_param` evidence), and module-local
+`check` assertions are omitted while the root `check` is preserved. The command
+executes the flattened proof through the kernel while building it and emits the
+checked result; the inliner itself is untrusted tooling and the output still has
+to pass ordinary `check`.
 
 The `exfalso(@false, P)` macro packages False elimination, while
 `deduct_mp(@premise, @implication, H)` packages the common

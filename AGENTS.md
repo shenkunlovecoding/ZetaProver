@@ -14,7 +14,7 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 当前版本：`v0.23.0`（未发布工作树）；PA-Core 1.0 的库与语句集、PA 语法与 PA RPN/步数基线不变。当前工作树实现 ZFC 路线 Z0–Z4 并发布 Z5 独立集合 catalog/索引，并保留 PA-NumberTheory 工作树内容。
+- 当前版本：`v0.23.0`（未发布工作树）；PA-Core 1.0 的库与语句集、PA 语法与 PA RPN/步数基线不变。当前工作树实现 ZFC 路线 Z0–Z4 并发布 Z5 独立集合 catalog/索引，并保留 PA-NumberTheory 工作树内容；CLI 另有 `zetaprover inline <FILE> [-o <OUTFILE>]`，递归展开 import 并导出可独立检查的无 import `.zp` 证明（保留 beta 证据、重命名私有符号、丢弃被导入模块的本地 `check`）。
 - 当前分支：`main`。
 - ZFC Z0 已实现：`Theory::{Pa,Zf,Zfc}`、`Kernel::with_theory`/`Kernel::theory`、`Session::with_theory`、`Ty::Set`、`∈ : Set → Set → Prop`、脚本头 `theory pa|zf|zfc`（缺省 PA）、量词域随理论切换（PA=Nat，ZF/ZFC=Set）、集合模式禁用算术/`Φ` 并在内核显式约束量词参数/见证的域、导入理论权限表与缓存键、集合脚本 JSON 的 `theory`/`used_axioms`。
 - ZFC Z1 已实现：固定组合子模板的 `ax_ext(a,b)`、`ax_empty()`、`ax_pair(a,b)`（仅 ZF/ZFC；PA 直接调用被内核拒绝），以及 `library/set/` 下的外延/空集/配对/单集/子集定理与 `examples/set/` 独立客户端。
@@ -36,7 +36,7 @@ Lean / Gentzen 风格：
   | 复用 | opt-in GVN（`--gvn`，值 = `(prop, hyps)`，按脚本隔离）；`zetaprover batch` 用一个 kernel + 一个 import cache 跨脚本复用；replay world 让导入重放逐 term 确定 |
   | 验证 | `cargo test`、`tools/verify_pa_catalog.py`、`tools/replay_all.py`、`tools/verify_session.py` |
 
-- 当前工作树验证：`cargo test` 与 `cargo clippy --all-targets` 通过（394 tests）；PA-Core catalog 145/145、PA-NumberTheory catalog 31/31（v0.23.0 后重新生成 toolchain fingerprint，`library/set` 已从 PA scope 排除）；set catalog 39 exports / 23 sources / 10 fixed axioms 验证通过；`tools/replay_all.py` 389 脚本全部通过；`tools/verify_session.py` 389 脚本 × 4 模式无结论/步数差异。
+- 当前工作树验证：`cargo test` 与 `cargo clippy --all-targets` 通过（402 tests）；PA-Core catalog 145/145、PA-NumberTheory catalog 31/31（v0.23.0 后重新生成 toolchain fingerprint，`library/set` 已从 PA scope 排除）；set catalog 39 exports / 23 sources / 10 fixed axioms 验证通过；`tools/replay_all.py` 389 脚本全部通过；`tools/verify_session.py` 389 脚本 × 4 模式无结论/步数差异。
 - `v0.17.0` 性能基线仍为 289 个原版脚本；新脚本与 Z0–Z5 工作树未重新测性能，不把该基线当作当前 389 脚本的数据。
 
 ## 架构

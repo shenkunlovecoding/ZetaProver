@@ -22,6 +22,7 @@ ZetaProver — a flat, point-free theorem prover for AI
 USAGE:
     zetaprover check <FILE> [--verbose] [--json] [--gvn] [--gvn-report]
     zetaprover batch [--gvn] [--dump] <FILE>...
+    zetaprover inline <FILE> [--output <FILE>]
     zetaprover rules [--theory pa|zf|zfc]
     zetaprover --help
     zetaprover --version
@@ -34,6 +35,7 @@ OPTIONS:
         --json       machine-readable output (success and failure)
         --gvn        enable global value numbering (reuse checked derivations)
         --gvn-report with --gvn, list the values that were derived most often
+    -o, --output     write the inlined proof to this file (default: stdout)
     -h, --help       show this help
     -V, --version    show the version
 ";
@@ -148,6 +150,72 @@ fn run(args: &[String]) -> i32 {
             };
 
             check(file, verbose, json, gvn, gvn_report)
+        }
+        "inline" => {
+            let mut file: Option<&str> = None;
+            let mut output: Option<&str> = None;
+            let mut index = 1;
+            while index < args.len() {
+                let arg = args[index].as_str();
+                if arg == "-o" || arg == "--output" {
+                    let Some(value) = args.get(index + 1) else {
+                        eprintln!("error: `{arg}` requires an output file");
+                        return 2;
+                    };
+                    output = Some(value.as_str());
+                    index += 2;
+                } else if let Some(value) = arg.strip_prefix("--output=") {
+                    output = Some(value);
+                    index += 1;
+                } else if arg == "-h" || arg == "--help" {
+                    print!("{USAGE}");
+                    return 0;
+                } else if arg.starts_with('-') && arg != "-" {
+                    eprintln!("error: unknown option `{arg}`");
+                    return 2;
+                } else {
+                    if file.is_some() {
+                        eprintln!("error: expected exactly one proof file");
+                        return 2;
+                    }
+                    file = Some(arg);
+                    index += 1;
+                }
+            }
+            let Some(file) = file else {
+                eprintln!("error: `inline` requires a proof file\n");
+                eprint!("{USAGE}");
+                return 2;
+            };
+            let source = match read_source(file) {
+                Ok(source) => source,
+                Err(err) => {
+                    eprintln!("error: cannot read `{file}`: {err}");
+                    return 2;
+                }
+            };
+            let base = if file == "-" {
+                Path::new(".")
+            } else {
+                Path::new(file).parent().unwrap_or_else(|| Path::new("."))
+            };
+            let inlined = match zeta_syntax::inline_with_base(&source, base) {
+                Ok(text) => text,
+                Err(err) => {
+                    eprintln!("error: {file}: {err}");
+                    return 1;
+                }
+            };
+            match output {
+                Some(path) => {
+                    if let Err(err) = fs::write(path, inlined) {
+                        eprintln!("error: cannot write `{path}`: {err}");
+                        return 2;
+                    }
+                }
+                None => print!("{inlined}"),
+            }
+            0
         }
         other => {
             eprintln!("error: unknown command `{other}`\n");

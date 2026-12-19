@@ -19,6 +19,7 @@ mod execution;
 mod import_bindings;
 mod import_exports;
 mod import_replay;
+mod inline;
 pub mod macros;
 mod proof_dag;
 mod replay_state;
@@ -33,6 +34,7 @@ pub mod term_text;
 
 pub use display::pretty;
 pub use execution::{ExecutedStep, Execution, ProofDag, ProofDagNode};
+pub use inline::{inline_file, inline_with_base, InlineError};
 pub use macros::{
     assume_exists, deduct_hyp, ex_elim_infer, exists_intro, fold_pred, generalize_as,
     instantiate_mp, nat_ind, rewrite_then_mp, unfold_exists, unfold_i, unfold_phi, unfold_pred,

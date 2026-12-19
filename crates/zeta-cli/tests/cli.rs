@@ -974,3 +974,38 @@ fn batch_counts_read_and_parse_errors_and_continues() {
     );
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn inline_writes_a_standalone_checked_proof() {
+    let dir = scratch_dir("inline");
+    let out = dir.join("standalone.zp");
+    let input = example("library/beta_import_lambda_transport.zp");
+    let output = run(&["inline", &input, "--output", out.to_str().unwrap()]);
+    assert!(output.status.success(), "{output:?}");
+    let text = fs::read_to_string(&out).unwrap();
+    assert!(!text
+        .lines()
+        .any(|line| line.trim_start().starts_with("import ")));
+    assert!(text.contains("normalize_term_eq"), "{text}");
+
+    let checked = run(&["check", out.to_str().unwrap()]);
+    assert!(checked.status.success(), "{checked:?}");
+    let stdout = String::from_utf8_lossy(&checked.stdout);
+    assert!(stdout.contains("24 steps"), "{stdout}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn inline_requires_output_arg_and_supports_stdout() {
+    let input = example("library/beta_import_lambda_transport.zp");
+    let bad = run(&["inline", &input, "--output"]);
+    assert_eq!(bad.status.code(), Some(2));
+
+    let printed = run(&["inline", &input]);
+    assert!(printed.status.success(), "{printed:?}");
+    let stdout = String::from_utf8_lossy(&printed.stdout);
+    assert!(!stdout
+        .lines()
+        .any(|line| line.trim_start().starts_with("import ")));
+    assert!(stdout.contains("normalize_term_eq"), "{stdout}");
+}
