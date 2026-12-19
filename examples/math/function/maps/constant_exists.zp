@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/function/maps/constant_exists.zp" (a := a, b := b, k := k)
+term Goal0 = ((k b ∈) ((λt. ((((λrp. ((rp t ∈) ((λrx. ((rx a ∈) ((λry. ((ry b ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λx. ((λy. (((λbp. ((bp t ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) (((x a ∈) (y b ∈) ∧) (y k =) ∧) =)) ∀)) ∀) ∧) (((λrp. ((rp t ∈) ((λrx. ((rx a ∈) ((λry. ((ry b ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λux. ((ux a ∈) ((λuy. (((uy b ∈) ((λbp. ((bp t ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uy =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) ((λuz. (((uz b ∈) ((λbp. ((bp t ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uz =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) (uz uy =) →)) ∀) ∧)) ∃) →)) ∀) ∧) ∧)) ∃) →)
+h0 = assume($Goal0)
+id0 = deduct_hyp(@h0, @h0)
+use0 = mp(@lib::map_constant_function_exists, @id0)
+check $Goal0

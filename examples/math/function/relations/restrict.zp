@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/function/relations/restrict.zp" (a := a, c := c, r := r)
+term Goal0 = ((λt. (((λrp. ((rp t ∈) ((λrx. ((rx a ∈) ((λry. ((ry c ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λx. ((λy. (((λbp. ((bp t ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) (((x a ∈) (y c ∈) ∧) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) =)) ∀)) ∀) ∧)) ∃)
+h0 = assume($Goal0)
+id0 = deduct_hyp(@h0, @h0)
+use0 = mp(@lib::rel_restrict_exists, @id0)
+check $Goal0

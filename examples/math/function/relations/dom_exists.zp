@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/function/relations/dom_exists.zp" (a := a, b := b, r := r)
+term Goal0 = (((λrp. ((rp r ∈) ((λrx. ((rx a ∈) ((λry. ((ry b ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λd. ((λx. ((x d ∈) ((λy. ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz x =) =)) ∀) ((λbz. ((bz bw ∈) ((bz x =) (bz y =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃)) ∃) =)) ∀)) ∃) →)
+h0 = assume($Goal0)
+id0 = deduct_hyp(@h0, @h0)
+use0 = mp(@lib::rel_dom_exists, @id0)
+check $Goal0

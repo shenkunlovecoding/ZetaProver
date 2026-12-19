@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/function/images/image_composition.zp" (a := a, b := b, c := c, h := h, i := i, j := j, k := k, q := q, r := r)
+term img_image_composition = (((λsrc. ((λdst. (((λbp. ((bp h ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz src =) =)) ∀) ((λbz. ((bz bw ∈) ((bz src =) (bz dst =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ((λmid. ((mid b ∈) (((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz src =) =)) ∀) ((λbz. ((bz bw ∈) ((bz src =) (bz mid =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ((λbp. ((bp q ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz mid =) =)) ∀) ((λbz. ((bz bw ∈) ((bz mid =) (bz dst =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) ∧)) ∃) =)) ∀)) ∀) (((λv. ((v i ∈) ((v b ∈) ((λu. ((u a ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz u =) =)) ∀) ((λbz. ((bz bw ∈) ((bz u =) (bz v =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (((λv. ((v j ∈) ((v c ∈) ((λu. ((u i ∈) ((λbp. ((bp q ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz u =) =)) ∀) ((λbz. ((bz bw ∈) ((bz u =) (bz v =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (((λv. ((v k ∈) ((v c ∈) ((λu. ((u a ∈) ((λbp. ((bp h ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz u =) =)) ∀) ((λbz. ((bz bw ∈) ((bz u =) (bz v =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (j k =) →) →) →) →)
+h_img_image_composition = assume($img_image_composition)
+id_img_image_composition = deduct_hyp(@h_img_image_composition, @h_img_image_composition)
+use_img_image_composition = mp(@lib::img_image_composition, @id_img_image_composition)
+check $img_image_composition

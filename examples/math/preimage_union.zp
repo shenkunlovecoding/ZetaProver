@@ -1,0 +1,27 @@
+# If d=a∪c, i=r⁻¹[a], j=r⁻¹[c] in b, then i∪j exists and equals r⁻¹[d].
+theory zf
+import sets = "../../library/math/set/algebra/defs.zp"
+import pre = "../../library/math/function/images/preimage_basic.zp" (a := d, b := b, r := r)
+import laws = "../../library/math/function/images/preimage_sets.zp" (a := a, b := b, c := c, d := d, i := i, j := j, k := k, r := r)
+term P = $pre::Preimage
+term U = $sets::Union
+hi = assume((r a b i $P))
+hj = assume((r c b j $P))
+hd = assume((a c d $U))
+i1 = normalize(@hi)
+j1 = normalize(@hj)
+d1 = normalize(@hd)
+k1 = witness(@pre::img_preimage_exists, k)
+union = specialize(@laws::img_preimage_union, @i1, @j1, @k1, @d1)
+u = fold_pred(@union, (i j $U), k)
+pk = fold_pred(@k1, (r d b $P), k)
+pair = ax_and_intro((r d b k $P), (i j k $U))
+spec = specialize(@pair, @pk, @u)
+nf = normalize(@spec)
+term Goal = λk. ((r d b k $P) (i j k $U) ∧)
+both = exists_intro($Goal, k, @nf)
+closed = finish_witness(@pre::img_preimage_exists, k, @both)
+step1 = deduct_hyp(@closed, @hd)
+step2 = deduct_hyp(@step1, @hj)
+result = deduct_hyp(@step2, @hi)
+check ((r a b i $P) ((r c b j $P) ((a c d $U) ($Goal ∃) →) →) →)

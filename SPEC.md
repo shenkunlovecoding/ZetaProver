@@ -308,6 +308,8 @@ predicate. These aliases do not extend the grammar or change quantifier sorts.
 The [math catalogs](docs/math.md) use ordinary ZF scripts. `Union(a,b,u)`
 and analogous M2 predicates specify an output object `u`; they do not add
 function constants. Use `witness` only on the corresponding existence theorem.
+M3 represents maps by sets of Kuratowski pairs; a named codomain is part of
+the function predicate, not stored as a separate field of the graph.
 `specialize(@thm, arg, ...)` consumes one or more arguments, terms by `inst`
 and proof references by `mp`, in order. `witness(@exists, x)` opens an instance;
 `finish_witness(@exists, x, @body)` discharges it and eliminates the existential

@@ -1,5 +1,8 @@
 # Trust model and soundness
 
+M3 graph existence uses bounded ZF constructions. The function libraries do
+not promote a functional relation to a kernel operator or invoke choice.
+
 M2 set simplification is offline proof generation. Only the emitted ZF
 derivations are checked. Neither the Python expression tree nor the generated
 catalog is an axiom. General separation properties are conditional on the

@@ -36,11 +36,34 @@ construct proof inputs, not trusted operations. Add a law following
 [the generator's examples](../tools/set_algebra_laws.py); logical rewriting,
 generalization and extensionality remain explicit in the generated proof.
 
+## M3: functions and relations
+
+The [function index](math-function.md) covers `rel_`, `map_` and `img_`.
+`PairIn(f,x,y)` says the Kuratowski pair belongs to the graph. A function
+from A to B is a relation in A×B with exactly one bounded value per input.
+`map_eval_exists_unique` gives that value only with a domain proof. An inverse
+relation always exists, but the inverse function package requires a bijection.
+
+Use `map_compose_bijection_exists` for existence of a composite of two
+bijections (f:A→B followed by g:B→C); `map_compose_bijection` takes the
+composite graph specification as a premise. Identity, constant, piecewise,
+restriction and inverse have analogous graph and existence packages.
+`img_space_exists` constructs the full function space by separation from
+the power set of a product. `Image(r,S,B,I)` and `Preimage(r,T,A,J)` take
+the selected set first, then the output bound. [A combined proof](../examples/math/preimage_union.zp)
+constructs a single object satisfying both preimage and union specifications.
+
+Regenerate in order with `tools/math_relation.py`, `tools/math_relation_laws.py`,
+`tools/math_function.py`, `tools/math_image.py` (run each with Python).
+`bounded_graph` emits the Cartesian separation, coordinate transport and
+two directions of the graph specification; it does not bypass the first-order
+checker. Use `python3 tools/build_math_catalog.py function` to publish.
+
 ## Publishing
 
 `python3 tools/build_math_catalog.py set` replays each source, checks closed
 export DAGs, verifies every named use in a same-path client and runs those
-clients in one batch. `--verify` compares both outputs instead of writing;
+clients in bounded batches. `--verify` compares both outputs instead of writing;
 use it for independent verification, not after every edit. Cataloged names
 are prefixed by group (`alg_`, `fam_`, `tuple_`). A catalog's `steps` is the
 module replay length; `exact_dag` is specific to the theorem. The PA and Z0–Z4

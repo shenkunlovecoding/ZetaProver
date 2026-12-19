@@ -56,8 +56,12 @@ def build(scope):
             item = entry(source, name, ident, report, [str(client.relative_to(ROOT))])
             item['verification']['client_sha256'] = sha256(client)
             items.append(item)
-    if set(session(False, clients)) != {str(p.relative_to(ROOT)) for p in clients}:
-        raise SystemExit(f'{stage}: incomplete client batch')
+    # Session retains arena terms. Cap large graph batches without checking
+    # any client twice, and keep scope verification viable on smaller hosts.
+    for offset in range(0, len(clients), 6):
+        batch = clients[offset:offset + 6]
+        if set(session(False, batch)) != {str(p.relative_to(ROOT)) for p in batch}:
+            raise SystemExit(f'{stage}: incomplete client batch')
     return dict(schema='zeta-math-1', scope=stage, toolchain=toolchain(), entries=items)
 
 

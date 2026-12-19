@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/function/images/preimage_composition.zp" (a := a, b := b, c := c, h := h, i := i, j := j, k := k, q := q, r := r)
+term img_preimage_composition = (((λsrc. ((λdst. (((λbp. ((bp h ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz dst =) =)) ∀) ((λbz. ((bz bw ∈) ((bz dst =) (bz src =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ((λmid. ((mid b ∈) (((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz mid =) =)) ∀) ((λbz. ((bz bw ∈) ((bz mid =) (bz src =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ((λbp. ((bp q ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz dst =) =)) ∀) ((λbz. ((bz bw ∈) ((bz dst =) (bz mid =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) ∧)) ∃) =)) ∀)) ∀) (((λv. ((v i ∈) ((v b ∈) ((λu. ((u a ∈) ((λbp. ((bp r ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz v =) =)) ∀) ((λbz. ((bz bw ∈) ((bz v =) (bz u =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (((λv. ((v j ∈) ((v c ∈) ((λu. ((u i ∈) ((λbp. ((bp q ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz v =) =)) ∀) ((λbz. ((bz bw ∈) ((bz v =) (bz u =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (((λv. ((v k ∈) ((v c ∈) ((λu. ((u a ∈) ((λbp. ((bp h ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz v =) =)) ∀) ((λbz. ((bz bw ∈) ((bz v =) (bz u =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (j k =) →) →) →) →)
+h_img_preimage_composition = assume($img_preimage_composition)
+id_img_preimage_composition = deduct_hyp(@h_img_preimage_composition, @h_img_preimage_composition)
+use_img_preimage_composition = mp(@lib::img_preimage_composition, @id_img_preimage_composition)
+check $img_preimage_composition

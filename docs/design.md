@@ -1,5 +1,9 @@
 # Calculus extension design: parameters, generalization, deduction, exists and order
 
+M3 separates pointwise graph laws from existence packages. This allows
+reuse with a supplied graph or a local existential witness. See the
+[function interface](math.md#m3-functions-and-relations).
+
 [Math M2](math.md) compiles set expressions into membership propositions,
 then transports pointwise proofs along membership equations and applies
 extensionality. Local object construction is independent of simplification.

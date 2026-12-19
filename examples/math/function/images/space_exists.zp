@@ -1,0 +1,7 @@
+theory zf
+import lib = "../../../../library/math/function/images/space_exists.zp" (a := a, b := b)
+term img_space_exists = ((λz. ((λf. ((f z ∈) (((λrp. ((rp f ∈) ((λrx. ((rx a ∈) ((λry. ((ry b ∈) ((λbw. ((bw rp ∈) (((λbz. ((bz bw ∈) (bz rx =) =)) ∀) ((λbz. ((bz bw ∈) ((bz rx =) (bz ry =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →)) ∀) ((λux. ((ux a ∈) ((λuy. (((uy b ∈) ((λbp. ((bp f ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uy =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) ((λuz. (((uz b ∈) ((λbp. ((bp f ∈) ((λbw. ((bw bp ∈) (((λbz. ((bz bw ∈) (bz ux =) =)) ∀) ((λbz. ((bz bw ∈) ((bz ux =) (bz uz =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧) (uz uy =) →)) ∀) ∧)) ∃) →)) ∀) ∧) =)) ∀)) ∃)
+h_img_space_exists = assume($img_space_exists)
+id_img_space_exists = deduct_hyp(@h_img_space_exists, @h_img_space_exists)
+use_img_space_exists = mp(@lib::img_space_exists, @id_img_space_exists)
+check $img_space_exists

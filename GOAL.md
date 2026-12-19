@@ -1,5 +1,11 @@
 # ZetaProver Goals
 
+## Math M3 — v0.27.0
+
+Publish ZF graph constructions, maps, images and preimages. In particular,
+`map_compose_bijection_exists` constructs a composite bijection, rather than
+assuming its graph, and `img_space_exists` constructs the function space.
+
 ## Math M2 — v0.26.0
 
 256 distinct ZF exports in 29 modules: 145 pointwise algebra laws, 102

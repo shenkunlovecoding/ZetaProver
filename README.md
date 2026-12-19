@@ -1,5 +1,8 @@
 # ZetaProver (Rust)
 
+**M3 · [Relations and functions](docs/math-function.md)** — graph constructions,
+composition of bijections, function spaces and [preimages of unions](examples/math/preimage_union.zp).
+
 **M2 · [Set algebra and constructions](docs/math-set.md)** — 256 checked ZF
 exports. [Distributivity](examples/math/distribute.zp) constructs the missing
 intersection with a local witness, then uses one specialization of the law.

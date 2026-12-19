@@ -2,10 +2,10 @@
   "schema": "zeta-math-1",
   "scope": "M2",
   "toolchain": {
-    "rules_sha256": "88c5a48313f2182d94aaf2516f5d50a141b6c97ae4351a21edf92d7b0860dcab",
+    "rules_sha256": "a59d29460b7edac9fd3c591adb9c0e9c1a4a8cde86f56c8cf7e8bf8b848749ef",
     "checker_source_sha256": {
-      "Cargo.lock": "b1cafa103a14c964d32aa6b751e20bb3765ba8b6366eb6fffc4dcb9446a4c43b",
-      "Cargo.toml": "3838f9b1219f5c8699a43b80f6c9c496a8824b0287b1ba4739b18020e79ce848",
+      "Cargo.lock": "e76d3dc5673a8c562ae06b0f9ac857858df2faf342182757dbae326095654956",
+      "Cargo.toml": "265211bfdb1eeb877950b158be94c72efbf40f0af531d28c430ca0e12e53e5c3",
       "crates/zeta-cli/Cargo.toml": "4e6a426a4f66d194e9a430eae3477b00f0fd0ce40b9a3eb6ab7ab600ef5ec6b8",
       "crates/zeta-cli/src/main.rs": "4e41a8130243b76af6ed9124b5e0947d748b7e8c9f9af149efc17061c7df6aef",
       "crates/zeta-core/Cargo.toml": "fc2b30d22028cbd2a366b8f5c7d4459234343871adf944cc4a5438edaa451277",
