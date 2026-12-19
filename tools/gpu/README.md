@@ -1,5 +1,7 @@
 # ZP CUDA 局部验证实验（不可信）
 
+**跳过完整内核预验、生成显式 sort 证据、跨脚本共享语法项**：见 [V3 候选证书](TYPED.md)，运行 `python3 tools/gpu/typed.py --all`。仅供研究，正式接受仍需官方检查器。
+
 **现有工作负载请使用 [V2 全库轨迹复核](CORPUS.md)**：`python3 tools/gpu/corpus.py --all`。
 支持 PA、ZF、ZFC 的实际展开轨迹，包含 CUDA Graph 全传、驻留、半宽上传和变长客户端更新实验。它先用 Rust checker 导出，不能取代内核。下面的 V1 则是独立编码的小型命题片段，不要求预先执行 Rust。
 

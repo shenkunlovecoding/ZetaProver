@@ -18,6 +18,9 @@ struct Trace {
         t(reinterpret_cast<const Term*>(p+7)), s(reinterpret_cast<const Step*>(t+h.nt)),
         hyps(reinterpret_cast<const U*>(s+h.ns)) {}
 
+    HD Trace(Header header, const Term *terms, const Step *steps, const U *sets)
+        : h(header), t(terms), s(steps), hyps(sets) {}
+
     HD bool term(U i) const {
         Term x = t[i];
         if (x.tag) return x.tag == 1 && x.a < i && x.b < i;
