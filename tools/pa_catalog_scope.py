@@ -53,7 +53,7 @@ class CatalogScope:
 PA_CORE = CatalogScope(
     name="pa-core",
     source_root=LIBRARY,
-    excluded_roots=(NUMBER_THEORY_ROOT, SET_ROOT, LIBRARY / "foundation"),
+    excluded_roots=(NUMBER_THEORY_ROOT, SET_ROOT, LIBRARY / "foundation", LIBRARY / "math"),
     catalog_path=LIBRARY / "catalog.json",
     index_path=ROOT / "docs" / "pa-library.md",
     release=PA_CORE_RELEASE,

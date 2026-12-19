@@ -1,0 +1,31 @@
+theory zf
+import lib = "../../../../library/math/set/family/subset.zp" (a := a, b := b, u := u, v := v, x := x)
+
+h_antisym = assume((((λt. ((t a ∈) (t b ∈) →)) ∀) (((λt. ((t b ∈) (t a ∈) →)) ∀) (a b =) →) →))
+id_antisym = deduct_hyp(@h_antisym, @h_antisym)
+use_antisym = mp(@lib::fam_subset_antisym, @id_antisym)
+
+h_mem = assume((((λt. ((t a ∈) (t b ∈) →)) ∀) ((x a ∈) (x b ∈) →) →))
+id_mem = deduct_hyp(@h_mem, @h_mem)
+use_mem = mp(@lib::fam_subset_mem, @id_mem)
+
+h_not_mem = assume((((λt. ((t a ∈) (t b ∈) →)) ∀) (((x b ∈) False →) ((x a ∈) False →) →) →))
+id_not_mem = deduct_hyp(@h_not_mem, @h_not_mem)
+use_not_mem = mp(@lib::fam_subset_not_mem, @id_not_mem)
+
+h_nonempty = assume((((λt. ((t a ∈) (t b ∈) →)) ∀) (((λx. (x a ∈)) ∃) ((λx. (x b ∈)) ∃) →) →))
+id_nonempty = deduct_hyp(@h_nonempty, @h_nonempty)
+use_nonempty = mp(@lib::fam_subset_nonempty, @id_nonempty)
+
+h_power_mono = assume((((λx. ((x u ∈) ((λt. ((t x ∈) (t a ∈) →)) ∀) =)) ∀) (((λx. ((x v ∈) ((λt. ((t x ∈) (t b ∈) →)) ∀) =)) ∀) (((λt. ((t a ∈) (t b ∈) →)) ∀) ((λt. ((t u ∈) (t v ∈) →)) ∀) →) →) →))
+id_power_mono = deduct_hyp(@h_power_mono, @h_power_mono)
+use_power_mono = mp(@lib::fam_subset_power_mono, @id_power_mono)
+
+h_power_reflect = assume((((λx. ((x u ∈) ((λt. ((t x ∈) (t a ∈) →)) ∀) =)) ∀) (((λx. ((x v ∈) ((λt. ((t x ∈) (t b ∈) →)) ∀) =)) ∀) (((λt. ((t u ∈) (t v ∈) →)) ∀) ((λt. ((t a ∈) (t b ∈) →)) ∀) →) →) →))
+id_power_reflect = deduct_hyp(@h_power_reflect, @h_power_reflect)
+use_power_reflect = mp(@lib::fam_subset_power_reflect, @id_power_reflect)
+
+h_power_iff = assume((((λx. ((x u ∈) ((λt. ((t x ∈) (t a ∈) →)) ∀) =)) ∀) (((λx. ((x v ∈) ((λt. ((t x ∈) (t b ∈) →)) ∀) =)) ∀) (((λt. ((t u ∈) (t v ∈) →)) ∀) ((λt. ((t a ∈) (t b ∈) →)) ∀) =) →) →))
+id_power_iff = deduct_hyp(@h_power_iff, @h_power_iff)
+use_power_iff = mp(@lib::fam_subset_power_iff, @id_power_iff)
+check (((λx. ((x u ∈) ((λt. ((t x ∈) (t a ∈) →)) ∀) =)) ∀) (((λx. ((x v ∈) ((λt. ((t x ∈) (t b ∈) →)) ∀) =)) ∀) (((λt. ((t u ∈) (t v ∈) →)) ∀) ((λt. ((t a ∈) (t b ∈) →)) ∀) =) →) →)

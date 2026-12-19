@@ -1,0 +1,27 @@
+theory zf
+import lib = "../../../../library/math/set/family/pair.zp" (a := a, b := b, u := u, v := v, x := x)
+
+h_mem_iff = assume((((λx. ((x u ∈) ((x a =) (x b =) ∨) =)) ∀) ((x u ∈) ((x a =) (x b =) ∨) =) →))
+id_mem_iff = deduct_hyp(@h_mem_iff, @h_mem_iff)
+use_mem_iff = mp(@lib::fam_pair_mem_iff, @id_mem_iff)
+
+h_elim = assume((((λx. ((x u ∈) ((x a =) (x b =) ∨) =)) ∀) ((x u ∈) ((x a =) (x b =) ∨) →) →))
+id_elim = deduct_hyp(@h_elim, @h_elim)
+use_elim = mp(@lib::fam_pair_elim, @id_elim)
+
+h_intro = assume((((λx. ((x u ∈) ((x a =) (x b =) ∨) =)) ∀) (((x a =) (x b =) ∨) (x u ∈) →) →))
+id_intro = deduct_hyp(@h_intro, @h_intro)
+use_intro = mp(@lib::fam_pair_intro, @id_intro)
+
+h_unique = assume((((λx. ((x u ∈) ((x a =) (x b =) ∨) =)) ∀) (((λx. ((x v ∈) ((x a =) (x b =) ∨) =)) ∀) (u v =) →) →))
+id_unique = deduct_hyp(@h_unique, @h_unique)
+use_unique = mp(@lib::fam_pair_unique, @id_unique)
+
+h_exists = assume(((λu. ((λx. ((x u ∈) ((x a =) (x b =) ∨) =)) ∀)) ∃))
+id_exists = deduct_hyp(@h_exists, @h_exists)
+use_exists = mp(@lib::fam_pair_exists, @id_exists)
+
+h_exists_unique = assume(((λu. (((λx. ((x u ∈) ((x a =) (x b =) ∨) =)) ∀) ((λv. (((λx. ((x v ∈) ((x a =) (x b =) ∨) =)) ∀) (v u =) →)) ∀) ∧)) ∃))
+id_exists_unique = deduct_hyp(@h_exists_unique, @h_exists_unique)
+use_exists_unique = mp(@lib::fam_pair_exists_unique, @id_exists_unique)
+check ((λu. (((λx. ((x u ∈) ((x a =) (x b =) ∨) =)) ∀) ((λv. (((λx. ((x v ∈) ((x a =) (x b =) ∨) =)) ∀) (v u =) →)) ∀) ∧)) ∃)

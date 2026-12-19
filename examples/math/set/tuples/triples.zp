@@ -1,0 +1,10 @@
+theory zf
+import lib = "../../../../library/math/set/tuples/triples.zp" (a := a, b := b, c := c, p := p, t := t)
+first = assume($lib::AB)
+second = assume($lib::PC)
+spec = specialize(@lib::tuple_triple_intro, @first, @second)
+coordinates = mp(@spec, @lib::tuple_triple_injective)
+triple = witness(@lib::tuple_triple_exists, z)
+again = exists_intro($lib::TripleABC, z, @triple)
+result = finish_witness(@lib::tuple_triple_exists, z, @again)
+check ($lib::TripleABC ∃)

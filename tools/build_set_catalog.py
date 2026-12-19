@@ -228,6 +228,10 @@ def example_clients(source: Path) -> list[str]:
     target = source.resolve()
     clients: list[str] = []
     for file in sorted((ROOT / "examples").rglob("*.zp")):
+        # Math clients have a separate per-export catalog. Their transitive
+        # imports are not independent clients of every Z0–Z4 dependency.
+        if file.is_relative_to(ROOT / 'examples/math'):
+            continue
         if target in dependency_paths(file):
             clients.append(str(file.relative_to(ROOT)))
     return clients

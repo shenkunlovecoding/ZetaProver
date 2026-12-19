@@ -14,7 +14,8 @@ Lean / Gentzen 风格：
 
 ## 当前版本与状态
 
-- 当前版本：`v0.25.0`（工作树）。数学库 M0：跨模块定义见 `docs/m0-definitions.md`，`specialize` 和局部见证见 `docs/m0-macros.md`。按 RPN 检索用 `python3 tools/search_library.py --help`。版本或前端变化后重建各独立 catalog 的 toolchain 指纹。
+- 当前版本见 `Cargo.toml` 的 workspace.package.version。数学库 M2 起独立放入 `library/math/<scope>`，对应同路径 `examples/math/<scope>` 客户端。增改时先读 `docs/math.md`，用 `python3 tools/build_math_catalog.py <scope>` 单模式验收并生成索引；版本和各阶段结果见 `GOAL.md`。日常只运行 `python3 tools/replay_all.py <路径>`，仅会话回归时显式 `--all-modes`。
+- 数学库 M0：跨模块定义见 `docs/m0-definitions.md`，`specialize` 和局部见证见 `docs/m0-macros.md`。按 RPN 检索用 `python3 tools/search_library.py --help`。版本或前端变化后重建各独立 catalog 的 toolchain 指纹。
 - 数学库 M1：`library/foundation/` 是独立的 ZF 逻辑库，37 模块、127 个闭导出。增改时同步 `examples/foundation/` 同名客户端，运行 `python3 tools/build_foundation_catalog.py` 后加 `--verify` 校验；不要手改生成的索引 `docs/foundation-library.md`。
 - 当前分支以 `git branch --show-current` 为准。保留 `zetaprover inline <FILE> [-o <OUTFILE>]` 导出无 import 脚本。
 - ZFC Z0 已实现：`Theory::{Pa,Zf,Zfc}`、`Kernel::with_theory`/`Kernel::theory`、`Session::with_theory`、`Ty::Set`、`∈ : Set → Set → Prop`、脚本头 `theory pa|zf|zfc`（缺省 PA）、量词域随理论切换（PA=Nat，ZF/ZFC=Set）、集合模式禁用算术/`Φ` 并在内核显式约束量词参数/见证的域、导入理论权限表与缓存键、集合脚本 JSON 的 `theory`/`used_axioms`。

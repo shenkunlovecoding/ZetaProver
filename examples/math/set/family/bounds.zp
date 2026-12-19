@@ -1,0 +1,27 @@
+theory zf
+import lib = "../../../../library/math/set/family/bounds.zp" (a := a, b := b, u := u, v := v, x := x)
+
+h_union_upper = assume((((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) ∧)) ∃) =)) ∀) ((b a ∈) ((λt. ((t b ∈) (t u ∈) →)) ∀) →) →))
+id_union_upper = deduct_hyp(@h_union_upper, @h_union_upper)
+use_union_upper = mp(@lib::fam_bounds_union_upper, @id_union_upper)
+
+h_inter_lower = assume((((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) →)) ∀) =)) ∀) ((b a ∈) ((λt. ((t u ∈) (t b ∈) →)) ∀) →) →))
+id_inter_lower = deduct_hyp(@h_inter_lower, @h_inter_lower)
+use_inter_lower = mp(@lib::fam_bounds_inter_lower, @id_inter_lower)
+
+h_union_least = assume((((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) ∧)) ∃) =)) ∀) (((λy. ((y a ∈) ((λt. ((t y ∈) (t v ∈) →)) ∀) →)) ∀) ((λt. ((t u ∈) (t v ∈) →)) ∀) →) →))
+id_union_least = deduct_hyp(@h_union_least, @h_union_least)
+use_union_least = mp(@lib::fam_bounds_union_least, @id_union_least)
+
+h_inter_greatest = assume((((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) →)) ∀) =)) ∀) (((λy. ((y a ∈) ((λt. ((t v ∈) (t y ∈) →)) ∀) →)) ∀) ((λt. ((t v ∈) (t u ∈) →)) ∀) →) →))
+id_inter_greatest = deduct_hyp(@h_inter_greatest, @h_inter_greatest)
+use_inter_greatest = mp(@lib::fam_bounds_inter_greatest, @id_inter_greatest)
+
+h_union_mono = assume((((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) ∧)) ∃) =)) ∀) (((λx. ((x v ∈) ((λy. ((y b ∈) (x y ∈) ∧)) ∃) =)) ∀) (((λt. ((t a ∈) (t b ∈) →)) ∀) ((λt. ((t u ∈) (t v ∈) →)) ∀) →) →) →))
+id_union_mono = deduct_hyp(@h_union_mono, @h_union_mono)
+use_union_mono = mp(@lib::fam_bounds_union_mono, @id_union_mono)
+
+h_inter_antitone = assume((((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) →)) ∀) =)) ∀) (((λx. ((x v ∈) ((λy. ((y b ∈) (x y ∈) →)) ∀) =)) ∀) (((λt. ((t a ∈) (t b ∈) →)) ∀) ((λt. ((t v ∈) (t u ∈) →)) ∀) →) →) →))
+id_inter_antitone = deduct_hyp(@h_inter_antitone, @h_inter_antitone)
+use_inter_antitone = mp(@lib::fam_bounds_inter_antitone, @id_inter_antitone)
+check (((λx. ((x u ∈) ((λy. ((y a ∈) (x y ∈) →)) ∀) =)) ∀) (((λx. ((x v ∈) ((λy. ((y b ∈) (x y ∈) →)) ∀) =)) ∀) (((λt. ((t a ∈) (t b ∈) →)) ∀) ((λt. ((t v ∈) (t u ∈) →)) ∀) →) →) →)

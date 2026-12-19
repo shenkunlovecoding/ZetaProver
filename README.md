@@ -1,5 +1,10 @@
 # ZetaProver (Rust)
 
+**M2 · [Set algebra and constructions](docs/math-set.md)** — 256 checked ZF
+exports. [Distributivity](examples/math/distribute.zp) constructs the missing
+intersection with a local witness, then uses one specialization of the law.
+For generation, release checks and the Python interface see [math library](docs/math.md).
+
 **Math library M1** — [127 ZF logic theorems](docs/foundation-library.md)
 in 37 modules; usable from ZF and ZFC. For example, the [bounded member client](examples/foundation/ball_member.zp)
 imports `Ball` and applies `ball_elim` with `specialize(@elim::ball_elim, a, x, @all, @member)`.

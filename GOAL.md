@@ -1,5 +1,11 @@
 # ZetaProver Goals
 
+## Math M2 — v0.26.0
+
+256 distinct ZF exports in 29 modules: 145 pointwise algebra laws, 102
+construction/family results and nine coordinate lemmas. The combined
+distributivity client uses existence and equality without assuming a selector.
+
 ## Math library M1 (v0.25.0)
 
 Publish 72 propositional, 29 quantifier and 26 bounded/unique-existence

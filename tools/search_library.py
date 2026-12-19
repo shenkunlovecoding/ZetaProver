@@ -88,7 +88,7 @@ def search(entries, theory=None, name='', conclusion=None, premises=(), statemen
 
 
 def catalogs():
-    for path in CATALOGS:
+    for path in (*CATALOGS, *sorted((LIB / 'math').glob('*/catalog.json'))):
         file = LIB / path
         yield from json.loads(file.read_text())['entries']
 

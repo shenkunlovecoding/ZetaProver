@@ -1,0 +1,39 @@
+theory zf
+import lib = "../../../../library/math/set/family/product.zp" (a := a, b := b, u := u, v := v, x := x, c := c, d := d, i := i, j := j)
+
+h_mem_iff = assume((((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =) →))
+id_mem_iff = deduct_hyp(@h_mem_iff, @h_mem_iff)
+use_mem_iff = mp(@lib::fam_product_mem_iff, @id_mem_iff)
+
+h_elim = assume((((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) →) →))
+id_elim = deduct_hyp(@h_elim, @h_elim)
+use_elim = mp(@lib::fam_product_elim, @id_elim)
+
+h_intro = assume((((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) (x u ∈) →) →))
+id_intro = deduct_hyp(@h_intro, @h_intro)
+use_intro = mp(@lib::fam_product_intro, @id_intro)
+
+h_unique = assume((((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (((λx. ((x v ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (u v =) →) →))
+id_unique = deduct_hyp(@h_unique, @h_unique)
+use_unique = mp(@lib::fam_product_unique, @id_unique)
+
+h_exists = assume(((λu. ((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀)) ∃))
+id_exists = deduct_hyp(@h_exists, @h_exists)
+use_exists = mp(@lib::fam_product_exists, @id_exists)
+
+h_exists_unique = assume(((λu. (((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) ((λv. (((λx. ((x v ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (v u =) →)) ∀) ∧)) ∃))
+id_exists_unique = deduct_hyp(@h_exists_unique, @h_exists_unique)
+use_exists_unique = mp(@lib::fam_product_exists_unique, @id_exists_unique)
+
+h_mem = assume((((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) ((i a ∈) ((j b ∈) (((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) (x u ∈) →) →) →) →))
+id_mem = deduct_hyp(@h_mem, @h_mem)
+use_mem = mp(@lib::fam_product_mem, @id_mem)
+
+h_nonempty = assume((((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) ((i a ∈) ((j b ∈) ((λx. (x u ∈)) ∃) →) →) →))
+id_nonempty = deduct_hyp(@h_nonempty, @h_nonempty)
+use_nonempty = mp(@lib::fam_product_nonempty, @id_nonempty)
+
+h_mono = assume((((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (((λx. ((x v ∈) ((λi. ((i c ∈) ((λj. ((j d ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (((λt. ((t a ∈) (t c ∈) →)) ∀) (((λt. ((t b ∈) (t d ∈) →)) ∀) ((λt. ((t u ∈) (t v ∈) →)) ∀) →) →) →) →))
+id_mono = deduct_hyp(@h_mono, @h_mono)
+use_mono = mp(@lib::fam_product_mono, @id_mono)
+check (((λx. ((x u ∈) ((λi. ((i a ∈) ((λj. ((j b ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (((λx. ((x v ∈) ((λi. ((i c ∈) ((λj. ((j d ∈) ((λw. ((w x ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z j =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) =)) ∀) (((λt. ((t a ∈) (t c ∈) →)) ∀) (((λt. ((t b ∈) (t d ∈) →)) ∀) ((λt. ((t u ∈) (t v ∈) →)) ∀) →) →) →) →)

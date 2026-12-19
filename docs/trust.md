@@ -1,5 +1,10 @@
 # Trust model and soundness
 
+M2 set simplification is offline proof generation. Only the emitted ZF
+derivations are checked. Neither the Python expression tree nor the generated
+catalog is an axiom. General separation properties are conditional on the
+membership equation; constructing a set still needs an admissible instance.
+
 M1 logic modules are ordinary ZF proofs, not extra axiom schemas. Python source
 generators and catalog tools have no theorem constructor. Each public step is
 checked for empty hypotheses, and `classical` records `ax_lem` on that step's

@@ -1,0 +1,19 @@
+theory zf
+import lib = "../../../../library/math/set/family/empty.zp" (u := u, v := v, x := x)
+
+h_exists = assume(((λu. ((λx. ((x u ∈) False →)) ∀)) ∃))
+id_exists = deduct_hyp(@h_exists, @h_exists)
+use_exists = mp(@lib::fam_empty_exists, @id_exists)
+
+h_not_mem = assume((((λx. ((x u ∈) False →)) ∀) ((x u ∈) False →) →))
+id_not_mem = deduct_hyp(@h_not_mem, @h_not_mem)
+use_not_mem = mp(@lib::fam_empty_not_mem, @id_not_mem)
+
+h_unique = assume((((λx. ((x u ∈) False →)) ∀) (((λx. ((x v ∈) False →)) ∀) (u v =) →) →))
+id_unique = deduct_hyp(@h_unique, @h_unique)
+use_unique = mp(@lib::fam_empty_unique, @id_unique)
+
+h_not_nonempty = assume((((λx. ((x u ∈) False →)) ∀) (((λx. (x u ∈)) ∃) False →) →))
+id_not_nonempty = deduct_hyp(@h_not_nonempty, @h_not_nonempty)
+use_not_nonempty = mp(@lib::fam_empty_not_nonempty, @id_not_nonempty)
+check (((λx. ((x u ∈) False →)) ∀) (((λx. (x u ∈)) ∃) False →) →)

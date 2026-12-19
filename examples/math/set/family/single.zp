@@ -1,0 +1,27 @@
+theory zf
+import lib = "../../../../library/math/set/family/single.zp" (a := a, u := u, v := v, x := x)
+
+h_mem_iff = assume((((λx. ((x u ∈) (x a =) =)) ∀) ((x u ∈) (x a =) =) →))
+id_mem_iff = deduct_hyp(@h_mem_iff, @h_mem_iff)
+use_mem_iff = mp(@lib::fam_single_mem_iff, @id_mem_iff)
+
+h_elim = assume((((λx. ((x u ∈) (x a =) =)) ∀) ((x u ∈) (x a =) →) →))
+id_elim = deduct_hyp(@h_elim, @h_elim)
+use_elim = mp(@lib::fam_single_elim, @id_elim)
+
+h_intro = assume((((λx. ((x u ∈) (x a =) =)) ∀) ((x a =) (x u ∈) →) →))
+id_intro = deduct_hyp(@h_intro, @h_intro)
+use_intro = mp(@lib::fam_single_intro, @id_intro)
+
+h_unique = assume((((λx. ((x u ∈) (x a =) =)) ∀) (((λx. ((x v ∈) (x a =) =)) ∀) (u v =) →) →))
+id_unique = deduct_hyp(@h_unique, @h_unique)
+use_unique = mp(@lib::fam_single_unique, @id_unique)
+
+h_exists = assume(((λu. ((λx. ((x u ∈) (x a =) =)) ∀)) ∃))
+id_exists = deduct_hyp(@h_exists, @h_exists)
+use_exists = mp(@lib::fam_single_exists, @id_exists)
+
+h_exists_unique = assume(((λu. (((λx. ((x u ∈) (x a =) =)) ∀) ((λv. (((λx. ((x v ∈) (x a =) =)) ∀) (v u =) →)) ∀) ∧)) ∃))
+id_exists_unique = deduct_hyp(@h_exists_unique, @h_exists_unique)
+use_exists_unique = mp(@lib::fam_single_exists_unique, @id_exists_unique)
+check ((λu. (((λx. ((x u ∈) (x a =) =)) ∀) ((λv. (((λx. ((x v ∈) (x a =) =)) ∀) (v u =) →)) ∀) ∧)) ∃)

@@ -1,5 +1,9 @@
 # Calculus extension design: parameters, generalization, deduction, exists and order
 
+[Math M2](math.md) compiles set expressions into membership propositions,
+then transports pointwise proofs along membership equations and applies
+extensionality. Local object construction is independent of simplification.
+
 M1 uses ZF module parameters for proposition and predicate schemas. For instance,
 `Ball(A,P)` expands to `∀x. x∈A → P(x)`; use `normalize` on the alias before
 applying an elimination theorem stated with the expanded predicate. Uniqueness

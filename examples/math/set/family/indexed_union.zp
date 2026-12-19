@@ -1,0 +1,35 @@
+theory zf
+import lib = "../../../../library/math/set/family/indexed_union.zp" (a := a, b := b, r := r, u := u, v := v, x := x, i := i)
+
+h_mem_iff = assume((((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =) →))
+id_mem_iff = deduct_hyp(@h_mem_iff, @h_mem_iff)
+use_mem_iff = mp(@lib::fam_indexed_union_mem_iff, @id_mem_iff)
+
+h_elim = assume((((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) →) →))
+id_elim = deduct_hyp(@h_elim, @h_elim)
+use_elim = mp(@lib::fam_indexed_union_elim, @id_elim)
+
+h_intro = assume((((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) (x u ∈) →) →))
+id_intro = deduct_hyp(@h_intro, @h_intro)
+use_intro = mp(@lib::fam_indexed_union_intro, @id_intro)
+
+h_unique = assume((((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (((λx. ((x v ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (u v =) →) →))
+id_unique = deduct_hyp(@h_unique, @h_unique)
+use_unique = mp(@lib::fam_indexed_union_unique, @id_unique)
+
+h_exists = assume(((λu. ((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀)) ∃))
+id_exists = deduct_hyp(@h_exists, @h_exists)
+use_exists = mp(@lib::fam_indexed_union_exists, @id_exists)
+
+h_exists_unique = assume(((λu. (((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) ((λv. (((λx. ((x v ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) (v u =) →)) ∀) ∧)) ∃))
+id_exists_unique = deduct_hyp(@h_exists_unique, @h_exists_unique)
+use_exists_unique = mp(@lib::fam_indexed_union_exists_unique, @id_exists_unique)
+
+h_subset = assume((((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) ((λt. ((t u ∈) (t b ∈) →)) ∀) →))
+id_subset = deduct_hyp(@h_subset, @h_subset)
+use_subset = mp(@lib::fam_indexed_union_subset, @id_subset)
+
+h_fiber_intro = assume((((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) ((i a ∈) ((x b ∈) (((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) (x u ∈) →) →) →) →))
+id_fiber_intro = deduct_hyp(@h_fiber_intro, @h_fiber_intro)
+use_fiber_intro = mp(@lib::fam_indexed_union_fiber_intro, @id_fiber_intro)
+check (((λx. ((x u ∈) ((x b ∈) ((λi. ((i a ∈) ((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) ∧)) ∃) ∧) =)) ∀) ((i a ∈) ((x b ∈) (((λp. ((p r ∈) ((λw. ((w p ∈) (((λz. ((z w ∈) (z i =) =)) ∀) ((λz. ((z w ∈) ((z i =) (z x =) ∨) =)) ∀) ∨) =)) ∀) ∧)) ∃) (x u ∈) →) →) →) →)

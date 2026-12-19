@@ -1,0 +1,21 @@
+# Given B∪C, A∩B, A∩C and their union, show the last object is A∩(B∪C).
+# Supply the missing left-hand intersection locally and discharge its witness.
+theory zf
+import law = "../../library/math/set/algebra/distribution.zp" (a := a, b := b, c := c, u0 := bc, u1 := w, u2 := ab, u3 := ac, u4 := out)
+import make = "../../library/math/set/family/inter.zp" (a := a, b := bc)
+term Union = $law::defs::Union
+term Inter = $make::Inter
+bc_def = assume((b c bc $Union))
+ab_def = assume((a b ab $Inter))
+ac_def = assume((a c ac $Inter))
+out_def = assume((ab ac out $Union))
+local = witness(@make::fam_inter_exists, w)
+lhs = fold_pred(@local, (a bc $Inter), w)
+eq = specialize(@law::alg_inter_union_distrib, @bc_def, @lhs, @ab_def, @ac_def, @out_def)
+rhs = rewrite(@eq, @lhs)
+derived = finish_witness(@make::fam_inter_exists, w, @rhs)
+step1 = deduct_hyp(@derived, @out_def)
+step2 = deduct_hyp(@step1, @ac_def)
+step3 = deduct_hyp(@step2, @ab_def)
+result = deduct_hyp(@step3, @bc_def)
+check ((b c bc $Union) ((a b ab $Inter) ((a c ac $Inter) ((ab ac out $Union) (a bc out $Inter) →) →) →) →)

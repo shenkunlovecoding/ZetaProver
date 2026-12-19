@@ -1,0 +1,27 @@
+theory zf
+import lib = "../../../../library/math/set/family/symdiff.zp" (a := a, b := b, u := u, v := v, x := x)
+
+h_mem_iff = assume((((λx. ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =) →))
+id_mem_iff = deduct_hyp(@h_mem_iff, @h_mem_iff)
+use_mem_iff = mp(@lib::fam_symdiff_mem_iff, @id_mem_iff)
+
+h_elim = assume((((λx. ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) →) →))
+id_elim = deduct_hyp(@h_elim, @h_elim)
+use_elim = mp(@lib::fam_symdiff_elim, @id_elim)
+
+h_intro = assume((((λx. ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) ((((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) (x u ∈) →) →))
+id_intro = deduct_hyp(@h_intro, @h_intro)
+use_intro = mp(@lib::fam_symdiff_intro, @id_intro)
+
+h_unique = assume((((λx. ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) (((λx. ((x v ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) (u v =) →) →))
+id_unique = deduct_hyp(@h_unique, @h_unique)
+use_unique = mp(@lib::fam_symdiff_unique, @id_unique)
+
+h_exists = assume(((λu. ((λx. ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀)) ∃))
+id_exists = deduct_hyp(@h_exists, @h_exists)
+use_exists = mp(@lib::fam_symdiff_exists, @id_exists)
+
+h_exists_unique = assume(((λu. (((λx. ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) ((λv. (((λx. ((x v ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) (v u =) →)) ∀) ∧)) ∃))
+id_exists_unique = deduct_hyp(@h_exists_unique, @h_exists_unique)
+use_exists_unique = mp(@lib::fam_symdiff_exists_unique, @id_exists_unique)
+check ((λu. (((λx. ((x u ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) ((λv. (((λx. ((x v ∈) (((x a ∈) ((x b ∈) False →) ∧) ((x b ∈) ((x a ∈) False →) ∧) ∨) =)) ∀) (v u =) →)) ∀) ∧)) ∃)

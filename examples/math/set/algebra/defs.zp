@@ -1,0 +1,4 @@
+theory zf
+import lib = "../../../../library/math/set/algebra/defs.zp" (a := d)
+example = inst(@lib::alg_subset_refl, y)
+check ((y d ∈) (y d ∈) →)
