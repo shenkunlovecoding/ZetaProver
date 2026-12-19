@@ -20,6 +20,10 @@ python3 tools/gpu/run.py --copies 16384 --rounds 51 \
 最后一条使用 Bash 展开。去掉 `--copies` 即跑七个真实脚本一次（每轮）。
 `--copies` 将整个列表按原顺序重复，总证明数上限 262144。退出码 0 表示实验检查通过，1 表示有证明被拒绝，2 表示格式、CUDA 或 CPU/GPU 一致性错误。没有 CPU 回退。测量程序每次都跑同谓词 CPU 基线，但无论其结果如何都执行 GPU 检查；正常路径不运行 Rust checker。
 
+## Graph 回放
+
+`graph.cuh` 在固定的 pinned/device 缓冲区上捕获两张图：一次全传后可只回放重置、验证和结果拷回；若生产者有连续改动范围，则用 `cudaGraphExecMemcpyNodeSetParams1D` 修改另一张图的首节点，无需重新捕获或扫描全量数据。所有计时都等待结果后才复用内存。`graph_upload`、`graph_resident`、`graph_word` 分别计入全量、零、4 字节上传；最后一个是单字传输微基准，不代表一次源码编辑。每个有效批次另做一次实际篡改、驻留拒绝、恢复再接受检查。在 58,261,504 字节混合合成批次上（21 轮中位数）普通全传 1254 μs，图全传 1250 μs，图驻留 132 μs，图单字 159 μs。图本身没有消除传输成本。
+
 ## 证书与局部检查
 
 `pack.py` 只读一种显式写法：每行一个 `term`、具名规则调用或最后的 `check`；原子为 `False,p,q,r`，均为 Prop；完全括号化二元 RPN `→ ∧ =`，支持 `$alias`。只支持 `assume mp deduct ax_imp_1 ax_and_left ax_and_right ax_and_intro ax_iff_intro`，另将 `iff_intro` 展开成公理和两次 MP。没有 import、量词、一般等式、PA 运算或集合论。每证明最多 256 个 term 和 256 步，假设的 term ID 必须小于 32。未知输入报错而非忽略。

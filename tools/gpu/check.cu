@@ -9,6 +9,7 @@
 #define CUDA(call) do { auto err = (call); if (err != cudaSuccess) { \
     fprintf(stderr, "%s: %s\n", #call, cudaGetErrorString(err)); exit(2); } } while (0)
 #define HD __host__ __device__
+#include "graph.cuh"
 using U = unsigned;
 struct Header { U nt, ns, goal; };
 struct Row { unsigned char op, a, b, out; };
@@ -205,6 +206,25 @@ int main(int argc, char **argv) {
         if (streams == 1) {
             measure("split", rounds, ok, [&]{ return run(false, false); });
             measure("fused", rounds, ok, [&]{ return run(false, true); });
+            auto &c = chunks.front();
+            Replay replay(c.stream, c.device, c.host, c.bytes,
+                          [&]{ c.submit(limits, false, true, 0); });
+            auto graph = [&](size_t pos, size_t bytes) {
+                replay.launch(pos, bytes);
+                return !*c.result;
+            };
+            measure("graph_upload", rounds, ok, [&]{ return graph(0, c.bytes); });
+            measure("graph_resident", rounds, ok, [&]{ return graph(0, 0); });
+            // Change a real step, check persistence, then restore without a full upload.
+            size_t index = (1 + proofs.back()[0] % 256 + 1) * size_t(count) + count - 1;
+            if (ok) {
+                U saved = c.host[index];
+                c.host[index] |= 255;
+                if (graph(index*4, 4) || graph(0, 0)) return 2;
+                c.host[index] = saved;
+                if (!graph(index*4, 4) || !graph(0, 0)) return 2;
+            }
+            measure("graph_word", rounds, ok, [&]{ return graph(index*4, 4); });
             measure("layout+upload1", rounds, ok, [&]{ layout(); return run(true, true); });
             std::copy(batch.begin(), batch.end(), chunks[0].host);
             measure("direct_upload", rounds, ok, [&]{ return run(true, true, words); });

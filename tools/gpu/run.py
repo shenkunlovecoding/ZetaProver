@@ -80,7 +80,8 @@ def main():
     args = parser.parse_args()
     BIN.parent.mkdir(exist_ok=True)
     src = Path(__file__).with_name('check.cu')
-    if not BIN.exists() or BIN.stat().st_mtime_ns < src.stat().st_mtime_ns:
+    deps = (src, src.with_name('graph.cuh'))
+    if not BIN.exists() or any(BIN.stat().st_mtime_ns < p.stat().st_mtime_ns for p in deps):
         subprocess.run(['nvcc', '-O3', '-arch=native', '-Xcompiler=-march=native',
                         src, '-o', BIN], check=True)
     if args.self_test:
