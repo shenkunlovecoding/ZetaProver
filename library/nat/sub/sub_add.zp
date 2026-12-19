@@ -163,8 +163,7 @@ branch_succ_imp2 = deduct(@ex_result, $ex_b)     # (∃k...) → G(b)
 # Combine the branches
 # ------------------------------------------------------------------
 or_rule = ax_or_elim((b 0 =), $ex_b, ((b ((a succ) b -) +) (a succ) =))
-or_mid1 = mp(@cases_disj, @or_rule)
-or_mid2 = mp(@branch_zero_imp, @or_mid1)
+or_mid2 = specialize(@or_rule, @cases_disj, @branch_zero_imp)
 G_b = mp(@branch_succ_imp2, @or_mid2)            # G(b)
 
 step_le_imp = deduct(@G_b, (b (a succ) ≤))

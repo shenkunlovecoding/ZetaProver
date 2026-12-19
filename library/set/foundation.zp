@@ -37,8 +37,7 @@ x_in_s = mp(@refl_x, @mem_from_refl)
 
 # NonEmpty(s) and foundation at s.
 ne_s = exists_intro($EmptyP_s, x, @x_in_s)
-found_s = inst(@foundation_regular, s)
-reg_s = mp(@ne_s, @found_s)
+reg_s = specialize(@foundation_regular, s, @ne_s)
 
 # Eliminate the regular witness y.
 h_reg = assume_exists(@reg_s, y)
@@ -51,8 +50,7 @@ h_not_bad = mp(@h_reg_conj, @and_r_y)
 # y = x from y ∈ s and the singleton equation at y.
 spec_y = inst(@h_sing_spec, y)
 iff_l_y = ax_iff_left((y s ∈), (y x =))
-y_to_eq = mp(@spec_y, @iff_l_y)
-y_eq_x = mp(@y_in_s, @y_to_eq)
+y_eq_x = specialize(@iff_l_y, @spec_y, @y_in_s)
 
 # Assume x ∈ x; build y ∈ y from x ∈ x and y = x, then a bad witness z = y.
 h_xx = assume((x x ∈))
@@ -61,8 +59,7 @@ x_eq_y = mp(@y_eq_x, @sym_yx)
 step_yx = rewrite(@x_eq_y, @h_xx)
 y_in_y = rewrite(@x_eq_y, @step_yx)
 and_intro_bad = ax_and_intro((y y ∈), (y s ∈))
-q_imp_bad = mp(@y_in_y, @and_intro_bad)
-bad_pair = mp(@y_in_s, @q_imp_bad)
+bad_pair = specialize(@and_intro_bad, @y_in_y, @y_in_s)
 bad_ex = exists_intro($PairBad, y, @bad_pair)
 false = mp(@bad_ex, @h_not_bad)
 

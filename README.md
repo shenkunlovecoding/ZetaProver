@@ -326,8 +326,17 @@ maintained by hand, and verification re-checks every entry:
 ```console
 python3 tools/build_pa_catalog.py   # regenerate library/catalog.json + docs/pa-library.md
 python3 tools/verify_pa_catalog.py  # 145 entries: exact RPN, closed, digests, DAG footprint
-python3 tools/replay_all.py         # all 289 .zp files in library/ and examples/
+python3 tools/replay_all.py library/set/cantor.zp  # single batch, files or directories
+python3 tools/replay_all.py         # whole corpus once, no GVN comparison
+python3 tools/verify_session.py --all-modes examples/m0  # optional session regression
 ```
+
+For bulk migration, `python3 tools/rewrite_proofs.py library` previews changes.
+Add `--write` to stage the cataloged modules and require identical final RPN
+and primitive counts before overwriting. Rebuild affected catalogs afterwards.
+The two Python generators share `tools/zp_proof.py` for single-use application
+chains and paired witness scopes. Unpublished intermediate names may disappear;
+the migrator protects catalog steps and named references within the repository.
 
 Each catalog entry pins the export's exact primitive dependency footprint, so
 "which axioms does this theorem use" is answered from the proof DAG rather than

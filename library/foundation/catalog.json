@@ -64,9 +64,9 @@
       ],
       "verification": {
         "steps": 96,
-        "input_sha256": "9ef3e25e71af078b86d8726547f12c99b6a3265fe8d9324ac95a929c78ea79f7",
+        "input_sha256": "83cd382d0f2a7778a039f87c6f73b2b35e324309cf0de19ceb95f74e6bf2cdad",
         "dependency_sha256": {
-          "library/foundation/bounded/ball_and_intro.zp": "9ef3e25e71af078b86d8726547f12c99b6a3265fe8d9324ac95a929c78ea79f7"
+          "library/foundation/bounded/ball_and_intro.zp": "83cd382d0f2a7778a039f87c6f73b2b35e324309cf0de19ceb95f74e6bf2cdad"
         },
         "exact_dag": {
           "version": 1,
@@ -109,9 +109,9 @@
       ],
       "verification": {
         "steps": 69,
-        "input_sha256": "3582b770f04ad371ad649639d9a20dc3a1b41c3fb3a186076ad1600c361e4e3c",
+        "input_sha256": "a28e5bc8e90497ac7f338082a304395bbdabe2531809bbd8455fdacda42b7b1d",
         "dependency_sha256": {
-          "library/foundation/bounded/ball_and_left.zp": "3582b770f04ad371ad649639d9a20dc3a1b41c3fb3a186076ad1600c361e4e3c"
+          "library/foundation/bounded/ball_and_left.zp": "a28e5bc8e90497ac7f338082a304395bbdabe2531809bbd8455fdacda42b7b1d"
         },
         "exact_dag": {
           "version": 1,
@@ -154,9 +154,9 @@
       ],
       "verification": {
         "steps": 69,
-        "input_sha256": "02f2d7f6f2c5135a51c328d5b384587613bc7ea695ca6e3ee00298aff2e52773",
+        "input_sha256": "084196fa2c24d730c6e8fd93fcf3561a9630704cb86959da0bd1c4e11bee0379",
         "dependency_sha256": {
-          "library/foundation/bounded/ball_and_right.zp": "02f2d7f6f2c5135a51c328d5b384587613bc7ea695ca6e3ee00298aff2e52773"
+          "library/foundation/bounded/ball_and_right.zp": "084196fa2c24d730c6e8fd93fcf3561a9630704cb86959da0bd1c4e11bee0379"
         },
         "exact_dag": {
           "version": 1,
@@ -198,9 +198,9 @@
       ],
       "verification": {
         "steps": 62,
-        "input_sha256": "0dd8bc95899bc3334604844efac5e4190fbcbf862bdfa54ffa038e1a7ef196aa",
+        "input_sha256": "cc944c238a073a215b578cf646c6c342bbfdbb3140922e82715dd4164703b655",
         "dependency_sha256": {
-          "library/foundation/bounded/ball_elim.zp": "0dd8bc95899bc3334604844efac5e4190fbcbf862bdfa54ffa038e1a7ef196aa"
+          "library/foundation/bounded/ball_elim.zp": "cc944c238a073a215b578cf646c6c342bbfdbb3140922e82715dd4164703b655"
         },
         "exact_dag": {
           "version": 1,
@@ -241,9 +241,9 @@
       ],
       "verification": {
         "steps": 94,
-        "input_sha256": "5868c1daeaac9c051154cda355c5015bcf986ee845c000ccacc34ed6893a088b",
+        "input_sha256": "361e0fa489c8699f2cb7217c23565e36b720596f2b5a838510dc7dc7bf6e7635",
         "dependency_sha256": {
-          "library/foundation/bounded/ball_mono.zp": "5868c1daeaac9c051154cda355c5015bcf986ee845c000ccacc34ed6893a088b"
+          "library/foundation/bounded/ball_mono.zp": "361e0fa489c8699f2cb7217c23565e36b720596f2b5a838510dc7dc7bf6e7635"
         },
         "exact_dag": {
           "version": 1,
@@ -329,9 +329,9 @@
       ],
       "verification": {
         "steps": 108,
-        "input_sha256": "79e708aabe52e704d93bf7450be24a7ed4bf3e0f9865735ab6aed268464100ea",
+        "input_sha256": "4533050849d6f0260d3abc3cda0c0235e1039dfb3e3a68023783ae1dfc418ee4",
         "dependency_sha256": {
-          "library/foundation/bounded/ball_of_subset.zp": "79e708aabe52e704d93bf7450be24a7ed4bf3e0f9865735ab6aed268464100ea"
+          "library/foundation/bounded/ball_of_subset.zp": "4533050849d6f0260d3abc3cda0c0235e1039dfb3e3a68023783ae1dfc418ee4"
         },
         "exact_dag": {
           "version": 1,
@@ -375,9 +375,9 @@
       ],
       "verification": {
         "steps": 73,
-        "input_sha256": "8de686717953260fd2507dd33d9a864a4923953cca9a31f27cb00a74c4aaa8fe",
+        "input_sha256": "d0f6d1f7070ff4a00b4012a01b9941ecff493b5eda830817d91a4f55deb96442",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_and_left.zp": "8de686717953260fd2507dd33d9a864a4923953cca9a31f27cb00a74c4aaa8fe"
+          "library/foundation/bounded/bex_and_left.zp": "d0f6d1f7070ff4a00b4012a01b9941ecff493b5eda830817d91a4f55deb96442"
         },
         "exact_dag": {
           "version": 1,
@@ -425,9 +425,9 @@
       ],
       "verification": {
         "steps": 100,
-        "input_sha256": "373bdfae03e02b95fb5222889724794ab26556e6635ea211d507dc46af442724",
+        "input_sha256": "ed4f17e70a271e520d8ea0ecbdffbbbb6c3cd26fc181376739a2f32c5a146b75",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_and_of_ball.zp": "373bdfae03e02b95fb5222889724794ab26556e6635ea211d507dc46af442724"
+          "library/foundation/bounded/bex_and_of_ball.zp": "ed4f17e70a271e520d8ea0ecbdffbbbb6c3cd26fc181376739a2f32c5a146b75"
         },
         "exact_dag": {
           "version": 1,
@@ -475,9 +475,9 @@
       ],
       "verification": {
         "steps": 73,
-        "input_sha256": "69f6c6e3786783897bdc5793ecd6c8c416e0278f4bb307538c5667586af3cd58",
+        "input_sha256": "2a3680b9c5a7f06c72d727aea09733eaa72682ebcd3dc868ea171f9c3e119199",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_and_right.zp": "69f6c6e3786783897bdc5793ecd6c8c416e0278f4bb307538c5667586af3cd58"
+          "library/foundation/bounded/bex_and_right.zp": "2a3680b9c5a7f06c72d727aea09733eaa72682ebcd3dc868ea171f9c3e119199"
         },
         "exact_dag": {
           "version": 1,
@@ -523,9 +523,9 @@
       ],
       "verification": {
         "steps": 71,
-        "input_sha256": "218488dcc87521c6b9cd6543bb77ffb72c2422953829965fc5dbb3195aee5550",
+        "input_sha256": "69e2c88534b1a9c4580dc17574611fcf8eb6d3e740e1d87b05645b4ec90704a2",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_elim.zp": "218488dcc87521c6b9cd6543bb77ffb72c2422953829965fc5dbb3195aee5550"
+          "library/foundation/bounded/bex_elim.zp": "69e2c88534b1a9c4580dc17574611fcf8eb6d3e740e1d87b05645b4ec90704a2"
         },
         "exact_dag": {
           "version": 1,
@@ -569,9 +569,9 @@
       ],
       "verification": {
         "steps": 43,
-        "input_sha256": "b34202627cc85f9f46ed5e67a6fe85cf96de08bdd1a3034f1f01d54886b24b4a",
+        "input_sha256": "a5b9de2492fabf6692a933b8025d4daf0694a53f3513ec63dd7583c2bbf0e58b",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_exists.zp": "b34202627cc85f9f46ed5e67a6fe85cf96de08bdd1a3034f1f01d54886b24b4a"
+          "library/foundation/bounded/bex_exists.zp": "a5b9de2492fabf6692a933b8025d4daf0694a53f3513ec63dd7583c2bbf0e58b"
         },
         "exact_dag": {
           "version": 1,
@@ -613,9 +613,9 @@
       ],
       "verification": {
         "steps": 60,
-        "input_sha256": "f980573abc84bc87ef7dd537330bc670e13bfee8fcf14596a1ad868307371d8a",
+        "input_sha256": "a39a8e5f5318f40b3500694fa49ef5a14c208c06f17c690fa9d697487987d670",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_intro.zp": "f980573abc84bc87ef7dd537330bc670e13bfee8fcf14596a1ad868307371d8a"
+          "library/foundation/bounded/bex_intro.zp": "a39a8e5f5318f40b3500694fa49ef5a14c208c06f17c690fa9d697487987d670"
         },
         "exact_dag": {
           "version": 1,
@@ -660,9 +660,9 @@
       ],
       "verification": {
         "steps": 98,
-        "input_sha256": "557923e4882ca179c0313f32ca44f05083d0c56cbbc0e4cb27292799532a7cd9",
+        "input_sha256": "758b4d9dc4a99f60fae4043db7b0664453af33a83ae2048cef01a56a5c5e342b",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_mono.zp": "557923e4882ca179c0313f32ca44f05083d0c56cbbc0e4cb27292799532a7cd9"
+          "library/foundation/bounded/bex_mono.zp": "758b4d9dc4a99f60fae4043db7b0664453af33a83ae2048cef01a56a5c5e342b"
         },
         "exact_dag": {
           "version": 1,
@@ -708,9 +708,9 @@
       ],
       "verification": {
         "steps": 45,
-        "input_sha256": "cca0e39a5339c70f25ab334b877d86da2a15c2b3b78e28ed4e7cef43f987fc03",
+        "input_sha256": "6c39ab2476cb2b6b3241b65a13e9ee382e1de46a7e0742d8b042467a478c6e0f",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_nonempty.zp": "cca0e39a5339c70f25ab334b877d86da2a15c2b3b78e28ed4e7cef43f987fc03"
+          "library/foundation/bounded/bex_nonempty.zp": "6c39ab2476cb2b6b3241b65a13e9ee382e1de46a7e0742d8b042467a478c6e0f"
         },
         "exact_dag": {
           "version": 1,
@@ -754,9 +754,9 @@
       ],
       "verification": {
         "steps": 72,
-        "input_sha256": "d38c7a4b041c8107b425e2fe5e99eb7baf326cb80487eafe5a6b0de8a0db2aa1",
+        "input_sha256": "a5ec05deaf717fd11422a340b59cf615fd61f4ff7603cac42a75bfddc157e576",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_of_nonempty_ball.zp": "d38c7a4b041c8107b425e2fe5e99eb7baf326cb80487eafe5a6b0de8a0db2aa1"
+          "library/foundation/bounded/bex_of_nonempty_ball.zp": "a5ec05deaf717fd11422a340b59cf615fd61f4ff7603cac42a75bfddc157e576"
         },
         "exact_dag": {
           "version": 1,
@@ -803,9 +803,9 @@
       ],
       "verification": {
         "steps": 114,
-        "input_sha256": "21f3419674fea7e1d354e4e8976ba8dd030255b0b4efff9570dcfe7a6ca5af83",
+        "input_sha256": "578b7d1f996080500b204eef60676fac84775b2001df47f0ac516fac928e815f",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_of_subset.zp": "21f3419674fea7e1d354e4e8976ba8dd030255b0b4efff9570dcfe7a6ca5af83"
+          "library/foundation/bounded/bex_of_subset.zp": "578b7d1f996080500b204eef60676fac84775b2001df47f0ac516fac928e815f"
         },
         "exact_dag": {
           "version": 1,
@@ -851,9 +851,9 @@
       ],
       "verification": {
         "steps": 197,
-        "input_sha256": "a944fa6236dd0638761201f321329d668b07fc69fa6338ad72fa7cd52238a24c",
+        "input_sha256": "306fc0a4ac51f338e4a2fdf19629a77303b4b37124a63f6fdf3c2e2be682c2fd",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_unique_eq.zp": "a944fa6236dd0638761201f321329d668b07fc69fa6338ad72fa7cd52238a24c"
+          "library/foundation/bounded/bex_unique_eq.zp": "306fc0a4ac51f338e4a2fdf19629a77303b4b37124a63f6fdf3c2e2be682c2fd"
         },
         "exact_dag": {
           "version": 1,
@@ -895,9 +895,9 @@
       ],
       "verification": {
         "steps": 88,
-        "input_sha256": "4a9535d45df4dcea0ebd72b4742948ff13f58ab292bb04919a03e7f1c7e08eb0",
+        "input_sha256": "e2fde11008c1c2c374f45ff7bdd717c4b9275e8959d19ab8e12b0a50bf60f126",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_unique_exists.zp": "4a9535d45df4dcea0ebd72b4742948ff13f58ab292bb04919a03e7f1c7e08eb0"
+          "library/foundation/bounded/bex_unique_exists.zp": "e2fde11008c1c2c374f45ff7bdd717c4b9275e8959d19ab8e12b0a50bf60f126"
         },
         "exact_dag": {
           "version": 1,
@@ -938,9 +938,9 @@
       ],
       "verification": {
         "steps": 134,
-        "input_sha256": "c1051f5d3b41ad1dc75089a158ee3b04e17d41c3b23fb5b0d03ea2d6b31ea1fd",
+        "input_sha256": "ee498ad2b4b1f647cd0dc15dbc6db3a3b8758b0dc290ff472ebbab314f1e164a",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_unique_intro.zp": "c1051f5d3b41ad1dc75089a158ee3b04e17d41c3b23fb5b0d03ea2d6b31ea1fd"
+          "library/foundation/bounded/bex_unique_intro.zp": "ee498ad2b4b1f647cd0dc15dbc6db3a3b8758b0dc290ff472ebbab314f1e164a"
         },
         "exact_dag": {
           "version": 1,
@@ -981,9 +981,9 @@
       ],
       "verification": {
         "steps": 57,
-        "input_sha256": "71886d287909761d13bcd8a9635cecb7fc5f3901993be084372b6fdda0760913",
+        "input_sha256": "a9301b07e006e5db9e0cef2677b02f135c1ab48a6c7fa2a0e3fe3a246e7be64d",
         "dependency_sha256": {
-          "library/foundation/bounded/bex_unique_of_exists.zp": "71886d287909761d13bcd8a9635cecb7fc5f3901993be084372b6fdda0760913"
+          "library/foundation/bounded/bex_unique_of_exists.zp": "a9301b07e006e5db9e0cef2677b02f135c1ab48a6c7fa2a0e3fe3a246e7be64d"
         },
         "exact_dag": {
           "version": 1,
@@ -1064,9 +1064,9 @@
       ],
       "verification": {
         "steps": 78,
-        "input_sha256": "bcbf2c51d4296db4babe416f895325d8f51a318db0066a0f43111d6e75a67313",
+        "input_sha256": "8bd45f3717af51d8e3b1d87f434986a8ac8464541c7aa31af8d011a1b1f0bd36",
         "dependency_sha256": {
-          "library/foundation/bounded/ex_unique_eq.zp": "bcbf2c51d4296db4babe416f895325d8f51a318db0066a0f43111d6e75a67313"
+          "library/foundation/bounded/ex_unique_eq.zp": "8bd45f3717af51d8e3b1d87f434986a8ac8464541c7aa31af8d011a1b1f0bd36"
         },
         "exact_dag": {
           "version": 1,
@@ -1107,9 +1107,9 @@
       ],
       "verification": {
         "steps": 23,
-        "input_sha256": "8fd8534b0a4888c5381e2fb4ea585d7689e440ce844493199b40c37889851ee9",
+        "input_sha256": "7b48247c7a4588bc4ac3d5e2be86b658342b6f59580e8504d33fa57622f5a36b",
         "dependency_sha256": {
-          "library/foundation/bounded/ex_unique_exists.zp": "8fd8534b0a4888c5381e2fb4ea585d7689e440ce844493199b40c37889851ee9"
+          "library/foundation/bounded/ex_unique_exists.zp": "7b48247c7a4588bc4ac3d5e2be86b658342b6f59580e8504d33fa57622f5a36b"
         },
         "exact_dag": {
           "version": 1,
@@ -1149,9 +1149,9 @@
       ],
       "verification": {
         "steps": 40,
-        "input_sha256": "1dc249f75a16ed3b171c4d96cfa2e19794d223f24bc1e6ae538609063eac55c5",
+        "input_sha256": "a70c05409ef35612d500331f46da120ffce1de1b508433eea681ad3932a673a6",
         "dependency_sha256": {
-          "library/foundation/bounded/ex_unique_intro.zp": "1dc249f75a16ed3b171c4d96cfa2e19794d223f24bc1e6ae538609063eac55c5"
+          "library/foundation/bounded/ex_unique_intro.zp": "a70c05409ef35612d500331f46da120ffce1de1b508433eea681ad3932a673a6"
         },
         "exact_dag": {
           "version": 1,
@@ -1192,9 +1192,9 @@
       ],
       "verification": {
         "steps": 38,
-        "input_sha256": "de8c9be21df79c5ac225e6ba810f92f3f7e8bdb0876ba4af74ce6de1419bf700",
+        "input_sha256": "11e2c07642ce4c4f4d57c9030b3ddba7560d152208a75a0b00a8ee733f864f58",
         "dependency_sha256": {
-          "library/foundation/bounded/ex_unique_of_exists.zp": "de8c9be21df79c5ac225e6ba810f92f3f7e8bdb0876ba4af74ce6de1419bf700"
+          "library/foundation/bounded/ex_unique_of_exists.zp": "11e2c07642ce4c4f4d57c9030b3ddba7560d152208a75a0b00a8ee733f864f58"
         },
         "exact_dag": {
           "version": 1,
@@ -1229,9 +1229,9 @@
       ],
       "verification": {
         "steps": 97,
-        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "input_sha256": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16",
         "dependency_sha256": {
-          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+          "library/foundation/logic/cases.zp": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16"
         },
         "exact_dag": {
           "version": 1,
@@ -1260,9 +1260,9 @@
       ],
       "verification": {
         "steps": 97,
-        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "input_sha256": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16",
         "dependency_sha256": {
-          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+          "library/foundation/logic/cases.zp": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16"
         },
         "exact_dag": {
           "version": 1,
@@ -1293,9 +1293,9 @@
       ],
       "verification": {
         "steps": 97,
-        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "input_sha256": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16",
         "dependency_sha256": {
-          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+          "library/foundation/logic/cases.zp": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16"
         },
         "exact_dag": {
           "version": 1,
@@ -1329,9 +1329,9 @@
       ],
       "verification": {
         "steps": 97,
-        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "input_sha256": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16",
         "dependency_sha256": {
-          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+          "library/foundation/logic/cases.zp": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16"
         },
         "exact_dag": {
           "version": 1,
@@ -1364,9 +1364,9 @@
       ],
       "verification": {
         "steps": 97,
-        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "input_sha256": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16",
         "dependency_sha256": {
-          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+          "library/foundation/logic/cases.zp": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16"
         },
         "exact_dag": {
           "version": 1,
@@ -1397,9 +1397,9 @@
       ],
       "verification": {
         "steps": 97,
-        "input_sha256": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f",
+        "input_sha256": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16",
         "dependency_sha256": {
-          "library/foundation/logic/cases.zp": "adb1c9ab7fe43fbda9383fe41774a6c313533ca49f87b1e9f491635683e2f97f"
+          "library/foundation/logic/cases.zp": "8bbbbdf4fab411d056eb2f339dd9ea31e34c654f99a6255cc7f81a6becaade16"
         },
         "exact_dag": {
           "version": 1,
@@ -1430,9 +1430,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1463,9 +1463,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1498,9 +1498,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1539,9 +1539,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1580,9 +1580,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1616,9 +1616,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1651,9 +1651,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1690,9 +1690,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1733,9 +1733,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1777,9 +1777,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1821,9 +1821,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1861,9 +1861,9 @@
       ],
       "verification": {
         "steps": 402,
-        "input_sha256": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86",
+        "input_sha256": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d",
         "dependency_sha256": {
-          "library/foundation/logic/classical.zp": "142e75202c95895cce9a2677d43ebe29f05c6243bd81b8f87f29bbe1697e1e86"
+          "library/foundation/logic/classical.zp": "1cd02c7116008e3a960c2916102668fad0f073c46393e7c5cb5a061a6b7de85d"
         },
         "exact_dag": {
           "version": 1,
@@ -1900,9 +1900,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -1938,9 +1938,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -1976,9 +1976,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2014,9 +2014,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2049,9 +2049,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2083,9 +2083,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2116,9 +2116,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2153,9 +2153,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2189,9 +2189,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2222,9 +2222,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2257,9 +2257,9 @@
       ],
       "verification": {
         "steps": 273,
-        "input_sha256": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b",
+        "input_sha256": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631",
         "dependency_sha256": {
-          "library/foundation/logic/equivalence.zp": "6e0d6501cf37435e5549c43eb226479160f2e732d3536813c82ce582da382a9b"
+          "library/foundation/logic/equivalence.zp": "37a5bb3aed7952c5ce371d1048bb57855fa4bf6671358a255678dc0ef9c10631"
         },
         "exact_dag": {
           "version": 1,
@@ -2293,9 +2293,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2331,9 +2331,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2369,9 +2369,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2401,9 +2401,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2428,9 +2428,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2455,9 +2455,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2482,9 +2482,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2509,9 +2509,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2536,9 +2536,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2563,9 +2563,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2598,9 +2598,9 @@
       ],
       "verification": {
         "steps": 157,
-        "input_sha256": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10",
+        "input_sha256": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d",
         "dependency_sha256": {
-          "library/foundation/logic/implication.zp": "3222e38c92d44ff42c5b939ae1adc134c6b5a50043afe98eab4de3676198de10"
+          "library/foundation/logic/implication.zp": "6a9a1809860ca0d5d23f4703d373b7d5a49e8fc955bb651b3fe7d5414eb01e8d"
         },
         "exact_dag": {
           "version": 1,
@@ -2638,9 +2638,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2675,9 +2675,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2712,9 +2712,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2752,9 +2752,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2795,9 +2795,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2834,9 +2834,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2869,9 +2869,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2904,9 +2904,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2939,9 +2939,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -2975,9 +2975,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3012,9 +3012,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3049,9 +3049,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3089,9 +3089,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3132,9 +3132,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3172,9 +3172,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3208,9 +3208,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3243,9 +3243,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3278,9 +3278,9 @@
       ],
       "verification": {
         "steps": 522,
-        "input_sha256": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413",
+        "input_sha256": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621",
         "dependency_sha256": {
-          "library/foundation/logic/lattice.zp": "63e5667105262d34eae963aca180c294185596732f4b2a623a55b0beaa689413"
+          "library/foundation/logic/lattice.zp": "867530b2516dd70673cdbc688dc49e308b06e7bb72bc9e4cb2d312e05fcbd621"
         },
         "exact_dag": {
           "version": 1,
@@ -3311,9 +3311,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3345,9 +3345,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3377,9 +3377,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3404,9 +3404,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3435,9 +3435,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3470,9 +3470,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3506,9 +3506,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3542,9 +3542,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3573,9 +3573,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3603,9 +3603,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3640,9 +3640,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3676,9 +3676,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3713,9 +3713,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3750,9 +3750,9 @@
       ],
       "verification": {
         "steps": 219,
-        "input_sha256": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6",
+        "input_sha256": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6",
         "dependency_sha256": {
-          "library/foundation/logic/negation.zp": "ce3c5a45f578ca64197a2247c00ac3c1c73791f8dcf4119e2e3111f248551ef6"
+          "library/foundation/logic/negation.zp": "686a20c52718aa5865afea915ecfa56b73d965cb0e215a6159b6eee96ceb1ee6"
         },
         "exact_dag": {
           "version": 1,
@@ -3790,9 +3790,9 @@
       ],
       "verification": {
         "steps": 169,
-        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "input_sha256": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436",
         "dependency_sha256": {
-          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+          "library/foundation/quant/distribution.zp": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436"
         },
         "exact_dag": {
           "version": 1,
@@ -3838,9 +3838,9 @@
       ],
       "verification": {
         "steps": 169,
-        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "input_sha256": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436",
         "dependency_sha256": {
-          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+          "library/foundation/quant/distribution.zp": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436"
         },
         "exact_dag": {
           "version": 1,
@@ -3885,9 +3885,9 @@
       ],
       "verification": {
         "steps": 169,
-        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "input_sha256": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436",
         "dependency_sha256": {
-          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+          "library/foundation/quant/distribution.zp": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436"
         },
         "exact_dag": {
           "version": 1,
@@ -3933,9 +3933,9 @@
       ],
       "verification": {
         "steps": 169,
-        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "input_sha256": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436",
         "dependency_sha256": {
-          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+          "library/foundation/quant/distribution.zp": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436"
         },
         "exact_dag": {
           "version": 1,
@@ -3981,9 +3981,9 @@
       ],
       "verification": {
         "steps": 169,
-        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "input_sha256": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436",
         "dependency_sha256": {
-          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+          "library/foundation/quant/distribution.zp": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436"
         },
         "exact_dag": {
           "version": 1,
@@ -4028,9 +4028,9 @@
       ],
       "verification": {
         "steps": 169,
-        "input_sha256": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5",
+        "input_sha256": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436",
         "dependency_sha256": {
-          "library/foundation/quant/distribution.zp": "71625a3e4a5b232bc29f5960f2ef33cd929bc6fe71e9e32b9360e038e65747f5"
+          "library/foundation/quant/distribution.zp": "6874fb4fea59eaaba5bf3d66ac4b6e207e795668d09fc15d13ad20fbedd9b436"
         },
         "exact_dag": {
           "version": 1,
@@ -4072,9 +4072,9 @@
       ],
       "verification": {
         "steps": 196,
-        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "input_sha256": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a",
         "dependency_sha256": {
-          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+          "library/foundation/quant/exchange.zp": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a"
         },
         "exact_dag": {
           "version": 1,
@@ -4112,9 +4112,9 @@
       ],
       "verification": {
         "steps": 196,
-        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "input_sha256": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a",
         "dependency_sha256": {
-          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+          "library/foundation/quant/exchange.zp": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a"
         },
         "exact_dag": {
           "version": 1,
@@ -4152,9 +4152,9 @@
       ],
       "verification": {
         "steps": 196,
-        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "input_sha256": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a",
         "dependency_sha256": {
-          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+          "library/foundation/quant/exchange.zp": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a"
         },
         "exact_dag": {
           "version": 1,
@@ -4192,9 +4192,9 @@
       ],
       "verification": {
         "steps": 196,
-        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "input_sha256": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a",
         "dependency_sha256": {
-          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+          "library/foundation/quant/exchange.zp": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a"
         },
         "exact_dag": {
           "version": 1,
@@ -4232,9 +4232,9 @@
       ],
       "verification": {
         "steps": 196,
-        "input_sha256": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae",
+        "input_sha256": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a",
         "dependency_sha256": {
-          "library/foundation/quant/exchange.zp": "15fccbc299cb6a14743ce3cd323e475a50fddb72d76ecdd197f5b231ef4c5fae"
+          "library/foundation/quant/exchange.zp": "6ef0fcf8f405a78c34c20961526961a7a8911066c023d5e3f10d26e3ab613f8a"
         },
         "exact_dag": {
           "version": 1,
@@ -4445,9 +4445,9 @@
       ],
       "verification": {
         "steps": 112,
-        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "input_sha256": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23",
         "dependency_sha256": {
-          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+          "library/foundation/quant/negation.zp": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23"
         },
         "exact_dag": {
           "version": 1,
@@ -4486,9 +4486,9 @@
       ],
       "verification": {
         "steps": 112,
-        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "input_sha256": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23",
         "dependency_sha256": {
-          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+          "library/foundation/quant/negation.zp": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23"
         },
         "exact_dag": {
           "version": 1,
@@ -4529,9 +4529,9 @@
       ],
       "verification": {
         "steps": 112,
-        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "input_sha256": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23",
         "dependency_sha256": {
-          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+          "library/foundation/quant/negation.zp": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23"
         },
         "exact_dag": {
           "version": 1,
@@ -4572,9 +4572,9 @@
       ],
       "verification": {
         "steps": 112,
-        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "input_sha256": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23",
         "dependency_sha256": {
-          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+          "library/foundation/quant/negation.zp": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23"
         },
         "exact_dag": {
           "version": 1,
@@ -4618,9 +4618,9 @@
       ],
       "verification": {
         "steps": 112,
-        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "input_sha256": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23",
         "dependency_sha256": {
-          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+          "library/foundation/quant/negation.zp": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23"
         },
         "exact_dag": {
           "version": 1,
@@ -4667,9 +4667,9 @@
       ],
       "verification": {
         "steps": 112,
-        "input_sha256": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc",
+        "input_sha256": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23",
         "dependency_sha256": {
-          "library/foundation/quant/negation.zp": "5d4867b01c3ef60a380a9af31d4c7e962be8ad50bc7581cbef118dd9f38577fc"
+          "library/foundation/quant/negation.zp": "191780ca5c9ecac883d2bd16ed1ef38c073dc3eb2e5e6bd47a71a9f217403f23"
         },
         "exact_dag": {
           "version": 1,
@@ -4704,9 +4704,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,
@@ -4731,9 +4731,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,
@@ -4767,9 +4767,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,
@@ -4815,9 +4815,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,
@@ -4863,9 +4863,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,
@@ -4907,9 +4907,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,
@@ -4951,9 +4951,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,
@@ -4994,9 +4994,9 @@
       ],
       "verification": {
         "steps": 104,
-        "input_sha256": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5",
+        "input_sha256": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c",
         "dependency_sha256": {
-          "library/foundation/quant/substitution.zp": "9d3667978af55db8a66b73bddf650b44ee514cdf8130cd0502cde597e048e3c5"
+          "library/foundation/quant/substitution.zp": "34465ffee3e82c5b85ca8359bbb9c28765d6dc001784ca22f743aaaa7fb0ff3c"
         },
         "exact_dag": {
           "version": 1,

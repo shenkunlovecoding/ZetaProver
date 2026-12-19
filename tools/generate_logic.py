@@ -6,6 +6,7 @@ splits are explicit inputs to search and occur only in the classical module.
 """
 from dataclasses import dataclass
 from pathlib import Path
+from zp_proof import emit as write_proof
 
 
 @dataclass(frozen=True)
@@ -278,8 +279,7 @@ def generate(module, schemas):
     client.append(f'check {concrete}')
     for root, lines in [('library', library), ('examples', client)]:
         dest = Path(root, 'foundation', 'logic', module + '.zp')
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        write_proof(dest, lines)
 
 
 if __name__ == '__main__':

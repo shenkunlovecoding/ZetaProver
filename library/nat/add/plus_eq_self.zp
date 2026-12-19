@@ -6,20 +6,15 @@ term eq_self = ($sum a =)
 term b_zero = (b 0 =)
 ha = assume((a natp))
 zero_ax = ax_plus_0()
-zero_imp = inst(@zero_ax, a)
-zero_eq = mp(@ha, @zero_imp)
+zero_eq = specialize(@zero_ax, a, @ha)
 zero_sym_ax = ax_eq_sym((a 0 +), a)
 zero_sym = mp(@zero_eq, @zero_sym_ax)
 
 # a+b=a -> a+b=a+0 -> b=0.
 h_eq = assume($eq_self)
 trans_ax = ax_eq_trans($sum, a, (a 0 +))
-trans_mid = mp(@h_eq, @trans_ax)
-sum_eq_zero_sum = mp(@zero_sym, @trans_mid)
-cancel_a = inst(@cancel::left_cancel, b)
-cancel_b = inst(@cancel_a, 0)
-cancel_c = inst(@cancel_b, a)
-b_eq_zero = mp(@sum_eq_zero_sum, @cancel_c)
+sum_eq_zero_sum = specialize(@trans_ax, @h_eq, @zero_sym)
+b_eq_zero = specialize(@cancel::left_cancel, b, 0, a, @sum_eq_zero_sum)
 forward = deduct(@b_eq_zero, $eq_self)
 
 # b=0 -> a+b=a by reversing a+0=a and replacing its zero.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-checks the session (`batch`) against the one-process checker.
+"""Replay once. --all-modes cross-checks batch against the standalone checker.
 
 Three things have to agree for every script in the repository:
 
@@ -13,14 +13,13 @@ reusing a replay must not change a single term.
 """
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "target" / "release" / "zetaprover"
-STEP_RE = re.compile(r"steps? in")
 SUMMARY_RE = re.compile(r": (\d+) steps? in")
 RPN_RE = re.compile(r"rpn: (.+)")
 
@@ -39,11 +38,11 @@ def check(path: Path, gvn: bool) -> tuple[int, str]:
     return int(SUMMARY_RE.search(out.stdout).group(1)), RPN_RE.search(out.stdout).group(1).strip()
 
 
-def session(gvn: bool) -> dict[str, tuple[int, str]]:
-    args = [str(BIN), "batch", "--dump"] + (["--gvn"] if gvn else []) + [str(p.relative_to(ROOT)) for p in scripts()]
+def session(gvn: bool, files: list[Path]) -> dict[str, tuple[int, str]]:
+    args = [str(BIN), "batch", "--dump"] + (["--gvn"] if gvn else []) + [str(p.relative_to(ROOT)) for p in files]
     out = subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
     if out.returncode:
-        raise SystemExit(f"session failed\n{out.stdout}\n{out.stderr}")
+        raise SystemExit(f"session failed\n{out.stderr or out.stdout[-1000:]}")
     table = {}
     for line in out.stdout.splitlines():
         parts = line.split("\t")
@@ -54,9 +53,25 @@ def session(gvn: bool) -> dict[str, tuple[int, str]]:
 
 
 def main() -> int:
-    files = scripts()
-    plain_session = session(False)
-    gvn_session = session(True)
+    parser = argparse.ArgumentParser(description='Single batch replay by default; --all-modes for session/GVN regressions.')
+    parser.add_argument('--all-modes', action='store_true')
+    parser.add_argument('paths', nargs='*', type=Path)
+    args = parser.parse_args()
+    for path in args.paths:
+        if not path.exists() or not path.resolve().is_relative_to(ROOT):
+            parser.error(f'expected an existing path inside the repository: {path}')
+    files = sorted({p.resolve() for root in args.paths for p in
+                    (root.rglob('*.zp') if root.is_dir() else [root])}) if args.paths else scripts()
+    if not files:
+        parser.error('no scripts found')
+    subprocess.run(['cargo', 'build', '-q', '--release'], cwd=ROOT, check=True)
+    plain_session = session(False, files)
+    if set(plain_session) != {str(p.relative_to(ROOT)) for p in files}:
+        raise SystemExit('incomplete batch output')
+    if not args.all_modes:
+        print(f'verified {len(files)} scripts (single batch)')
+        return 0
+    gvn_session = session(True, files)
     mismatches = 0
     for path in files:
         rel = str(path.relative_to(ROOT))
